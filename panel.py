@@ -59,6 +59,8 @@ class Decoder:
         self.escape = False
 
     def feed(self, byte):
+        if self.synced and not self.body and byte == 0xFE:
+            return None
         if self.escape:
             self.escape = False
             return self._escaped(byte)

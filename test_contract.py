@@ -24,6 +24,13 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "No valid"):
             await panel.receive(reader, 0, 0)
 
+    def test_repeated_sync_bytes(self):
+        decoder = panel.Decoder(0x17, 1)
+        wire = bytes([254]) + panel.frame(bytes([0x17, 3]))
+        for byte in wire[:-1]:
+            self.assertIsNone(decoder.feed(byte))
+        self.assertEqual(decoder.feed(wire[-1]), bytes([3]))
+
     def test_fragmented_escape(self):
         decoder = panel.Decoder(0x17, 2)
         wire = panel.frame(bytes([0x17, 254, 254]))
