@@ -165,26 +165,31 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
-      - name: Report processed Codecov totals when available
+      - name: Verify the Codecov report for the exact revision
         env:
           REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          api="https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra"
+          set -euo pipefail
+          api="https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra/commits/$REVISION"
           report="$RUNNER_TEMP/codecov.json"
-          for attempt in 1 2 3 4 5; do
-            for endpoint in "commits/$REVISION/" "totals/?sha=$REVISION"; do
-              if ! curl -fsS --max-time 10 "$api/$endpoint" -o "$report"; then
-                continue
-              fi
-              if jq -e '(.totals.coverage // .report.totals.coverage) != null' "$report"; then
-                jq '.totals // .report.totals' "$report"
-                jq -e '((.totals.coverage // .report.totals.coverage) | tonumber) == 100' "$report"
-                exit 0
-              fi
-            done
-            sleep "$((attempt * 4))"
+          for delay in 0 10 20 30; do
+            sleep "$delay"
+            if curl -fsS --retry 2 --max-time 12 "$api/" -o "$report" &&
+                jq -e --arg rev "$REVISION" '.commitid == $rev and .totals.coverage != null' "$report" >/dev/null; then
+              jq '.totals' "$report"
+              jq -e '(.totals.coverage | tonumber) == 100' "$report"
+              exit 0
+            fi
           done
-          echo "::warning::Codecov totals unavailable. See the Codecov project check."
+          if curl -fsS --max-time 12 "$api/uploads/" -o "$report"; then
+            jq -c '(.results // .)[] | {state,upload_type,totals}' "$report"
+            if jq -e '[(.results // .)[] | select(.totals.coverage != null)] | length > 0' "$report" >/dev/null; then
+              jq -e '[(.results // .)[] | select(.totals.coverage != null)] | all((.totals.coverage | tonumber) == 100)' "$report"
+              echo "Codecov returned upload coverage only. Commit totals are pending." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "::warning::Codecov accepted the upload but has no processed totals for $REVISION."
 
   sonar:
     name: Sonar
@@ -207,11 +212,21 @@ jobs:
             echo "::error::Missing SONAR_TOKEN in repository secrets"
             exit 1
           fi
+      - name: Select SCM integration for the checkout format
+        id: scm
+        run: |
+          if [ "$(git rev-parse --show-object-format)" = sha256 ]; then
+            # JGit cannot parse the SHA-256 index. The scanner inputs are explicit.
+            echo "args=-Dsonar.scm.exclusions.disabled=true -Dsonar.scm.disabled=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
-          args: -Dsonar.qualitygate.wait=true
+          args: >-
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
+            ${{ steps.scm.outputs.args }}
       - name: Require zero unresolved Sonar issues on the pull request
         if: github.event_name == 'pull_request'
         env:
