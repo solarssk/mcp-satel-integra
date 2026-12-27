@@ -235,6 +235,23 @@ jobs:
             -Dsonar.qualitygate.wait=true
             -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
             ${{ steps.scm.outputs.args }}
+      - name: Diagnose the main quality gate
+        if: ${{ !cancelled() && (failure() || github.event_name == 'pull_request') }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://sonarcloud.io/api
+          project=solarssk_mcp-satel-integra
+          report() {
+            curl -fsS --max-time 25 --retry 2 -H "Authorization: Bearer $SONAR_TOKEN" "$api/$1"
+          }
+          report "qualitygates/project_status?projectKey=$project&branch=main" |
+            jq -c '.projectStatus | {status,conditions}'
+          report "issues/search?componentKeys=$project&branch=main&resolved=false&ps=100" |
+            jq -c '.issues[] | {component,line,rule,message}'
+          report "hotspots/search?projectKey=$project&branch=main&status=TO_REVIEW" |
+            jq -c '.hotspots[] | {component,line,securityCategory,message}'
       - name: Require zero unresolved Sonar issues on the pull request
         if: github.event_name == 'pull_request'
         env:
