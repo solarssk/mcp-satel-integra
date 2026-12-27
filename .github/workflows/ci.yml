@@ -37,7 +37,15 @@ jobs:
         with:
           python-version: "3.14"
       - run: pipx run pip-audit==2.10.0 -r requirements.txt
-      - run: pipx run semgrep==1.145.0 scan --config p/python --error --metrics=off panel.py server.py
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Scan application with Semgrep
+        run: |
+          # Semgrep's bundled MCP client depends on Pydantic's eval_type_backport.
+          python -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install 'semgrep==1.145.0' 'pydantic==2.11.10'
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/python --error --metrics=off panel.py server.py
   lint-workflows:
     name: Lint workflows (actionlint, zizmor)
     runs-on: ubuntu-latest
