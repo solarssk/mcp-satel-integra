@@ -1,0 +1,132 @@
+"""Synthetic wire, server entry point and MCP contract tests."""
+
+import asyncio
+import os
+from pathlib import Path
+import runpy
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import AsyncMock, patch
+
+import httpx
+import panel
+import server
+
+
+class WireTests(unittest.IsolatedAsyncioTestCase):
+    async def test_resync_and_limits(self):
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"\xfe\x01\xfe\xfe\x00\xfe\x11" + panel.frame(b"\x01"))
+        reader.feed_data(panel.frame(b"\x00\x01") + panel.frame(b"\x00"))
+        self.assertEqual(await panel.receive(reader, 0, 0), b"")
+        reader.feed_data(bytes(1024))
+        with self.assertRaisesRegex(ValueError, "No valid"):
+            await panel.receive(reader, 0, 0)
+
+    def test_repeated_sync_bytes(self):
+        decoder = panel.Decoder(0x17, 1)
+        wire = bytes([254]) + panel.frame(bytes([0x17, 3]))
+        for byte in wire[:-1]:
+            self.assertIsNone(decoder.feed(byte))
+        self.assertEqual(decoder.feed(wire[-1]), bytes([3]))
+
+    def test_fragmented_escape(self):
+        decoder = panel.Decoder(0x17, 2)
+        wire = panel.frame(bytes([0x17, 254, 254]))
+        for byte in wire[:-1]:
+            self.assertIsNone(decoder.feed(byte))
+        self.assertEqual(decoder.feed(wire[-1]), bytes([254, 254]))
+
+    async def test_extended_status(self):
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(31) + b"\x80")) as query:
+            report = await server.get_status("outputs", True)
+            self.assertEqual(report["active"], [256])
+            query.assert_awaited_once_with(0x17, 32, b"\x00")
+        with self.assertRaisesRegex(ValueError, "Extended"):
+            await server.get_status("doors", True)
+
+    async def test_device_address(self):
+        data = bytes([1, 0, 7]) + "Łazienka".encode("cp1250").ljust(16)
+        with patch.dict(os.environ, SATEL_ENCODING="cp1250"), patch.object(
+            panel, "query", AsyncMock(return_value=data)
+        ) as query:
+            result = await server.get_device("zone", 256)
+            query.assert_awaited_once_with(0xEE, 19, bytes([1, 0]))
+            self.assertEqual(result["name"], "Łazienka")
+            with self.assertRaisesRegex(ValueError, "Wrong device"):
+                await server.get_device("zone", 2)
+            with self.assertRaisesRegex(ValueError, "Invalid device"):
+                await server.get_device("partition", 33)
+
+    async def test_event_cursor(self):
+        for cursor in ["g12345", "123", "00ffff"]:
+            with self.subTest(cursor=cursor), self.assertRaises(ValueError):
+                await server.get_event(cursor)
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(14))):
+            self.assertEqual(await server.get_event("000000"), {"end": True})
+            with self.assertRaisesRegex(ValueError, "Wrong event"):
+                await server.get_event()
+
+    async def test_panel_reports(self):
+        version = b"\x03" + b"12320230101" + b"\x01\xff"
+        with patch.object(panel, "query", AsyncMock(side_effect=[version, bytes([1]) + bytes(46)])):
+            self.assertEqual((await server.panel_info())["firmware"], "123")
+            self.assertEqual((await server.get_troubles())["set_bits"], [1])
+
+
+class ServerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_profiles(self):
+        with TemporaryDirectory() as tmp, patch.dict(
+            os.environ, SATEL_EDIT_PROFILES="1", SATEL_DB=str(Path(tmp) / "reports.db")
+        ):
+            module = runpy.run_module("server", run_name="editable_server")
+            save = module["configure_profile"]
+            self.assertEqual(save("entry", "doors", [3, 1, 3])["numbers"], [1, 3])
+            with self.assertRaises(sqlite3.IntegrityError):
+                save("entry", "doors", [4])
+            with patch.object(panel, "query", AsyncMock(return_value=b"\x07" + bytes(7))):
+                self.assertEqual((await module["run_profile"]("entry"))["active"], [1, 3])
+            save("entry", "outputs", [256], extended=True, replace=True)
+            self.assertEqual(module["list_profiles"]()["entry"]["numbers"], [256])
+            for args in [("bad!", "doors", [1]), ("ok", "doors", [2], True),
+                         ("ok", "doors", []), ("ok", "doors", [65])]:
+                with self.subTest(args=args), self.assertRaises(ValueError):
+                    save(*args)
+
+    def test_transport_selection(self):
+        with patch.dict(os.environ, MCP_TRANSPORT="stdio"), patch("mcp.server.MCPServer.run") as start:
+            runpy.run_module("server", run_name="__main__")
+            start.assert_called_once_with()
+        with patch.dict(os.environ, MCP_TRANSPORT="invalid"), self.assertRaises(ValueError):
+            runpy.run_module("server", run_name="__main__")
+
+    def test_http_startup(self):
+        with TemporaryDirectory() as tmp, patch("uvicorn.run") as serve:
+            token = Path(tmp) / "token"
+            token.write_text("x" * 40)
+            with patch.dict(os.environ, MCP_TRANSPORT="streamable-http", MCP_TOKEN_FILE=str(token),
+                            MCP_HOSTS="localhost:8000", MCP_BIND="127.0.0.1"):
+                runpy.run_module("server", run_name="__main__")
+            self.assertEqual(serve.call_args.kwargs["host"], "127.0.0.1")
+            self.assertFalse(serve.call_args.kwargs["access_log"])
+
+    async def test_guardrails(self):
+        with self.assertRaises(ValueError):
+            server.http_app("short", ["localhost"])
+        with self.assertRaises(ValueError):
+            server.http_app("x" * 40, ["*"])
+        app = server.http_app("x" * 40, ["test"])
+        async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post("/mcp", headers={"Authorization": "Bearer invalid"})
+            self.assertEqual(response.status_code, 401)
+
+    def test_capabilities(self):
+        with patch.dict(os.environ, SATEL_HOST="panel.invalid", SATEL_PORT="7094",
+                        SATEL_MODE="isolated-plaintext"):
+            caps = server.capabilities()
+            self.assertTrue(caps["configured"])
+            self.assertFalse(caps["panel_writes"])
+            self.assertEqual(set(caps["groups"]), set(panel.MAPS))

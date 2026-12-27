@@ -133,6 +133,17 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertIn("result", res.json(), res.text)
                     if method == "tools/list":
-                        names = {t["name"] for t in res.json()["result"]["tools"]}
-                        self.assertIn("get_device", names)
-                        self.assertNotIn("configure_profile", names)
+                        self.check_read_only_tools(res.json()["result"]["tools"])
+
+    def check_read_only_tools(self, tools):
+        expected = {
+            "capabilities", "panel_info", "get_status", "get_device",
+            "get_event", "get_troubles", "list_profiles", "run_profile",
+        }
+        self.assertEqual({tool["name"] for tool in tools}, expected)
+        self.assertEqual(len(tools), len(expected))
+        for tool in tools:
+            with self.subTest(tool=tool["name"]):
+                self.assertTrue(tool["annotations"]["readOnlyHint"])
+                self.assertEqual(tool["inputSchema"]["type"], "object")
+                self.assertTrue(tool["description"].strip())

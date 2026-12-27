@@ -40,43 +40,58 @@ def frame(data):
     return b"\xfe\xfe" + body + b"\xfe\r"
 
 
+def matching_response(body, command, size):
+    return (
+        len(body) == size + 3
+        and body[0] == command
+        and crc(body[:-2]) == body[-2:]
+    )
+
+
+class Decoder:
+    """Incrementally decode a single bounded stream of ETHM frames."""
+
+    def __init__(self, command, size):
+        self.command = command
+        self.size = size
+        self.body = bytearray()
+        self.synced = False
+        self.escape = False
+
+    def feed(self, byte):
+        if self.synced and not self.body and byte == 0xFE:
+            return None
+        if self.escape:
+            self.escape = False
+            return self._escaped(byte)
+        if byte == 0xFE:
+            self.escape = True
+        elif self.synced:
+            self.body.append(byte)
+        return None
+
+    def _escaped(self, byte):
+        if byte == 0xFE:
+            self.synced = True
+            self.body.clear()
+        elif self.synced and byte == 0x0D:
+            self.synced = False
+            if matching_response(self.body, self.command, self.size):
+                return bytes(self.body[1:-2])
+        elif self.synced and byte == 0xF0:
+            self.body.append(0xFE)
+        else:
+            self.body.clear()
+            self.synced = False
+        return None
+
+
 async def receive(reader, command, size):
-    body = bytearray()
-    synced = escape = False
+    decoder = Decoder(command, size)
     for _ in range(1024):
-        b = (await reader.readexactly(1))[0]
-        if escape:
-            escape = False
-            if b == 0xFE:
-                synced = True
-                body.clear()
-                continue
-            if not synced:
-                continue
-            if not body and b == command:
-                body.append(b)
-                continue
-            if b == 0x0D:
-                if (
-                    len(body) == size + 3
-                    and body[0] == command
-                    and crc(body[:-2]) == body[-2:]
-                ):
-                    return bytes(body[1:-2])
-                synced = False
-                body.clear()
-                continue
-            if b == 0xF0:
-                body.append(0xFE)
-            else:
-                body.clear()
-                if b != command:
-                    continue
-                body.append(b)
-        elif b == 0xFE:
-            escape = True
-        elif synced:
-            body.append(b)
+        result = decoder.feed((await reader.readexactly(1))[0])
+        if result is not None:
+            return result
     raise ValueError("No valid matching response")
 
 
@@ -105,7 +120,7 @@ async def status(group, extended=False):
     if extended and size != 16:
         raise ValueError("Extended mode applies to zones and outputs only")
     data = await query(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
-    return dict(group=group, active=bits(data), bit_capacity=len(data) * 8)
+    return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
 
 async def device(kind, number):
@@ -116,14 +131,14 @@ async def device(kind, number):
     data = await query(0xEE, 19, key)
     if data[:2] != key:
         raise ValueError("Wrong device returned")
-    return dict(
-        kind=kind,
-        number=number,
-        function=data[2],
-        name=data[3:]
+    return {
+        "kind": kind,
+        "number": number,
+        "function": data[2],
+        "name": data[3:]
         .decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace")
         .rstrip(" \0"),
-    )
+    }
 
 
 async def event(cursor):
@@ -137,15 +152,15 @@ async def event(cursor):
         raise ValueError("Wrong event returned")
     if not d[0] & 32:
         return {"end": True}
-    return dict(
-        year_mod_4=d[0] >> 6,
-        month=d[2] >> 4,
-        day=d[1] & 31,
-        minutes=(d[2] & 15) * 256 + d[3],
-        category=d[1] >> 5,
-        partition_bits=d[4] >> 3,
-        restore=bool(d[4] & 4),
-        code=(d[4] & 3) * 256 + d[5],
-        source=d[6],
-        previous=d[8:11].hex(),
-    )
+    return {
+        "year_mod_4": d[0] >> 6,
+        "month": d[2] >> 4,
+        "day": d[1] & 31,
+        "minutes": (d[2] & 15) * 256 + d[3],
+        "category": d[1] >> 5,
+        "partition_bits": d[4] >> 3,
+        "restore": bool(d[4] & 4),
+        "code": (d[4] & 3) * 256 + d[5],
+        "source": d[6],
+        "previous": d[8:11].hex(),
+    }

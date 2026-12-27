@@ -50,3 +50,19 @@ Each query opens one short TCP session with a nine-second budget including queue
 No OAuth server or legacy SSE endpoint is provided. A direct client requiring OAuth needs an OAuth-capable gateway. The portal design has not been deployed or verified.
 
 See [protocol and configuration](PROTOCOL.md) for what the panel can expose and the limits of this prototype.
+
+## Quality checks
+
+Run these commands from a clean checkout after installing requirements.
+
+    python -m pip install pytest==9.0.2 coverage==7.13.4
+    coverage run -m pytest -v --junitxml=junit.xml
+    coverage xml
+    coverage report --show-missing --fail-under=100
+
+CI checks Python statements and branches, including the transport entry points.
+Tests use synthetic ETHM data and the MCP client. Codecov receives coverage and
+JUnit results using CODECOV_TOKEN when configured, with GitHub OIDC as fallback. SonarQube Cloud reads the same coverage report
+for trusted branches. Configure SONAR_TOKEN in Actions secrets and enable
+CI-based analysis in the recmedia organization. Fork and Dependabot jobs
+run local checks without access to the Sonar secret.
