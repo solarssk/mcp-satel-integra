@@ -1,0 +1,17 @@
+name: Bug or feature
+description: Use synthetic examples only. Report vulnerabilities privately.
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Category
+      options: [Bug, Feature, Documentation, Maintenance]
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Problem and expected behavior
+      description: Include version, transport and a sanitized reproduction.
+    validations:
+      required: true

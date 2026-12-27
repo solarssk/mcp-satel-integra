@@ -1,0 +1,138 @@
+import os
+import sys
+import socket
+import asyncio
+import unittest
+from unittest.mock import patch, AsyncMock
+from tempfile import TemporaryDirectory
+import httpx
+from mcp import Client, StdioServerParameters
+import panel
+import server
+
+
+class Tests(unittest.IsolatedAsyncioTestCase):
+    def test_vector(self):
+        self.assertEqual(panel.frame(b"\0").hex(), "fefe00d7e2fe0d")
+        self.assertEqual(
+            panel.bits(bytes([4, 32]) + bytes(13) + bytes([128])), [3, 14, 128]
+        )
+
+    async def test_resync(self):
+        reader = asyncio.StreamReader()
+        data = bytes([0, 254, 1])
+        reader.feed_data(b"junk\xfe\xfe\x00" + panel.frame(data) + panel.frame(data))
+        self.assertEqual(await panel.receive(reader, 0, 2), data[1:])
+        self.assertEqual(await panel.receive(reader, 0, 2), data[1:])
+
+    async def test_corruption(self):
+        reader = asyncio.StreamReader()
+        reader.feed_data(bytes.fromhex("fefe00d7e3fe0d"))
+        reader.feed_eof()
+        with self.assertRaises(asyncio.IncompleteReadError):
+            await panel.receive(reader, 0, 0)
+
+    async def test_event(self):
+        d = bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff")
+        with patch.object(panel, "query", AsyncMock(return_value=d)):
+            result = await panel.event("ffffff")
+            self.assertEqual(result["previous"], "010203")
+            self.assertEqual(result["code"], 258)
+            self.assertEqual(result["minutes"], 512)
+            self.assertTrue(result["restore"])
+
+    async def test_disabled(self):
+        with patch.dict(os.environ, {"SATEL_MODE": ""}):
+            with self.assertRaises(RuntimeError):
+                await panel.status("doors")
+
+    async def test_fake_panel(self):
+        async def handler(reader, writer):
+            request = await reader.readexactly(7)
+            if request == panel.frame(b"\x0a"):
+                writer.write(panel.frame(bytes([10, 1, 2, 0, 0])))
+                await writer.drain()
+            writer.close()
+
+        left, right = socket.socketpair()
+        client = await asyncio.open_connection(sock=left)
+        peer = await asyncio.open_connection(sock=right)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(handler(*peer))
+            with (
+                patch.dict(
+                    os.environ,
+                    SATEL_MODE="isolated-plaintext",
+                    SATEL_HOST="panel.invalid",
+                    SATEL_PORT="7094",
+                ),
+                patch.object(
+                    asyncio, "open_connection", AsyncMock(return_value=client)
+                ),
+            ):
+                self.assertEqual(
+                    (await panel.status("armed_partitions"))["active"], [1, 10]
+                )
+
+    async def test_stdio(self):
+        with TemporaryDirectory() as tmp:
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=["server.py"],
+                env=dict(
+                    PYTHONPATH=os.getenv("PYTHONPATH", ""),
+                    SATEL_DB=tmp + "/db",
+                    SATEL_EDIT_PROFILES="1",
+                ),
+            )
+            async with Client(params) as client:
+                result = await client.call_tool(
+                    "configure_profile",
+                    {"name": "house", "group": "doors", "numbers": [2, 1]},
+                )
+                self.assertFalse(result.is_error)
+                self.assertIn("house", str(await client.call_tool("list_profiles", {})))
+
+    async def test_http(self):
+        token = "x" * 40
+        app = server.http_app(token, ["test"])
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                self.assertEqual((await client.post("/mcp")).status_code, 401)
+                client.headers.update(
+                    {
+                        "Authorization": "Bearer " + token,
+                        "Accept": "application/json, text/event-stream",
+                    }
+                )
+                self.assertEqual(
+                    (
+                        await client.post(
+                            "/mcp", headers={"Origin": "https://other.invalid"}
+                        )
+                    ).status_code,
+                    403,
+                )
+                for method, params in [
+                    (
+                        "initialize",
+                        dict(
+                            protocolVersion="2025-11-25",
+                            capabilities={},
+                            clientInfo=dict(name="test", version="1"),
+                        ),
+                    ),
+                    ("tools/list", {}),
+                    ("tools/call", dict(name="capabilities", arguments={})),
+                ]:
+                    res = await client.post(
+                        "/mcp",
+                        json=dict(jsonrpc="2.0", id=1, method=method, params=params),
+                    )
+                    self.assertIn("result", res.json(), res.text)
+                    if method == "tools/list":
+                        names = {t["name"] for t in res.json()["result"]["tools"]}
+                        self.assertIn("get_device", names)
+                        self.assertNotIn("configure_profile", names)

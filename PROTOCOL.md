@@ -1,0 +1,40 @@
+# Protocol coverage and configuration boundaries
+
+## Wire format
+
+The integration service exchanges binary TCP frames. Two FE bytes synchronize the receiver. The command and payload precede a big-endian two-byte SATEL checksum. FE 0D ends the frame. Escape any FE inside the body or checksum as FE F0 after calculating the checksum. For example, the basic violation request is FE FE 00 D7 E2 FE 0D. TCP read boundaries do not identify frames. Validate size, command and checksum before interpreting bits.
+
+| MCP operation | Commands (hex) | Interpretation |
+|---|---|---|
+| panel_info | 7E | Panel type and ASCII version fields, distinct from ETHM firmware |
+| get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. 16 or 32 bytes for zones and outputs. Capacity does not equal configured count |
+| get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
+| get_troubles | 1B–1F | Raw set bits from five blocks only. Not a complete diagnosis |
+| get_event | 8C | Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
+| configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
+
+## Configuration roadmap
+
+| Area | Documented capability | Implementation gate |
+|---|---|---|
+| Read inventory | 7C module version, EE extended assignments, 8F event descriptions | Verify module capability bits, regional encoding and firmware |
+| Clock | 8E sets panel date and time | Read RTC first, preview drift and time zone, verify after write |
+| Users | E0–E3 identity, users and locks. E4–E7 lock changes, removal, creation and modification | Dedicated least-privilege panel account, encrypted transport, user-specific authorization and read-back |
+| Credentials | E8–EA credentials and codes | Keep secrets outside prompts, tool arguments, logs and tool results |
+| Alarm operations | Arming, disarming, bypass and output control | Separate from administration. Require independently authenticated human approval and resource restrictions |
+| Installer settings | ETHM network setup, wiring, zone definitions, response types and output logic | No verified general write interface in reviewed integration commands. Keep DLOADX as the supported setup path |
+
+No panel writes or generic command passthrough are exposed. A future configuration transaction should read current values, validate a proposed diff, bind approval to identity, target and expiry, recheck state, write once and read back. If a timeout occurs after sending, mark outcome unknown and reconcile before retrying. Do not rely on a boolean supplied by the model for authorization.
+
+## Verification before a release
+
+Use an isolated test installation. Verify encrypted integration using a maintained compatible client before enabling operational use. Check behavior with a second client and with loss of network. If the module permits only one session, use one owner and a shared upstream service. Do not assume a process lock coordinates with Home Assistant. Test small and 256-zone panels, unsupported commands, module busy responses, event rollover and code pages. Verify gateway policy using two distinct identities.
+
+## Sources
+
+- [SATEL ETHM-1 Plus product and protocol downloads](https://www.satel.eu/en/product/678/ETHM-1%20Plus/index.html) lists INT-RS v2.21. The download required JavaScript and its contents have not been verified.
+- [SATEL integration protocol, 2023-02-22, mirror](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf) was used for frame layout and command definitions.
+- [ETHM-1 Plus manual](https://www.satel.eu/en/download/instrukcje/ethm1_plus_en_76066256.pdf)
+- [Home Assistant integration](https://www.home-assistant.io/integrations/satel_integra/) and [Python library](https://pypi.org/project/satel-integra/)
+- [MCP transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+- [Cloudflare portal Code Mode](https://developers.cloudflare.com/changelog/post/2026-03-26-mcp-portal-code-mode/) and [service tokens](https://developers.cloudflare.com/changelog/post/2026-06-26-mcp-portal-service-tokens/)

@@ -1,0 +1,9 @@
+.cache/
+.venv/
+__pycache__/
+*.egg-info/
+.env*
+secrets/
+*.sqlite*
+.ruff_cache/
+.mypy_cache/

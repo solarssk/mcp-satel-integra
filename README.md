@@ -1,0 +1,52 @@
+# mcp-satel-integra
+
+Inspect SATEL INTEGRA alarm states and events from an MCP client over the ETHM-1 Plus integration channel. One instance per panel. No Home Assistant dependency. No hardware validation yet.
+
+[![CI](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml/badge.svg)](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/solarssk/mcp-satel-integra)](https://github.com/solarssk/mcp-satel-integra/releases)
+[![Docker](https://img.shields.io/badge/Docker-local_build-2496ED)](Dockerfile)
+
+[Protocol](PROTOCOL.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+**Panel access is disabled by default.** This prototype supports plaintext lab traffic only. Keep encryption enabled on existing installations. Never expose the ETHM port to the internet. This is not a replacement for certified alarm monitoring.
+
+## Try it without hardware
+
+Use Python 3.14. Run these commands from the checkout.
+
+    python3 -m venv .venv
+    .venv/bin/python -m pip install -r requirements.txt
+    .venv/bin/python -m unittest -v
+
+For a local MCP client use absolute paths and stdio.
+
+    {
+      "mcpServers": {
+        "satel": {
+          "command": "/opt/mcp-satel-integra/.venv/bin/python",
+          "args": ["/opt/mcp-satel-integra/server.py"],
+          "env": {"SATEL_DB":"/private/satel/profiles.sqlite","SATEL_EDIT_PROFILES":"1"}
+        }
+      }
+    }
+
+Create the private parent directory first. Call capabilities. Try configure_profile with {"name":"entry","group":"violations","numbers":[1,4]} followed by list_profiles. Profiles filter reports, never authorize access. Anyone with this instance's token can read all exposed data. Edits are shared and disabled by default. Replacing an existing profile requires replace=true.
+
+## Connect a lab device
+
+Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
+
+Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access. No background polling, automatic retries or cached status. A failed read is unknown. Avoid concurrent clients until model-specific limits and HA reconnect behavior have been verified on a bench.
+
+## Hub and remote clients
+
+1. Set up a private Docker network named hub shared with the gateway. Create secrets/token with at least 32 random ASCII characters readable by UID 10001. Keep it outside version control.
+2. Run docker compose up -d --build. No host ports are published. Use http://satel:8000/mcp only inside the trusted network. Send Authorization: Bearer followed by the secret. For direct use on the host set MCP_TRANSPORT=streamable-http, MCP_HOSTS=127.0.0.1:8000 and MCP_TOKEN_FILE to an absolute path. Bind defaults to loopback.
+3. For a remote gateway terminate TLS at an authenticated reverse proxy or private tunnel. Preserve the MCP path and Accept, Content-Type and MCP protocol headers. Set the upstream Host to satel:8000 or explicitly list the exact expected values in MCP_HOSTS separated by commas. Requests with browser Origin are rejected. Use a server-side client.
+4. For Cloudflare MCP Portal, register the protected HTTPS upstream as Streamable HTTP. Authenticate portal users with Access. Where the gateway supports a dedicated upstream bearer credential, configure it separately. Otherwise use a trusted adapter that verifies gateway identity, strips incoming Authorization and injects the local secret. Never pass the client's portal token to ETHM or this backend. Never publish an unauthenticated adapter. Code Mode changes discovery and invocation at the portal only.
+5. Check initialize, tools/list and capabilities through the gateway. Test denial for an unauthorized identity and direct requests without a token. Keep alarm reports out of shared portals unless all members should see them. Audit tool names and outcomes without recording labels, event contents or tokens.
+
+No OAuth server or legacy SSE endpoint is provided. A direct client requiring OAuth needs an OAuth-capable gateway. The portal design has not been deployed or verified.
+
+See [protocol and configuration](PROTOCOL.md) for what the panel can expose and the limits of this prototype.

@@ -1,0 +1,27 @@
+services:
+  satel:
+    build: .
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MCP_TRANSPORT: streamable-http
+      MCP_BIND: 0.0.0.0
+      MCP_HOSTS: satel:8000
+      MCP_TOKEN_FILE: /run/secrets/token
+      SATEL_HOST:
+      SATEL_PORT:
+      SATEL_MODE:
+      SATEL_EDIT_PROFILES: "0"
+    volumes:
+      - profiles:/data
+    secrets: [token]
+    networks: [hub]
+volumes:
+  profiles:
+secrets:
+  token:
+    file: ./secrets/token
+networks:
+  hub:
+    external: true
