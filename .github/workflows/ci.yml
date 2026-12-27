@@ -159,6 +159,21 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
+      - name: Report processed Codecov totals when available
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 10 "https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra/commits/$REVISION/" \
+                -o "$RUNNER_TEMP/codecov.json" && jq -e '.totals.coverage != null' "$RUNNER_TEMP/codecov.json"; then
+              jq '.totals' "$RUNNER_TEMP/codecov.json"
+              jq -e '(.totals.coverage | tonumber) == 100' "$RUNNER_TEMP/codecov.json"
+              exit 0
+            fi
+            sleep "$((attempt * 3))"
+          done
+          echo "::warning::Codecov totals unavailable. See the Codecov project check."
+
   sonar:
     name: Sonar
     runs-on: ubuntu-latest
