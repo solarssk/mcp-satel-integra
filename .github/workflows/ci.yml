@@ -151,6 +151,8 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           use_oidc: ${{ env.USE_OIDC == 'true' }}
+          name: python-coverage
+          override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           files: coverage.xml
           disable_search: true
           fail_ci_if_error: true
@@ -161,6 +163,8 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           use_oidc: ${{ env.USE_OIDC == 'true' }}
           report_type: test_results
+          name: python-junit
+          override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           files: junit.xml
           disable_search: true
           fail_ci_if_error: true
@@ -168,11 +172,15 @@ jobs:
       - name: Verify the Codecov report for the exact revision
         env:
           REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           api="https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra/commits/$REVISION"
           report="$RUNNER_TEMP/codecov.json"
-          for delay in 0 10 20 30; do
+          if [[ "$BASE_REVISION" =~ ^[0-9a-f]{40,64}$ ]] && curl -fsS --max-time 10 "${api%/*}/$BASE_REVISION/" -o "$report"; then
+            jq -c '{base: .commitid, state, totals}' "$report"
+          fi
+          for delay in 0 10 20 30 45; do
             sleep "$delay"
             if curl -fsS --retry 2 --max-time 12 "$api/" -o "$report" &&
                 jq -e --arg rev "$REVISION" '.commitid == $rev and .totals.coverage != null' "$report" >/dev/null; then
@@ -182,9 +190,9 @@ jobs:
             fi
           done
           if curl -fsS --max-time 12 "$api/uploads/" -o "$report"; then
-            jq -c '(.results // .)[] | {state,upload_type,totals}' "$report"
-            if jq -e '[(.results // .)[] | select(.totals.coverage != null)] | length > 0' "$report" >/dev/null; then
-              jq -e '[(.results // .)[] | select(.totals.coverage != null)] | all((.totals.coverage | tonumber) == 100)' "$report"
+            jq -c '(.results // .)[] | {name,state,upload_type,totals}' "$report"
+            if jq -e '[(.results // .)[] | select(.name == "python-coverage" and .totals.coverage != null)] | length > 0' "$report" >/dev/null; then
+              jq -e '[(.results // .)[] | select(.name == "python-coverage" and .totals.coverage != null)] | all((.totals.coverage | tonumber) == 100)' "$report"
               echo "Codecov returned upload coverage only. Commit totals are pending." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -227,6 +235,23 @@ jobs:
             -Dsonar.qualitygate.wait=true
             -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
             ${{ steps.scm.outputs.args }}
+      - name: Diagnose the main quality gate
+        if: ${{ !cancelled() && (failure() || github.event_name == 'pull_request') }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://sonarcloud.io/api
+          project=solarssk_mcp-satel-integra
+          report() {
+            curl -fsS --max-time 25 --retry 2 -H "Authorization: Bearer $SONAR_TOKEN" "$api/$1"
+          }
+          report "qualitygates/project_status?projectKey=$project&branch=main" |
+            jq -c '.projectStatus | {status,conditions}'
+          report "issues/search?componentKeys=$project&branch=main&resolved=false&ps=100" |
+            jq -c '.issues[] | {component,line,rule,message}'
+          report "hotspots/search?projectKey=$project&branch=main&status=TO_REVIEW" |
+            jq -c '.hotspots[] | {component,line,securityCategory,message}'
       - name: Require zero unresolved Sonar issues on the pull request
         if: github.event_name == 'pull_request'
         env:
