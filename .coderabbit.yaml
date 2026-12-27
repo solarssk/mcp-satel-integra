@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    # Maintainers can still request a review with @coderabbitai review.
+    enabled: false
+  # Skip the "Review skipped" comment on pull requests.
+  review_status: false
