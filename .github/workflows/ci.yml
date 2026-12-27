@@ -163,15 +163,18 @@ jobs:
         env:
           REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if curl -fsS --max-time 10 "https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra/commits/$REVISION/" \
-                -o "$RUNNER_TEMP/codecov.json" && jq -e '.totals.coverage != null' "$RUNNER_TEMP/codecov.json"; then
+                -o "$RUNNER_TEMP/codecov.json" && jq -e '(.totals.coverage // .totals.percent_covered // .totals.c) != null' "$RUNNER_TEMP/codecov.json"; then
               jq '.totals' "$RUNNER_TEMP/codecov.json"
-              jq -e '(.totals.coverage | tonumber) == 100' "$RUNNER_TEMP/codecov.json"
+              jq -e '((.totals.coverage // .totals.percent_covered // .totals.c) | tonumber) == 100' "$RUNNER_TEMP/codecov.json"
               exit 0
             fi
             sleep "$((attempt * 3))"
           done
+          if [ -s "$RUNNER_TEMP/codecov.json" ]; then
+            jq '{state,commitid,totals,keys:keys}' "$RUNNER_TEMP/codecov.json"
+          fi
           echo "::warning::Codecov totals unavailable. See the Codecov project check."
 
   sonar:

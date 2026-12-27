@@ -41,30 +41,30 @@ Kind = Literal["partition", "zone", "output", "timer", "object"]
 @mcp.tool(annotations=read)
 def capabilities() -> dict:
     """List supported reports and local configuration privileges without contacting ETHM."""
-    return dict(
-        groups=list(panel.MAPS),
-        devices=list(panel.DEVICES),
-        panel_writes=False,
-        profile_edit=editable,
-        configured=bool(
+    return {
+        "groups": list(panel.MAPS),
+        "devices": list(panel.DEVICES),
+        "panel_writes": False,
+        "profile_edit": editable,
+        "configured": bool(
             os.getenv("SATEL_HOST")
             and os.getenv("SATEL_PORT")
             and os.getenv("SATEL_MODE") == "isolated-plaintext"
         ),
-    )
+    }
 
 
 @mcp.tool(annotations=read)
 async def panel_info() -> dict:
     """Read panel type, firmware digits, language and FLASH state."""
     d = await panel.query(0x7E, 14)
-    return dict(
-        model_code=d[0],
-        firmware=d[1:4].decode("ascii"),
-        build_date=d[4:12].decode("ascii"),
-        language=d[12],
-        saved=d[13] == 255,
-    )
+    return {
+        "model_code": d[0],
+        "firmware": d[1:4].decode("ascii"),
+        "build_date": d[4:12].decode("ascii"),
+        "language": d[12],
+        "saved": d[13] == 255,
+    }
 
 
 @mcp.tool(annotations=read)
@@ -89,7 +89,7 @@ async def get_event(cursor: str = "ffffff") -> dict:
 async def get_troubles(part: Literal[1, 2, 3, 4, 5] = 1) -> dict:
     """Read raw trouble flags by part. Positions are one-based within the part."""
     data = await panel.query(0x1A + part, [47, 26, 60, 30, 31][part - 1])
-    return dict(part=part, set_bits=panel.bits(data))
+    return {"part": part, "set_bits": panel.bits(data)}
 
 
 editable = os.getenv("SATEL_EDIT_PROFILES") == "1"
@@ -133,7 +133,11 @@ if editable:
             1 <= i <= maximum for i in numbers
         ):
             raise ValueError("Invalid selection")
-        config = dict(group=group, numbers=sorted(set(numbers)), extended=extended)
+        config = {
+            "group": group,
+            "numbers": sorted(set(numbers)),
+            "extended": extended,
+        }
         with closing(db()) as conn, conn:
             sql = (
                 "INSERT OR REPLACE INTO profiles VALUES (?,?)"
@@ -148,9 +152,9 @@ async def run_profile(name: str) -> dict:
     """Read a saved report and return only selected active IDs."""
     config = list_profiles()[name]
     report = await panel.status(config["group"], config["extended"])
-    return dict(
-        name=name, active=sorted(set(report["active"]).intersection(config["numbers"]))
-    )
+    return {
+        "name": name, "active": sorted(set(report["active"]).intersection(config["numbers"]))
+    }
 
 
 def http_app(token, hosts):

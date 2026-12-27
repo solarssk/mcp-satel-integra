@@ -120,7 +120,7 @@ async def status(group, extended=False):
     if extended and size != 16:
         raise ValueError("Extended mode applies to zones and outputs only")
     data = await query(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
-    return dict(group=group, active=bits(data), bit_capacity=len(data) * 8)
+    return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
 
 async def device(kind, number):
@@ -131,14 +131,14 @@ async def device(kind, number):
     data = await query(0xEE, 19, key)
     if data[:2] != key:
         raise ValueError("Wrong device returned")
-    return dict(
-        kind=kind,
-        number=number,
-        function=data[2],
-        name=data[3:]
+    return {
+        "kind": kind,
+        "number": number,
+        "function": data[2],
+        "name": data[3:]
         .decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace")
         .rstrip(" \0"),
-    )
+    }
 
 
 async def event(cursor):
@@ -152,15 +152,15 @@ async def event(cursor):
         raise ValueError("Wrong event returned")
     if not d[0] & 32:
         return {"end": True}
-    return dict(
-        year_mod_4=d[0] >> 6,
-        month=d[2] >> 4,
-        day=d[1] & 31,
-        minutes=(d[2] & 15) * 256 + d[3],
-        category=d[1] >> 5,
-        partition_bits=d[4] >> 3,
-        restore=bool(d[4] & 4),
-        code=(d[4] & 3) * 256 + d[5],
-        source=d[6],
-        previous=d[8:11].hex(),
-    )
+    return {
+        "year_mod_4": d[0] >> 6,
+        "month": d[2] >> 4,
+        "day": d[1] & 31,
+        "minutes": (d[2] & 15) * 256 + d[3],
+        "category": d[1] >> 5,
+        "partition_bits": d[4] >> 3,
+        "restore": bool(d[4] & 4),
+        "code": (d[4] & 3) * 256 + d[5],
+        "source": d[6],
+        "previous": d[8:11].hex(),
+    }
