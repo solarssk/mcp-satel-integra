@@ -1,5 +1,6 @@
 """SATEL INTEGRA MCP. One process per panel and trust boundary."""
 
+from contextlib import closing
 import hmac
 import json
 import os
@@ -11,6 +12,7 @@ import uvicorn
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
 import panel
@@ -105,7 +107,7 @@ def db():
 @mcp.tool(annotations=read)
 def list_profiles() -> dict:
     """Read saved server report definitions shared by this instance."""
-    with db() as conn:
+    with closing(db()) as conn, conn:
         return {
             k: json.loads(v)
             for k, v in conn.execute("SELECT name, config FROM profiles")
@@ -132,11 +134,12 @@ if editable:
         ):
             raise ValueError("Invalid selection")
         config = dict(group=group, numbers=sorted(set(numbers)), extended=extended)
-        with db() as conn:
-            sql = "INSERT OR REPLACE" if replace else "INSERT"
-            conn.execute(
-                sql + " INTO profiles VALUES (?,?)", (name, json.dumps(config))
+        with closing(db()) as conn, conn:
+            sql = (
+                "INSERT OR REPLACE INTO profiles VALUES (?,?)"
+                if replace else "INSERT INTO profiles VALUES (?,?)"
             )
+            conn.execute(sql, (name, json.dumps(config)))
         return config
 
 
@@ -159,8 +162,6 @@ def http_app(token, hosts):
     app = mcp.streamable_http_app(
         stateless_http=True, json_response=True, transport_security=security
     )
-
-    from starlette.middleware.base import BaseHTTPMiddleware
 
     async def authorize(request, call_next):
         if request.headers.get("origin") is not None:

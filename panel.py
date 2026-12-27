@@ -40,43 +40,56 @@ def frame(data):
     return b"\xfe\xfe" + body + b"\xfe\r"
 
 
+def matching_response(body, command, size):
+    return (
+        len(body) == size + 3
+        and body[0] == command
+        and crc(body[:-2]) == body[-2:]
+    )
+
+
+class Decoder:
+    """Incrementally decode a single bounded stream of ETHM frames."""
+
+    def __init__(self, command, size):
+        self.command = command
+        self.size = size
+        self.body = bytearray()
+        self.synced = False
+        self.escape = False
+
+    def feed(self, byte):
+        if self.escape:
+            self.escape = False
+            return self._escaped(byte)
+        if byte == 0xFE:
+            self.escape = True
+        elif self.synced:
+            self.body.append(byte)
+        return None
+
+    def _escaped(self, byte):
+        if byte == 0xFE:
+            self.synced = True
+            self.body.clear()
+        elif self.synced and byte == 0x0D:
+            self.synced = False
+            if matching_response(self.body, self.command, self.size):
+                return bytes(self.body[1:-2])
+        elif self.synced and byte == 0xF0:
+            self.body.append(0xFE)
+        else:
+            self.body.clear()
+            self.synced = False
+        return None
+
+
 async def receive(reader, command, size):
-    body = bytearray()
-    synced = escape = False
+    decoder = Decoder(command, size)
     for _ in range(1024):
-        b = (await reader.readexactly(1))[0]
-        if escape:
-            escape = False
-            if b == 0xFE:
-                synced = True
-                body.clear()
-                continue
-            if not synced:
-                continue
-            if not body and b == command:
-                body.append(b)
-                continue
-            if b == 0x0D:
-                if (
-                    len(body) == size + 3
-                    and body[0] == command
-                    and crc(body[:-2]) == body[-2:]
-                ):
-                    return bytes(body[1:-2])
-                synced = False
-                body.clear()
-                continue
-            if b == 0xF0:
-                body.append(0xFE)
-            else:
-                body.clear()
-                if b != command:
-                    continue
-                body.append(b)
-        elif b == 0xFE:
-            escape = True
-        elif synced:
-            body.append(b)
+        result = decoder.feed((await reader.readexactly(1))[0])
+        if result is not None:
+            return result
     raise ValueError("No valid matching response")
 
 

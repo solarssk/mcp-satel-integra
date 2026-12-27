@@ -7,3 +7,7 @@ secrets/
 *.sqlite*
 .ruff_cache/
 .mypy_cache/
+.coverage
+coverage.xml
+junit.xml
+.pytest_cache/
