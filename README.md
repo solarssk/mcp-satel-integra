@@ -62,7 +62,7 @@ Run these commands from a clean checkout after installing requirements.
 
 CI checks Python statements and branches, including the transport entry points.
 Tests use synthetic ETHM data and the MCP client. Codecov receives coverage and
-JUnit results via GitHub OIDC. SonarQube Cloud reads the same coverage report
+JUnit results using CODECOV_TOKEN when configured, with GitHub OIDC as fallback. SonarQube Cloud reads the same coverage report
 for trusted branches. Configure SONAR_TOKEN in Actions secrets and enable
 CI-based analysis in the recmedia organization. Fork and Dependabot jobs
 run local checks without access to the Sonar secret.

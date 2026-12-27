@@ -146,14 +146,20 @@ jobs:
         with:
           name: python-reports
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        env:
+          USE_OIDC: ${{ secrets.CODECOV_TOKEN == '' }}
         with:
-          use_oidc: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: ${{ env.USE_OIDC == 'true' }}
           files: coverage.xml
           disable_search: true
           fail_ci_if_error: true
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        env:
+          USE_OIDC: ${{ secrets.CODECOV_TOKEN == '' }}
         with:
-          use_oidc: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: ${{ env.USE_OIDC == 'true' }}
           report_type: test_results
           files: junit.xml
           disable_search: true
@@ -163,18 +169,21 @@ jobs:
         env:
           REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          api="https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra"
+          report="$RUNNER_TEMP/codecov.json"
           for attempt in 1 2 3 4 5; do
-            if curl -fsS --max-time 10 "https://api.codecov.io/api/v2/github/solarssk/repos/mcp-satel-integra/commits/$REVISION/" \
-                -o "$RUNNER_TEMP/codecov.json" && jq -e '(.totals.coverage // .totals.percent_covered // .totals.c) != null' "$RUNNER_TEMP/codecov.json"; then
-              jq '.totals' "$RUNNER_TEMP/codecov.json"
-              jq -e '((.totals.coverage // .totals.percent_covered // .totals.c) | tonumber) == 100' "$RUNNER_TEMP/codecov.json"
-              exit 0
-            fi
-            sleep "$((attempt * 3))"
+            for endpoint in "commits/$REVISION/" "totals/?sha=$REVISION"; do
+              if ! curl -fsS --max-time 10 "$api/$endpoint" -o "$report"; then
+                continue
+              fi
+              if jq -e '(.totals.coverage // .report.totals.coverage) != null' "$report"; then
+                jq '.totals // .report.totals' "$report"
+                jq -e '((.totals.coverage // .report.totals.coverage) | tonumber) == 100' "$report"
+                exit 0
+              fi
+            done
+            sleep "$((attempt * 4))"
           done
-          if [ -s "$RUNNER_TEMP/codecov.json" ]; then
-            jq '{state,commitid,totals,keys:keys}' "$RUNNER_TEMP/codecov.json"
-          fi
           echo "::warning::Codecov totals unavailable. See the Codecov project check."
 
   sonar:
