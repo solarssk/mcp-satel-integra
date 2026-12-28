@@ -106,6 +106,33 @@ cover returned matches only. Pages omit raw source and partition octets.
 Optional source decoding uses the local catalog. The year remains modulo four.
 Panel strings are never requested while paging.
 
+### Correlating readings
+
+`get_resource_report` checks the panel model, reads each applicable group once,
+then reads only the selected EE slots in caller order. Choose one through eight
+distinct IDs of one kind. The memory list covers 04, 05, 15, 16 and 29. Other
+reports are kept separate. An empty list means no indication in the listed
+groups at the instants sampled. EE/5, EE/16 or EE/17 details remain opt-in.
+
+`get_active_devices` reads one selected status group, then resolves at most
+eight matching slots. Membership is recalculated per page. Continue from the
+absolute ID in `next_start` until null. Stop on errors. Access-control doors
+(18 and 19) have a separate numbering domain with no supported EE lookup.
+These return IDs only. Neither join implies physical presence or a simultaneous
+sample. Names remain opt-in and untrusted.
+
+`get_status_report` includes a compact `baseline` of each requested group,
+including empty lists. Pass that mapping to `get_status_delta(previous=...)`
+on the same panel. It validates IDs, obtains fresh reports and returns sorted
+set differences by group, plus a replacement baseline. The caller owns the
+baseline. No timestamps, hardware identifiers or history are stored. Comparing
+two endpoints cannot detect intervening transitions.
+
+`get_measurements` uses only explicitly selected 7D and 7B reads (part 1,
+p. 4). At most four measurement points, unique per kind. IDs above 128 require
+a 256 Plus and extended masks. Null means the panel supplied FFFF. On a
+transport failure discard the batch. The shared deadline still applies.
+
 ### Optional fault blocks
 
 See 0x7C and 0x2C–0x31, pp. 3–4 and 8–10. These are explicit reads outside the basic diagnostic report.

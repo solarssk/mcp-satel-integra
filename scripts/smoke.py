@@ -34,6 +34,7 @@ def check(call):
         "list_profiles", "run_profile",
         "get_inventory", "get_partition_settings", "get_event_history",
         "get_status_report", "get_diagnostics", "get_changed_reports", "search_catalog",
+        "get_resource_report", "get_active_devices", "get_measurements", "get_status_delta",
     }
     assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
     status = tools["get_status"]["inputSchema"]["properties"]["group"]["enum"]

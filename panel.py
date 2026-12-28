@@ -366,10 +366,10 @@ def decode_system(data):
     }
 
 
-async def _measurement(command, number):
+async def _measurement(command, number, request=None):
     if not 1 <= number <= 256:
         raise ValueError("Invalid resource number")
-    read = extended_query if number > 128 else query
+    read = request or (extended_query if number > 128 else query)
     key = number % 256
     data = await read(command, 3, bytes([key]))
     if data[0] != key:
@@ -378,13 +378,13 @@ async def _measurement(command, number):
     return None if value == 0xFFFF else value
 
 
-async def temperature(number):
-    raw = await _measurement(0x7D, number)
+async def temperature(number, request=None):
+    raw = await _measurement(0x7D, number, request)
     return {"zone": number, "celsius": None if raw is None else raw / 2 - 55}
 
 
-async def output_power(number):
-    raw = await _measurement(0x7B, number)
+async def output_power(number, request=None):
+    raw = await _measurement(0x7B, number, request)
     return {"output": number, "watts": None if raw is None else raw / 10}
 
 

@@ -16,6 +16,7 @@ from mcp.types import ToolAnnotations
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
+import insights
 import meanings
 import panel
 import reports
@@ -89,7 +90,8 @@ def capabilities() -> dict:
         "telemetry": ["get_system_status", "get_temperature", "get_output_power"],
         "reports": {
             "inventory_page": reports.PAGE_SIZE, "history_page": reports.HISTORY_SIZE,
-            "history_scan": reports.SCAN_SIZE, "changes_bytes": [5, 6, 7],
+            "history_scan": reports.SCAN_SIZE, "history_pages": reports.MAX_PAGES,
+            "measurements": insights.MEASUREMENTS, "changes_bytes": [5, 6, 7],
             "basic_fault_blocks": [1, 2, 3, 4, 5], "optional_fault_blocks": [6, 7, 8],
         },
         "panel_writes": False,
@@ -227,6 +229,40 @@ async def get_diagnostics(include_memory: bool = False) -> dict:
 async def get_changed_reports(width: Literal[5, 6, 7] = 5) -> dict:
     """Read pending data indicators once. These shared hints do not describe actual state or log events."""
     return await read_panel(reports.changes, width)
+
+
+@mcp.tool(annotations=read)
+async def get_resource_report(kind: Literal["zone", "output", "partition"], numbers: list[int],
+                              include_names: bool = False, details: bool = False) -> dict:
+    """Join functions and status for 1–8 selected IDs. Separate current indications from memory.
+    Details includes an assignment or output duration. Optional names are untrusted.
+    """
+    return await read_panel(insights.resource_report, kind, numbers, include_names, details)
+
+
+@mcp.tool(annotations=read)
+async def get_active_devices(group: Group, start: int = 1, limit: int = 4,
+                             include_names: bool = False, details: bool = False) -> dict:
+    """Read one group, then resolve up to eight matching IDs. Access-control doors return IDs only.
+    Start is an absolute ID. Membership can change across pages. Names are untrusted.
+    """
+    return await read_panel(insights.active_devices, group, start, limit, include_names, details)
+
+
+@mcp.tool(annotations=read)
+async def get_measurements(zones: list[int] | None = None, outputs: list[int] | None = None) -> dict:
+    """Read 1–4 known compatible sensors in total. Never use to probe for support.
+    A null reading is undetermined. A transport failure aborts the entire report.
+    """
+    return await read_panel(insights.measurements, zones or [], outputs or [])
+
+
+@mcp.tool(annotations=read)
+async def get_status_delta(previous: dict[str, list[int]]) -> dict:
+    """Compare a get_status_report baseline with fresh readings from the same panel.
+    Returns added and removed IDs and a replacement baseline. No server-side history.
+    """
+    return await read_panel(insights.status_delta, previous)
 
 
 editable = os.getenv("SATEL_EDIT_PROFILES") == "1"

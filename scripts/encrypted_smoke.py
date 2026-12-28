@@ -42,6 +42,8 @@ for cmd in STATUS_IDS:
     RESPONSES.setdefault(bytes([cmd]), bytes([cmd]) + bytes(length))
 for cmd, length in enumerate([47, 26, 60, 30, 31, 47, 39, 60, 30, 48], 27):
     RESPONSES[bytes([cmd])] = bytes([cmd]) + bytes(length)
+RESPONSES[b"\x17"] = b"\x17\x04" + bytes(15)
+RESPONSES[b"\xee\x11\x03"] = b"\xee\x11\x03\x19" + b"Fixture".ljust(16) + b"\x00\x64"
 CALLS = {
     "capabilities": {},
     "explain_code": {"domain": "output", "code": 25},
@@ -62,6 +64,10 @@ CALLS = {
     "get_status_report": {"groups": ["armed_partitions", "doors"]},
     "get_diagnostics": {"include_memory": True},
     "get_changed_reports": {},
+    "get_resource_report": {"kind": "output", "numbers": [3], "details": True},
+    "get_active_devices": {"group": "outputs", "details": True},
+    "get_measurements": {"zones": [1], "outputs": [1]},
+    "get_status_delta": {"previous": {"outputs": [5]}},
 }
 PROFILE = {"group": "armed_partitions", "numbers": [1], "extended": False}
 EXPECTED = {
@@ -84,6 +90,11 @@ EXPECTED = {
     "get_status_report": {},
     "get_diagnostics": {"reports_read": 32, "sequential": True},
     "get_changed_reports": {"changes": [{"command": "0x00", "report": "violations"}]},
+    "get_resource_report": {"kind": "output", "groups_read": ["outputs"]},
+    "get_active_devices": {"kind": "output", "total_active": 1},
+    "get_measurements": {"temperatures": [{"zone": 1, "celsius": 12.5}],
+                         "output_powers": [{"output": 1, "watts": 10.0}]},
+    "get_status_delta": {"changed": True, "baseline": {"outputs": [3]}},
 }
 
 
@@ -190,7 +201,10 @@ async def exercise(call):
     assert payloads["get_status_report"]["reports"]["armed_partitions"]["active"] == [1, 10]
     assert "source" not in payloads["get_event_history"]["items"][0]["meaning"]
     assert len(payloads["get_diagnostics"]["stored_faults"]) == 5
-    assert list(payloads["get_diagnostics"]["active_reports"]) == ["armed_partitions"]
+    assert set(payloads["get_diagnostics"]["active_reports"]) == {"armed_partitions", "outputs"}
+    assert payloads["get_resource_report"]["items"][0]["current"][0]["group"] == "outputs"
+    assert payloads["get_active_devices"]["items"][0]["duration_seconds"] == 10.0
+    assert payloads["get_status_delta"]["differences"]["outputs"]["removed"] == [5]
     return payloads
 
 
@@ -301,6 +315,8 @@ async def main(mode):
         [b"\x8c\xff\xff\xff", b"\x8c\x01\x02\x03"], [b"\x7e", b"\x0a", b"\x18"],
         [bytes([c]) for c in [0x7E, 0x1A, *STATUS_IDS, *range(27, 37)]],
         [b"\x7f"],
+        [b"\x7e", b"\x17", b"\xee\x11\x03"], [b"\x7e", b"\x17", b"\xee\x11\x03"],
+        [b"\x7e", b"\x7d\x01", b"\x7b\x01"], [b"\x7e", b"\x17"],
     ] * 2
     expected_requests = [request for session in expected_sessions for request in session]
     assert peer.requests == expected_requests, "Unexpected ETHM request sequence"

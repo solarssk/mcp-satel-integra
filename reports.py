@@ -197,14 +197,23 @@ async def read_groups(request, info, groups):
     return reports
 
 
-async def status_report(groups):
+def validate_groups(groups):
     if not groups or len(groups) > len(panel.MAPS) or len(set(groups)) != len(groups):
         raise ValueError("Select distinct status groups")
     if any(group not in panel.MAPS for group in groups):
         raise ValueError("Unknown group")
+
+
+def baseline(data):
+    return {group: record["active"] for group, record in data.items()}
+
+
+async def status_report(groups):
+    validate_groups(groups)
     async with panel.query_session() as request:
         info = await identity(request)
-        return {"reports": await read_groups(request, info, groups)}
+        data = await read_groups(request, info, groups)
+    return {"reports": data, "baseline": baseline(data)}
 
 
 async def basic_faults(request, memory):

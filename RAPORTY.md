@@ -45,6 +45,29 @@ Pole `zone` odpowiada wejściu, `partition` strefie, a `object` partycji. Warian
 
 Odczytaj `auto_arm_deferral.state` przed interpretacją `seconds_field`. Wartość `running` oznacza odliczanie. Dla `set` wartość jest zaprogramowana, dla `inactive` funkcja jest nieaktywna. Przy nieznanym stanie serwer zwraca `null` i oryginalny kod. Maska `timer_or_partition_bits` ma wspólne znaczenie dla dwóch zastosowań. Do przypisania numerów do timerów albo stref potrzebna jest dodatkowa wiedza o konfiguracji.
 
+## Jak sprawdzić, co jest aktywne
+
+Użyj `get_active_devices` z argumentami `{"group":"outputs","details":true}`. Serwer odczyta aktywne wyjścia i pobierze funkcje tylko dla numerów z wyniku. Na przykład wyjście o funkcji 25 realizuje przełączanie bistabilne. Jeśli potrzebujesz etykiet instalatora, dodaj `"include_names":true`. Przy kolejnej stronie lista jest odczytywana ponownie. Zmiany pomiędzy stronami mogą wpłynąć na wynik. Zatrzymaj się na `next_start=null`.
+
+Dla `doors` i `doors_overdue` dostaniesz numery drzwi kontroli dostępu. Nie podstawiaj ich jako numerów wejść centrali. Przy grupach pamięci, na przykład `alarm_memory`, pole `memory` ma wartość `true`.
+
+Gdy znasz numery, wywołaj `get_resource_report` z `{"kind":"zone","numbers":[3,7],"details":true}`. Każde wejście otrzyma własny opis reakcji, przypisanie do strefy, listę wskazań bieżących `current` i zapisanych `memory`. Puste listy dotyczą wyłącznie grup wymienionych w `groups_read`. Dostępne są również `output` i `partition`.
+
+## Co zmieniło się od poprzedniego odczytu
+
+1. Wywołaj `get_status_report` z `{"groups":["outputs","alarms"]}`.
+2. Przekaż obiekt `baseline` z odpowiedzi w polu `previous` narzędzia `get_status_delta`. Zachowaj też puste listy. Przykład poniżej używa fikcyjnego stanu początkowego.
+
+```json
+{"previous":{"outputs":[3,5],"alarms":[]}}
+```
+
+Jeżeli w nowej próbce aktywne są wyjścia 3 i 8, w wyniku dla `outputs` znajdziesz `added: [8]` i `removed: [5]`. Do kolejnego porównania zachowaj nowy `baseline`. Korzystaj zawsze z tej samej centrali. Serwer nie przechowuje próbek. Równe stany początkowy i końcowy nie wykluczają zmian między odczytami.
+
+## Jak odczytać temperaturę i moc
+
+`get_measurements` przyjmuje do czterech znanych punktów pomiarowych łącznie, na przykład `{"zones":[6],"outputs":[3,5]}`. Temperatura jest podawana w °C, moc w W. Wartość `null` liczy się jako nieokreślona. Zero jest prawidłowym pomiarem. Gdy urządzenie nie odpowie, narzędzie zgłasza błąd całego odczytu. Nie szukaj czujników temperatury, odpytując kolejne wejścia.
+
 ## Jak znaleźć zdarzenie
 
 Przykładowe argumenty `get_event_history` do wyszukania zdarzeń o kodzie 401 w wariancie R=1.

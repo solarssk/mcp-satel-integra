@@ -8,6 +8,10 @@ must be recorded before stable publication. Encrypted hardware remains experimen
 
 ### ✨ Added
 
+- Resolve active device functions, combine each selected resource with its
+  current and historical indicators, compare status baselines and read
+  known sensor measurements in bounded batches.
+
 - Seven report tools for inventory, partition options, filtered event history,
   status selection, diagnostics, changed-data indicators and offline Polish search.
 - Capability checks and typed current and stored trouble reports for blocks 6–8.
