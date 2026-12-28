@@ -26,7 +26,8 @@ def rpc(method, params, number):
 def check(call):
     assert "serverInfo" in call(rpc("initialize", INIT, 1))["result"]
     tools = call(rpc("tools/list", {}, 2))["result"]["tools"]
-    assert len(tools) == 8 and all(t["annotations"]["readOnlyHint"] for t in tools)
+    assert len(tools) == 11 and all(t["annotations"]["readOnlyHint"] for t in tools)
+    assert {"get_system_status", "get_temperature", "get_output_power"} <= {t["name"] for t in tools}
     reply = call(rpc("tools/call", {"name": "capabilities", "arguments": {}}, 3))
     result = reply["result"]
     assert not result.get("isError")
