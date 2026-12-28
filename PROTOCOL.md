@@ -98,7 +98,7 @@ No panel writes or generic command passthrough are exposed. A future configurati
 
 ## Verification before a release
 
-Use an isolated test installation. Verify encrypted integration using a maintained compatible client before enabling operational use. Check behavior with a second client and with loss of network. If the module permits only one session, use one owner and a shared upstream service. Do not assume a process lock coordinates with other independent ETHM clients. Test small and 256-zone panels, unsupported commands, module busy responses, event rollover and code pages. Verify gateway policy using two distinct identities.
+Use an isolated test installation. Verify the selected existing plaintext integration and read-only responses before enabling panel access. Encrypted hardware interoperability is experimental and deferred; never disable existing encryption. Check behavior with loss of network. Verify behavior with a second client separately on a non-production bench. If the module permits only one session, use one owner and a shared upstream service. Do not assume a process lock coordinates with other independent ETHM clients. Test small and 256-zone panels, unsupported commands, module busy responses, event rollover and code pages. Verify gateway policy using two distinct identities.
 
 ## Sources
 
