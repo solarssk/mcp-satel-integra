@@ -10,20 +10,11 @@ HISTORY = {"alarm_memory", "tamper_memory", "partition_alarm_memory",
            "partition_fire_alarm_memory", "masked_zones_memory"}
 
 
-def capacity(info, kind):
-    return 64 if kind == "door" else info[reports.LIMITS[kind]]
-
-
 def check_numbers(numbers, maximum):
     if len(set(numbers)) != len(numbers):
         raise ValueError("Resource IDs must be unique within a kind")
     for number in numbers:
         reports.bounded(number, 1, maximum)
-
-
-def validate_masks(info, groups):
-    for group in groups.values():
-        check_numbers(group["active"], capacity(info, group["kind"]))
 
 
 def indicators(groups, number, stored):
@@ -38,9 +29,8 @@ async def resource_report(kind, numbers, labels, details):
     keys = [key for key, (resource, _) in catalog.GROUPS.items() if resource == kind]
     async with panel.query_session() as request:
         info = await reports.identity(request)
-        check_numbers(numbers, capacity(info, kind))
+        check_numbers(numbers, reports.capacity(info, kind))
         groups = await reports.read_groups(request, info, keys)
-        validate_masks(info, groups)
         rows = []
         for number in numbers:
             row = await reports.slot(request, kind, number, details, labels)
@@ -57,9 +47,8 @@ async def active_devices(group, start, limit, labels, details):
     reports.bounded(start, 1, 256)
     async with panel.query_session() as request:
         info = await reports.identity(request)
-        reports.bounded(start, 1, capacity(info, kind))
+        reports.bounded(start, 1, reports.capacity(info, kind))
         reports_by_id = await reports.read_groups(request, info, [group])
-        validate_masks(info, reports_by_id)
         active = reports_by_id[group]["active"]
         selected = [n for n in active if n >= start]
         items = []
@@ -108,10 +97,87 @@ async def status_delta(previous):
     async with panel.query_session() as request:
         info = await reports.identity(request)
         for group, ids in previous.items():
-            check_numbers(ids, capacity(info, catalog.GROUPS[group][0]))
+            check_numbers(ids, reports.capacity(info, catalog.GROUPS[group][0]))
         data = await reports.read_groups(request, info, previous)
-        validate_masks(info, data)
     current = reports.baseline(data)
     delta = {group: difference(group, ids, current[group])
              for group, ids in previous.items() if sorted(ids) != current[group]}
     return {"changed": bool(delta), "differences": delta, "baseline": current}
+
+
+async def zone_map(numbers, labels):
+    """Read zone -> partition -> object relationships once per distinct ID."""
+    reports.bounded(len(numbers), 1, reports.PAGE_SIZE)
+    check_numbers(numbers, 256)
+    async with panel.query_session() as request:
+        info = await reports.identity(request)
+        check_numbers(numbers, info["max_zones"])
+        if max(numbers) > 128:
+            await panel.require_masks(request)
+        zones = [await reports.slot(request, "zone", n, True, labels) for n in numbers]
+        partition_ids = sorted({zone["partition"] for zone in zones})
+        check_numbers(partition_ids, info["max_partitions"])
+        partitions = [await reports.slot(request, "partition", n, True, labels) for n in partition_ids]
+        object_ids = sorted({item["object"] for item in partitions})
+        objects = [await reports.slot(request, "object", n, False, True) for n in object_ids] if labels else []
+    owners = {item["number"]: item["object"] for item in partitions}
+    for zone in zones:
+        zone["object"] = owners[zone["partition"]]
+    return {"zones": zones, "partitions": partitions, "object_ids": object_ids,
+            "object_details": objects, "sequential": True}
+
+
+ALARM_GROUPS = ("alarms", "tamper_alarms", "partition_alarms", "partition_fire_alarms",
+                "partitions_verified_alarms", "partition_warning_alarms")
+ALARM_MEMORY = ("alarm_memory", "tamper_memory", "partition_alarm_memory",
+                "partition_fire_alarm_memory")
+
+
+def alarm_ids(data, kind, stored):
+    # Many indicators can concern one resource. Keep zone and partition IDs separate.
+    selected = {k: v for k, v in data.items() if v["kind"] == kind and (k in HISTORY) == stored}
+    ids = sorted({n for group in selected.values() for n in group["active"]})
+    return {"numbers": ids, "by_group": {k: {"active": g["active"], "label": g["label"]}
+                                         for k, g in selected.items() if g["active"]}}
+
+
+def alarm_scope(data, stored):
+    return {kind: alarm_ids(data, kind, stored) for kind in ("zone", "partition")}
+
+
+async def alarm_report(memory):
+    """Read only alarm indicators. No link inferred between independent status groups."""
+    keys = ALARM_GROUPS + (ALARM_MEMORY if memory else ())
+    async with panel.query_session() as request:
+        info = await reports.identity(request)
+        data = await reports.read_groups(request, info, keys)
+    return {"groups_read": list(keys), "current": alarm_scope(data, False),
+            "memory": alarm_scope(data, True) if memory else None, "sequential": True}
+
+
+def grouped_faults(block):
+    fields: dict[str | None, dict] = {}
+    decoded = block["meaning"]
+    for entry in decoded["items"]:
+        group = fields.setdefault(entry["label"], {"label": entry["label"], "bits": [], "indices": []})
+        group["bits"].append(entry["bit"])
+        if "index" in entry:
+            group["indices"].append(entry["index"])
+    return {"part": block["part"], "count": len(decoded["items"]), "fields": list(fields.values()),
+            "jam_levels": decoded["jam_levels"],
+            "codes": {k: block[k] for k in ("sim_cme_error", "sim_cme_error_memory") if k in block}}
+
+
+async def fault_scope(request, parts, memory):
+    blocks = [grouped_faults(await reports.fault_block(request, part, memory)) for part in parts]
+    return {"indicators": sum(item["count"] for item in blocks), "blocks": blocks}
+
+
+async def fault_report(parts, memory):
+    """Reconcile only within one scope and one block. The two formats differ."""
+    reports.bounded(len(parts), 1, 5)
+    check_numbers(parts, 5)
+    async with panel.query_session() as request:
+        current = await fault_scope(request, parts, False)
+        saved = await fault_scope(request, parts, True) if memory else None
+    return {"current": current, "memory": saved, "parts_read": parts, "sequential": True}

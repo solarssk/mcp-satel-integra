@@ -157,13 +157,43 @@ def continuation(cursor, keys, key, page):
     return prefix + b"".join(keys).hex() + "." + key.hex()
 
 
-async def history(cursor, limit, scan_limit, filters, oldest_first, sources):
+def time_window(first, last):
+    if first is None and last is None:
+        return None
+    low = bounded(first if first is not None else 0, 0, 1439)
+    high = bounded(last if last is not None else 1439, low, 1439)
+    return low, high
+
+
+def source_matches(meaning, resource):
+    kind, number = resource
+    valid = (1, 4) if kind == "zone" else (12, 13)
+    if meaning["context_code"] not in valid:
+        return False
+    source = meaning["source"] or {}
+    return source.get("number") == number or source.get("number_if_256_plus") == number
+
+
+def event_matches(event, filters, window, resource):
+    if window and not window[0] <= event["minutes"] <= window[1]:
+        return False
+    if resource and not source_matches(event["meaning"], resource):
+        return False
+    return all(event[field] == value for field, value in filters.items())
+
+
+async def history(cursor, limit, scan_limit, filters, oldest_first, sources, window=None, resource=None):
+    if resource:
+        bounded(resource[1], 1, 256)
     bounded(limit, 1, HISTORY_SIZE)
     bounded(scan_limit, 1, SCAN_SIZE)
     key, seen, page = history_keys(cursor)
     rows: list[dict] = []
     visited: list[bytes] = []
     async with panel.query_session() as request:
+        if resource:
+            info = await identity(request)
+            bounded(resource[1], 1, info[LIMITS[resource[0]]])
         while len(rows) < limit and len(visited) < scan_limit:
             event = panel.decode_event(await request(0x8C, 14, key), key, True)
             if event.get("end"):
@@ -171,16 +201,28 @@ async def history(cursor, limit, scan_limit, filters, oldest_first, sources):
                 break
             visited.append(key)
             seen.add(key)
-            if all(event[field] == value for field, value in filters.items()):
+            if event_matches(event, filters, window, resource):
                 rows.append(history_row(event, sources))
             key = next_key(event["previous"], seen)
+    return history_page(rows, visited, key, page, cursor, oldest_first)
+
+
+def history_page(rows, visited, key, page, cursor, oldest_first):
     if oldest_first:
         rows.reverse()
+    variants = Counter((item["code"], item["restore"]) for item in rows)
+    by_variant = [{"code": code, "restore": restore, "count": freq,
+                   "label": meanings.event_code(code, restore)["label"]}
+                  for (code, restore), freq in variants.most_common()]
     counts = Counter(item["meaning"]["category"] for item in rows)
     return {"scanned": len(visited), "matched": len(rows), "end": key is None,
             "page": page, "truncated": key is not None and page == MAX_PAGES,
             "next_cursor": continuation(cursor, visited, key, page), "by_category": dict(counts),
-            "oldest_first": oldest_first, "items": rows}
+            "by_variant": by_variant, "oldest_first": oldest_first, "items": rows}
+
+
+def capacity(info, kind):
+    return 64 if kind == "door" else info[LIMITS[kind]]
 
 
 async def read_groups(request, info, groups):
@@ -193,7 +235,10 @@ async def read_groups(request, info, groups):
         extended = wide and size == 16
         data = await request(command, 32 if extended else size, b"\x00" if extended else b"")
         item = {"group": group, "active": panel.bits(data), "bit_capacity": len(data) * 8}
-        reports[group] = {**item, **meanings.status(item)}
+        record = {**item, **meanings.status(item)}
+        if record["active"] and record["active"][-1] > capacity(info, record["kind"]):
+            raise ValueError("A status ID exceeds the panel capacity")
+        reports[group] = record
     return reports
 
 
@@ -216,12 +261,16 @@ async def status_report(groups):
     return {"reports": data, "baseline": baseline(data)}
 
 
-async def basic_faults(request, memory):
+async def fault_block(request, part, memory):
     sizes = panel.TROUBLE_MEMORY_SIZES if memory else panel.TROUBLE_SIZES
     base = 0x1F if memory else 0x1A
+    return panel.decode_troubles(part, memory, await request(base + part, sizes[part - 1]), True)
+
+
+async def basic_faults(request, memory):
     blocks = []
-    for part, size in enumerate(sizes, 1):
-        block = panel.decode_troubles(part, memory, await request(base + part, size), True)
+    for part in range(1, 6):
+        block = await fault_block(request, part, memory)
         meaning = block["meaning"]
         summary = {"part": part, "count": len(meaning["items"]),
                    "positions": [v["bit"] for v in meaning["items"]]}

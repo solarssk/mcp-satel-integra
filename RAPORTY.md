@@ -45,6 +45,21 @@ Pole `zone` odpowiada wejściu, `partition` strefie, a `object` partycji. Warian
 
 Odczytaj `auto_arm_deferral.state` przed interpretacją `seconds_field`. Wartość `running` oznacza odliczanie. Dla `set` wartość jest zaprogramowana, dla `inactive` funkcja jest nieaktywna. Przy nieznanym stanie serwer zwraca `null` i oryginalny kod. Maska `timer_or_partition_bits` ma wspólne znaczenie dla dwóch zastosowań. Do przypisania numerów do timerów albo stref potrzebna jest dodatkowa wiedza o konfiguracji.
 
+## Jak prześledzić alarm
+
+1. Wywołaj `get_alarm_report` z `{"include_memory":true}`. W `current` znajdziesz bieżące wskazania, a w `memory` zapamiętane. Bez tego parametru pole `memory` ma wartość `null`.
+2. Sprawdź `zone.numbers` i `partition.numbers` osobno. Numer 3 w pierwszej liście to wejście 3, a w drugiej strefa 3. Jedno wejście może wystąpić w kilku grupach. Szczegóły znajdziesz w `by_group`. Liczba wskazań nie pozwala ustalić liczby zdarzeń.
+3. Dla wybranych wejść użyj `get_zone_map` z `{"numbers":[3,7]}`. W `zones` przy każdym wejściu znajdziesz przypisanie do strefy i partycji oraz funkcję wejścia. Wspólną strefę serwer odczyta raz. Dodaj `"include_names":true`, jeśli potrzebujesz nazw i szczegółów partycji. Nazwy mogą zawierać prywatne informacje.
+4. Sprawdź dziennik przez `get_resource_history` z poniższymi argumentami. Przykład wybiera wejście 3 w dniu 12 maja od godziny 8.00 do 8.59 włącznie.
+
+```json
+{"kind":"zone","number":3,"month":5,"day":12,"from_minute":480,"through_minute":539}
+```
+
+Dla wyjścia podaj `"kind":"output"`. Serwer bierze pod uwagę typ źródła i numer. Pomija zdarzenia użytkownika o tym samym numerze, niejednoznaczne źródła i zdarzenia dotyczące całej strefy. Konfiguracja od czasu zdarzenia mogła się zmienić. Brak wyniku na jednej stronie nie wyklucza zdarzeń na kolejnej. Stosuj te same zasady stronicowania co w `get_event_history`.
+
+Oba narzędzia historii przyjmują zakres minut od 0 do 1439, liczonych od lokalnej północy. Zakres obowiązuje w każdym wybranym dniu. Przedział przez północ podziel na dwie daty. Wynik może zawierać różne lata. W `by_variant` znajdziesz liczbę wystąpień każdej pary kodu i bitu R tylko na zwróconej stronie.
+
 ## Jak sprawdzić, co jest aktywne
 
 Użyj `get_active_devices` z argumentami `{"group":"outputs","details":true}`. Serwer odczyta aktywne wyjścia i pobierze funkcje tylko dla numerów z wyniku. Na przykład wyjście o funkcji 25 realizuje przełączanie bistabilne. Jeśli potrzebujesz etykiet instalatora, dodaj `"include_names":true`. Przy kolejnej stronie lista jest odczytywana ponownie. Zmiany pomiędzy stronami mogą wpłynąć na wynik. Zatrzymaj się na `next_start=null`.
@@ -83,6 +98,8 @@ Przykładowe argumenty `get_event_history` do wyszukania zdarzeń o kodzie 401 w
 - Źródła są domyślnie pomijane. `include_sources` włącza interpretację udokumentowanych źródeł. Serwer pomija surowe fragmenty adresów IP w historii.
 
 ## Jak sprawdzić awarie
+
+Zacznij od `get_fault_report` z `{"parts":[1,3],"include_memory":true}`. Bez parametru `parts` odczytasz bloki 1–5. Każdy blok ma listę pól `fields` z opisem, pozycjami bitów i ewentualnymi indeksami. `indicators` zlicza wskazania, także te bez znanego opisu. Liczbowe kody SIM i poziomy zakłóceń są podane osobno. Zachowaj numer bloku i zakres przy interpretacji. Ten sam bit w pamięci i w bieżącym stanie może oznaczać coś innego.
 
 `get_troubles` z `{"part":4,"explain":true}` zwraca bieżące wskazania konkretnego bloku. Dodaj `"memory":true`, aby odczytać jego pamięć. Zapytanie nie kasuje wpisów. Pole `troubles_memory` w stanie systemu dotyczy ustawienia pamięci.
 

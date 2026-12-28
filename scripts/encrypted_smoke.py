@@ -44,6 +44,8 @@ for cmd, length in enumerate([47, 26, 60, 30, 31, 47, 39, 60, 30, 48], 27):
     RESPONSES[bytes([cmd])] = bytes([cmd]) + bytes(length)
 RESPONSES[b"\x17"] = b"\x17\x04" + bytes(15)
 RESPONSES[b"\xee\x11\x03"] = b"\xee\x11\x03\x19" + b"Fixture".ljust(16) + b"\x00\x64"
+RESPONSES[b"\xee\x10\x02"] = b"\xee\x10\x02\x01" + b"Fixture".ljust(16) + b"\x01"
+RESPONSES[b"\x8c\x03\x02\x01"] = b"\x8c" + bytes.fromhex("30 41 c2 00 08 82 01 00 01 02 03 03 02 01")
 CALLS = {
     "capabilities": {},
     "explain_code": {"domain": "output", "code": 25},
@@ -68,6 +70,10 @@ CALLS = {
     "get_active_devices": {"group": "outputs", "details": True},
     "get_measurements": {"zones": [1], "outputs": [1]},
     "get_status_delta": {"previous": {"outputs": [5]}},
+    "get_resource_history": {"kind": "zone", "number": 1, "cursor": "030201", "from_minute": 510},
+    "get_zone_map": {"numbers": [1]},
+    "get_alarm_report": {"include_memory": True},
+    "get_fault_report": {"parts": [2, 3], "include_memory": True},
 }
 PROFILE = {"group": "armed_partitions", "numbers": [1], "extended": False}
 EXPECTED = {
@@ -95,6 +101,10 @@ EXPECTED = {
     "get_measurements": {"temperatures": [{"zone": 1, "celsius": 12.5}],
                          "output_powers": [{"output": 1, "watts": 10.0}]},
     "get_status_delta": {"changed": True, "baseline": {"outputs": [3]}},
+    "get_resource_history": {"kind": "zone", "number": 1, "matched": 1, "end": True},
+    "get_zone_map": {"object_ids": [1], "object_details": []},
+    "get_alarm_report": {"sequential": True},
+    "get_fault_report": {"parts_read": [2, 3]},
 }
 
 
@@ -205,6 +215,10 @@ async def exercise(call):
     assert payloads["get_resource_report"]["items"][0]["current"][0]["group"] == "outputs"
     assert payloads["get_active_devices"]["items"][0]["duration_seconds"] == 10.0
     assert payloads["get_status_delta"]["differences"]["outputs"]["removed"] == [5]
+    assert payloads["get_resource_history"]["items"][0]["meaning"]["label"] == "Alarm włamaniowy"
+    assert payloads["get_zone_map"]["zones"][0]["object"] == 1
+    assert payloads["get_alarm_report"]["memory"]["zone"]["numbers"] == []
+    assert payloads["get_fault_report"]["current"]["indicators"] == 0
     return payloads
 
 
@@ -317,6 +331,10 @@ async def main(mode):
         [b"\x7f"],
         [b"\x7e", b"\x17", b"\xee\x11\x03"], [b"\x7e", b"\x17", b"\xee\x11\x03"],
         [b"\x7e", b"\x7d\x01", b"\x7b\x01"], [b"\x7e", b"\x17"],
+        [b"\x7e", b"\x8c\x03\x02\x01", b"\x8c\x01\x02\x03"],
+        [b"\x7e", b"\xee\x05\x01", b"\xee\x10\x02"],
+        [bytes([c]) for c in (126, 2, 3, 19, 20, 39, 43, 4, 5, 21, 22)],
+        [bytes([c]) for c in (28, 29, 33, 34)],
     ] * 2
     expected_requests = [request for session in expected_sessions for request in session]
     assert peer.requests == expected_requests, "Unexpected ETHM request sequence"
