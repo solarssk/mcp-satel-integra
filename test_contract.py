@@ -494,12 +494,15 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.Future()
 
         writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock(side_effect=stalled))
-        timeout = asyncio.timeout
+        wait_for = asyncio.wait_for
+
+        async def shorter_wait(awaitable, timeout):
+            return await wait_for(awaitable, timeout=0.05 if timeout == 1 else timeout)
+
         with (
             patch.dict(os.environ, SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
                        SATEL_HOST="panel.invalid", SATEL_PORT="7094"),
-            patch.object(asyncio, "timeout",
-                         side_effect=lambda delay: timeout(0.05 if delay == 1 else delay)),
+            patch.object(asyncio, "wait_for", side_effect=shorter_wait),
             patch.object(asyncio, "open_connection", return_value=(reader, writer)) as connect,
         ):
             self.assertEqual(await panel.query(0, 1), b"\x01")
