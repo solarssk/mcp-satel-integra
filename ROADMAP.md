@@ -14,11 +14,12 @@ for live acceptance criteria, assignees and completion status.
 | Panel and module capabilities | [#3](https://github.com/solarssk/mcp-satel-integra/issues/3) |
 | Trouble flags and event descriptions | [#4](https://github.com/solarssk/mcp-satel-integra/issues/4) |
 | Report profiles and configuration limits | [#5](https://github.com/solarssk/mcp-satel-integra/issues/5) |
-| Home Assistant coexistence on an isolated bench | [#6](https://github.com/solarssk/mcp-satel-integra/issues/6) |
+| Simultaneous ETHM integration clients on an isolated bench | [#6](https://github.com/solarssk/mcp-satel-integra/issues/6) |
 | Local and staged gateway transports | [#7](https://github.com/solarssk/mcp-satel-integra/issues/7) |
 | Container build and release | [#8](https://github.com/solarssk/mcp-satel-integra/issues/8) |
 | Playbook Tier 2 controls and branch rules | [#9](https://github.com/solarssk/mcp-satel-integra/issues/9) |
 | Onboarding and compatibility | [#10](https://github.com/solarssk/mcp-satel-integra/issues/10) |
+| RTC and telemetry compatibility | [#38](https://github.com/solarssk/mcp-satel-integra/issues/38) |
 
 External integrations: [Codecov processing (#26)](https://github.com/solarssk/mcp-satel-integra/issues/26)
 and [hosted Codex Review (#27)](https://github.com/solarssk/mcp-satel-integra/issues/27).
