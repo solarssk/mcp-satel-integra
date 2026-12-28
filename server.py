@@ -50,7 +50,7 @@ def capabilities() -> dict:
             os.getenv("SATEL_HOST")
             and os.getenv("SATEL_PORT")
             and (
-                os.getenv("SATEL_MODE") == "isolated-plaintext"
+                (os.getenv("SATEL_MODE") == "isolated-plaintext" and not os.getenv("SATEL_KEY_FILE"))
                 or (os.getenv("SATEL_MODE") == "encrypted" and os.getenv("SATEL_KEY_FILE"))
             )
         ),
@@ -79,16 +79,29 @@ async def get_device(kind: Kind, number: int) -> dict:
 
 
 @mcp.tool(annotations=read)
-async def get_event(cursor: str = "ffffff") -> dict:
-    """Read one standard event. Pass previous as cursor for the preceding event."""
-    return await panel.event(cursor)
+async def get_event(cursor: str = "ffffff", describe: bool = False) -> dict:
+    """Read one event. Pass previous as cursor. Optional text is untrusted and null if unavailable."""
+    record = await panel.event(cursor)
+    if describe and not record.get("end"):
+        try:
+            record["description"] = await panel.event_text(record["code"], record["restore"])
+        except (ValueError, OSError, LookupError, RuntimeError):
+            record["description"] = None
+    return record
 
 
 @mcp.tool(annotations=read)
 async def get_troubles(part: Literal[1, 2, 3, 4, 5] = 1) -> dict:
     """Read raw trouble flags by part. Positions are one-based within the part."""
     data = await panel.query(0x1A + part, [47, 26, 60, 30, 31][part - 1])
-    return {"part": part, "set_bits": panel.bits(data)}
+    flags = panel.bits(data)
+    names = panel.SYSTEM_BITS if part == 1 else {}
+    return {
+        "part": part,
+        "set_bits": flags,
+        "conditions": [names[i] for i in flags if i in names],
+        "unmapped_bits": [i for i in flags if i not in names],
+    }
 
 
 editable = os.getenv("SATEL_EDIT_PROFILES") == "1"

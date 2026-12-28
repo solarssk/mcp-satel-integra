@@ -52,7 +52,7 @@ a fresh session. The configured flag describes settings, not live connectivity.
 
 ## Connect a lab device
 
-Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
+Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Setting SATEL_KEY_FILE together with isolated-plaintext blocks the connection. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
 
 Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access. No background polling, automatic retries or cached status. A failed read is unknown. Avoid concurrent clients until model-specific limits and HA reconnect behavior have been verified on a bench.
 
@@ -83,3 +83,28 @@ JUnit results using CODECOV_TOKEN when configured, with GitHub OIDC as fallback.
 for trusted branches. Configure SONAR_TOKEN in Actions secrets and enable
 CI-based analysis in the recmedia organization. Fork and Dependabot jobs
 run local checks without access to the Sonar secret.
+
+## Container verification and rollback
+
+CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
+10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
+HIGH and CRITICAL ratings block CI. Inspect both SBOMs before release. CI images are temporary and never published.
+To reproduce the smoke tests on a Linux Docker host:
+
+    docker build -t mcp-satel-integra:ci .
+    timeout 120 python3 scripts/smoke.py
+
+To rotate the hub token, stop gateway traffic, replace secrets/token, preserve
+UID 10001 read access and recreate the service using the same Compose files
+with up -d --force-recreate. Update the gateway credential, check that the old
+token returns 401 and run capabilities with the new token before restoring traffic.
+The ETHM key is independent. Coordinate its rotation with the installer and every
+other integration client. Keep encryption enabled.
+
+Before upgrading, stop the service and back up the profiles volume privately.
+For rollback, rebuild the last verified checkout with the same Compose overlays,
+restore the matching profile backup if required and verify capabilities.
+Before restoring traffic to a panel-backed service, call panel_info through the
+authenticated gateway and confirm the expected panel responds. If that fails,
+keep traffic paused and check the key mount and ETHM connection. Avoid down -v. If the panel connection is busy, stop this service, let the existing
+client reconnect and compare its status with the keypad before trying again.

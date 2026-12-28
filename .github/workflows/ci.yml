@@ -26,7 +26,7 @@ jobs:
       - run: python -m pip install pytest==9.0.2 coverage==7.13.4
       - name: Test wire protocol and MCP transports
         run: |
-          coverage run -m pytest -v --junitxml=junit.xml
+          SATEL_KEY_FILE=/synthetic/fixture coverage run -m pytest -v --junitxml=junit.xml
           coverage xml
           coverage lcov -o coverage.lcov
           coverage report --show-missing --fail-under=100
@@ -45,8 +45,58 @@ jobs:
             coverage.lcov
             junit.xml
       - run: docker compose config --quiet
+      - run: docker compose -f compose.yaml -f compose.encrypted.yaml config --quiet
+      - name: Check Compose transport settings
+        shell: bash
+        env:
+          SATEL_MODE: isolated-plaintext
+          SATEL_KEY_FILE: /synthetic/fixture
+        run: |
+          docker compose config --format json |
+            jq -e '.services.satel.environment | .SATEL_MODE == "isolated-plaintext" and .SATEL_KEY_FILE == "/synthetic/fixture"'
+          docker compose -f compose.yaml -f compose.encrypted.yaml config --format json |
+            jq -e '.services.satel.environment | .SATEL_MODE == "encrypted" and .SATEL_KEY_FILE == "/run/secrets/ethm_key"'
+  image:
+    name: Container (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -t mcp-satel-integra:ci .
-      - run: docker run --rm --network none --entrypoint python mcp-satel-integra:ci -c 'import server'
+      - run: timeout 120 python3 scripts/smoke.py
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: mcp-satel-integra:ci
+          format: cyclonedx
+          scanners: vuln
+          output: sbom.json
+          cache: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.arch }}
+          path: sbom.json
+          if-no-files-found: error
+      - name: Summarize HIGH and CRITICAL findings
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e '(.components | length) > 0' sbom.json
+          jq -e '(.vulnerabilities // []) | type == "array"' sbom.json
+          jq -r '.vulnerabilities[]? | select(any(.ratings[]?; .severity == "high" or .severity == "critical")) |
+            [.id, (.affects | map(.ref) | join(","))] | @tsv' sbom.json | sort -u > findings.txt
+          if test -s findings.txt; then
+            tee -a "$GITHUB_STEP_SUMMARY" < findings.txt
+            echo '::error::HIGH or CRITICAL findings in the candidate image'
+            exit 1
+          fi
   audit:
     runs-on: ubuntu-latest
     steps:
@@ -284,7 +334,7 @@ jobs:
     name: Required CI
     runs-on: ubuntu-latest
     if: always()
-    needs: [test, audit, lint-workflows, secret-scan, codecov, sonar]
+    needs: [test, image, audit, lint-workflows, secret-scan, codecov, sonar]
     steps:
       - env:
           RESULTS: ${{ toJSON(needs) }}

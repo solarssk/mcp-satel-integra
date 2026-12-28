@@ -9,8 +9,8 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 | panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. |
 | get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support before each such operation. Capacity does not equal configured count |
 | get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
-| get_troubles | 1B–1F | Raw set bits from five blocks only. Not a complete diagnosis |
-| get_event | 8C | Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
+| get_troubles | 1B–1F | Raw set bits from five blocks. Part 1 also names selected supply, battery, clock and memory faults. Unmapped bits remain explicit |
+| get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
 
 ## Profile storage
@@ -25,7 +25,7 @@ Resource selections are filters. They never restrict access to get_status.
 
 | Area | Documented capability | Implementation gate |
 |---|---|---|
-| Read inventory | EE extended assignments, 8F event descriptions | Verify module capability bits, regional encoding and firmware |
+| Read inventory | EE extended assignments | Verify module capability bits, regional encoding and firmware |
 | Clock | 8E sets panel date and time | Read RTC first, preview drift and time zone, verify after write |
 | Users | E0–E3 identity, users and locks. E4–E7 lock changes, removal, creation and modification | Dedicated least-privilege panel account, encrypted transport, user-specific authorization and read-back |
 | Credentials | E8–EA credentials and codes | Keep secrets outside prompts, tool arguments, logs and tool results |

@@ -8,7 +8,7 @@ import runpy
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 import panel
@@ -170,8 +170,80 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
 
     def test_capabilities(self):
         with patch.dict(os.environ, SATEL_HOST="panel.invalid", SATEL_PORT="7094",
-                        SATEL_MODE="isolated-plaintext"):
+                        SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE=""):
             caps = server.capabilities()
             self.assertTrue(caps["configured"])
             self.assertFalse(caps["panel_writes"])
             self.assertEqual(set(caps["groups"]), set(panel.MAPS))
+
+
+class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_busy_and_result(self):
+        for response, args in [(panel.receive, (0, 0)), (panel.encrypted_reply, (None,))]:
+            reader = asyncio.StreamReader()
+            reader.feed_data(b"Busy")
+            with self.assertRaisesRegex(ConnectionError, "busy"):
+                await response(reader, *args)
+        reader = asyncio.StreamReader()
+        reader.feed_data(panel.frame(b"\xef\x02"))
+        with self.assertRaisesRegex(ValueError, "ETHM result 0x02"):
+            await panel.receive(reader, 0, 0)
+
+    async def test_reset_during_close(self):
+        for payload in (panel.frame(b"\x00\x01"), b"Busy"):
+            reader = asyncio.StreamReader()
+            reader.feed_data(payload)
+            writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock(side_effect=ConnectionResetError))
+            with patch.object(asyncio, "open_connection", return_value=(reader, writer)):
+                if payload == b"Busy":
+                    with self.assertRaises(panel.BusyError):
+                        await panel.exchange("panel.invalid", 7094, None, 0, 1, b"")
+                else:
+                    result = await panel.exchange("panel.invalid", 7094, None, 0, 1, b"")
+                    self.assertEqual(result, b"\x01")
+            writer.wait_closed.assert_awaited_once()
+
+    async def test_network_errors(self):
+        with patch.dict(os.environ, SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
+                        SATEL_HOST="panel.invalid", SATEL_PORT="7094"):
+            with patch.object(asyncio, "open_connection", side_effect=TimeoutError):
+                with self.assertRaisesRegex(TimeoutError, "budget"):
+                    await panel.status("doors")
+            with patch.object(asyncio, "open_connection", side_effect=ConnectionRefusedError):
+                with self.assertRaisesRegex(ConnectionError, "unavailable"):
+                    await panel.status("doors")
+
+    async def test_description(self):
+        record = bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff")
+        reply = b"\x85\x02" + bytes(3) + "Powrót".encode("cp1250").ljust(46)
+        with patch.dict(os.environ, SATEL_ENCODING="cp1250"):
+            with patch.object(panel, "query", AsyncMock(side_effect=[record, reply])) as query:
+                result = await server.get_event(describe=True)
+                self.assertEqual(result["description"], "Powrót")
+                query.assert_awaited_with(0x8F, 51, b"\x85\x02")
+        for error in (ValueError("rejected"), panel.BusyError(), TimeoutError(), LookupError()):
+            with patch.object(panel, "query", AsyncMock(side_effect=[record, error])):
+                result = await server.get_event(describe=True)
+                self.assertIsNone(result["description"])
+                self.assertEqual(result["previous"], "010203")
+                self.assertEqual(result["code"], 258)
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(51))):
+            with self.assertRaisesRegex(ValueError, "Wrong event description"):
+                await panel.event_text(1, False)
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(14))):
+            self.assertEqual(await server.get_event("000000", True), {"end": True})
+
+    async def test_trouble_positions(self):
+        payload = b"\x01" + bytes(39) + b"\xc0" + bytes(6)
+        with patch.object(panel, "query", AsyncMock(side_effect=[payload, bytes(26)])):
+            report = await server.get_troubles()
+            self.assertEqual(report["conditions"], ["panel_battery", "panel_ac"])
+            self.assertEqual(report["unmapped_bits"], [1])
+            self.assertEqual(report["set_bits"], [1, 327, 328])
+            self.assertEqual((await server.get_troubles(2))["conditions"], [])
+
+    async def test_year_wrap(self):
+        for first, year in [(0xE0, 3), (0x20, 0)]:
+            data = bytes([first]) + bytes(10) + b"\xff\xff\xff"
+            with patch.object(panel, "query", AsyncMock(return_value=data)):
+                self.assertEqual((await server.get_event())["year_mod_4"], year)
