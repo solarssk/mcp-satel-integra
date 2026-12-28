@@ -2,8 +2,9 @@
 
 ## [0.1.0]
 
-First preview of the SATEL INTEGRA MCP server. Hardware and gateway staging
-validation must be recorded before the stable release is published.
+First read-only preview of the SATEL INTEGRA MCP server for explicitly selected plaintext
+on an already isolated network. Scoped hardware and gateway staging validation
+must be recorded before stable publication. Encrypted hardware remains experimental.
 
 ### ✨ Added
 
@@ -13,12 +14,12 @@ validation must be recorded before the stable release is published.
   Historical numeric CME codes are separated from fault flags.
 - Typed read-only RTC/basic status, compatible zone temperature and output power reports.
   Undetermined values are distinct from transport errors.
-- Explicit encrypted transport, secret-file configuration and extended-resource
-  capability checks.
+- Experimental encrypted transport, secret-file configuration and extended-resource
+  capability checks; physical encrypted compatibility is not claimed.
 - STDIO and authenticated Streamable HTTP, with local report profiles and
   Docker Compose examples for private gateways.
 - Synthetic protocol, MCP, gateway and container tests on both supported
-  architectures.
+  architectures, including all read-only tools over plaintext and encrypted loopback peers.
 - Release candidates with vulnerability scanning, CycloneDX SBOMs and
   digest verification before GHCR publication.
 - Immutable staging image candidates from verified main pushes for deployment and
@@ -50,7 +51,8 @@ validation must be recorded before the stable release is published.
 ### 📋 Adopter action
 
 - Consult the [compatibility and staging checklist](RELEASE.md) before enabling
-  panel access. Verify encryption, supported firmware and connectivity on an
-  isolated bench. Keep the existing ETHM client's access available.
+  panel access. Verify plaintext responses, supported firmware and connectivity on an
+  isolated bench using the existing integration settings. Never disable encryption
+  to use this server. Keep the existing ETHM client's access available.
 - Use the published image digest and the private gateway configuration. See
   [README](README.md) for setup, credential rotation and rollback.
