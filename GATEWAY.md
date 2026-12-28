@@ -58,9 +58,13 @@ Use a dedicated staging instance and test identities. Leave profile editing disa
 3. With an excluded identity, confirm denial before any upstream invocation.
    With an allowed identity, discover capabilities through Code Mode and compare the
    result with the direct call. Code Mode can present a different discovery interface.
-4. Only on an isolated bench with a verified encrypted configuration and no competing
-   client, compare sequential panel_info and get_status (armed_partitions) calls
-   through both routes with the keypad. Stop on Busy. Treat any failed read as unknown.
-5. Remove test access. Record the revision, transport, firmware versions and pass/fail
-   outcomes in the acceptance record. Keep credentials, hostnames, raw payloads,
-   alarm states and user identities out of public issues and logs.
+4. After the identity checks pass, and only on an isolated bench with a verified
+   encrypted configuration and no competing client, temporarily enable just
+   `panel_info` and `get_status` in addition to `capabilities` for the restricted
+   test group. Refresh discovery if needed. Compare sequential calls to
+   `panel_info` and `get_status` (armed_partitions) through both routes with
+   the keypad. Stop on Busy. Treat any failed read as unknown.
+5. Revoke the two temporary tool grants and remove test access even if the bench
+   test fails or is interrupted. Record the revision, transport, firmware versions
+   and pass/fail outcomes in the acceptance record. Keep credentials, hostnames,
+   raw payloads, alarm states and user identities out of public issues and logs.
