@@ -76,10 +76,13 @@ jobs:
           if-no-files-found: error
       - name: Summarize HIGH and CRITICAL findings
         run: |
-          jq -r '.vulnerabilities[]? | select(any(.ratings[]?; .severity == "high" or .severity == "critical")) | .id' sbom.json | sort -u > findings.txt
+          jq -e '(.components | length) > 0' sbom.json
+          jq -r '.vulnerabilities[]? | select(any(.ratings[]?; .severity == "high" or .severity == "critical")) |
+            [.id, (.affects | map(.ref) | join(","))] | @tsv' sbom.json | sort -u > findings.txt
           if test -s findings.txt; then
-            echo '::warning::Image findings require review before release'
-            cat findings.txt | tee -a "$GITHUB_STEP_SUMMARY"
+            tee -a "$GITHUB_STEP_SUMMARY" < findings.txt
+            echo '::error::HIGH or CRITICAL findings in the candidate image'
+            exit 1
           fi
   audit:
     runs-on: ubuntu-latest

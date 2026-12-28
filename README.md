@@ -86,9 +86,9 @@ run local checks without access to the Sonar secret.
 
 ## Container verification and rollback
 
-CI builds native amd64 and arm64 images, runs both MCP transports offline as UID
+CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
-Inspect both SBOMs before release. CI images are temporary and never published.
+HIGH and CRITICAL ratings block CI. Inspect both SBOMs before release. CI images are temporary and never published.
 To reproduce the smoke tests on a Linux Docker host:
 
     docker build -t mcp-satel-integra:ci .
