@@ -1,5 +1,6 @@
-"""Exercise the actual candidate image with an encrypted, loopback-only ETHM peer."""
+"""Exercise the candidate image with a loopback-only ETHM peer in either mode."""
 
+import argparse
 import asyncio
 import json
 import os
@@ -63,7 +64,8 @@ EXPECTED = {
 class Peer:
     """Only reply to the fixed, synthetic read requests."""
 
-    def __init__(self):
+    def __init__(self, mode):
+        self.mode = mode
         self.requests = []
         self.sessions = []
         self.errors = []
@@ -72,30 +74,51 @@ class Peer:
         requests = []
         self.sessions.append(requests)
         try:
-            # One handler and rolling sequence per TCP connection.
-            with patch.object(Handler, "next_id_s", 0):
-                handler = Handler("synthetic")
-            while size := await reader.read(1):
-                wire = await reader.readexactly(size[0])
-                decoded = handler.extract_data_from_pdu(wire)
+            handler = None
+            if self.mode == "encrypted":
+                # One handler and rolling sequence per TCP connection.
+                with patch.object(Handler, "next_id_s", 0):
+                    handler = Handler("synthetic")
+            while True:
+                decoded = await self.read_request(reader, handler)
+                if decoded is None:
+                    break
                 matches = [(request, response) for request, response in RESPONSES.items()
-                           if decoded.startswith(panel.frame(request))]
+                           if (decoded.startswith(panel.frame(request)) if handler
+                               else decoded == panel.frame(request))]
                 if len(matches) != 1:
                     raise ValueError("Unexpected synthetic request")
                 request, response = matches[0]
                 self.requests.append(request)
                 requests.append(request)
-                pdu = handler.prepare_pdu(panel.frame(response))
-                writer.write(bytes([len(pdu)]) + pdu[:3])
+                wire = panel.frame(response)
+                if handler:
+                    pdu = handler.prepare_pdu(wire)
+                    wire = bytes([len(pdu)]) + pdu
+                writer.write(wire[:4])
                 await writer.drain()
                 await asyncio.sleep(0)
-                writer.write(pdu[3:])
+                writer.write(wire[4:])
                 await writer.drain()
         except Exception as error:
             self.errors.append(type(error).__name__)
         finally:
             writer.close()
             await writer.wait_closed()
+
+    @staticmethod
+    async def read_request(reader, handler):
+        if handler:
+            size = await reader.read(1)
+            if not size:
+                return None
+            return handler.extract_data_from_pdu(await reader.readexactly(size[0]))
+        try:
+            return await reader.readuntil(panel.FRAME_END)
+        except asyncio.IncompleteReadError as error:
+            if error.partial:
+                raise
+            return None
 
 
 def request(method, params=None, number=None):
@@ -197,8 +220,8 @@ async def http(env, token_file):
         await stop(process)
 
 
-async def main():
-    peer = Peer()
+async def main(mode):
+    peer = Peer(mode)
     listener = await asyncio.start_server(peer.handle, "127.0.0.1", 0)
     async with listener:
         with tempfile.TemporaryDirectory() as folder:
@@ -214,25 +237,32 @@ async def main():
             env = {
                 **os.environ, "SATEL_HOST": "127.0.0.1",
                 "SATEL_PORT": str(listener.sockets[0].getsockname()[1]),
-                "SATEL_MODE": "encrypted", "SATEL_KEY_FILE": "/run/ethm-key",
+                "SATEL_MODE": mode,
                 "SATEL_EDIT_PROFILES": "0", "SATEL_DB": str(database),
                 "MCP_TRANSPORT": "stdio",
             }
+            if mode == "encrypted":
+                env["SATEL_KEY_FILE"] = "/run/ethm-key"
+            else:
+                env.pop("SATEL_KEY_FILE", None)
             first = await stdio(env)
             second = await http(env, directory / "token")
             assert first == second, "Transport payload mismatch"
     assert not peer.errors, peer.errors
     expected_requests = [*RESPONSES, b"\x0a"] * 2
-    assert peer.requests == expected_requests, "Unexpected encrypted request sequence"
+    assert peer.requests == expected_requests, "Unexpected ETHM request sequence"
     expected_sessions = [
         [b"\x7e", b"\x7c"], [b"\x0a"], [b"\xee\x01\x01"],
         [b"\x8c\xff\xff\xff", b"\x8f\x85\x02"], [b"\x1b"],
         [b"\x1a"], [b"\x7d\x01"], [b"\x7b\x01"], [b"\x0a"],
     ] * 2
-    assert peer.sessions == expected_sessions, "Unexpected encrypted session grouping"
-    print(f"Encrypted image smoke passed: {len(CALLS)} tools per transport, "
+    assert peer.sessions == expected_sessions, "Unexpected ETHM session grouping"
+    print(f"{mode} image smoke passed: {len(CALLS)} tools per transport, "
           f"{len(peer.requests)} synthetic read exchanges over {len(peer.sessions)} sessions.")
 
 
 if __name__ == "__main__":
-    asyncio.run(asyncio.wait_for(main(), 25))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("isolated-plaintext", "encrypted"),
+                        default="encrypted")
+    asyncio.run(asyncio.wait_for(main(parser.parse_args().mode), 25))

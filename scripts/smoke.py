@@ -133,12 +133,13 @@ if __name__ == "__main__":
             "--entrypoint", "python", IMAGE, "-c",
             "import panel; assert panel.session() is not None")
         fixture = Path(__file__).with_name("encrypted_smoke.py").resolve()
-        print(run(*BASE, "--security-opt=no-new-privileges:true",
-                  "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777",
-                  "-v", f"{key}:/run/ethm-key:ro",
-                  "-v", f"{fixture}:/run/encrypted-smoke.py:ro",
-                  "-e", "PYTHONPATH=/app", "--entrypoint", "python",
-                  IMAGE, "/run/encrypted-smoke.py"))
+        for mode, keys in (("isolated-plaintext", []),
+                           ("encrypted", ["-v", f"{key}:/run/ethm-key:ro"])):
+            print(run(*BASE, "--security-opt=no-new-privileges:true",
+                      "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777",
+                      *keys, "-v", f"{fixture}:/run/ethm-smoke.py:ro",
+                      "-e", "PYTHONPATH=/app", "--entrypoint", "python",
+                      IMAGE, "/run/ethm-smoke.py", "--mode", mode))
         token = directory / "token"
         http(token)
         http(directory / "rotated-token", previous=token)

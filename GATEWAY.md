@@ -66,12 +66,13 @@ not an independently rebuilt or floating image. Record only non-sensitive result
 3. With an excluded identity, confirm denial before any upstream invocation.
    With an allowed identity, discover capabilities through Code Mode and compare the
    result with the direct call. Code Mode can present a different discovery interface.
-4. After the identity checks pass, and only on an isolated bench with a verified
-   encrypted configuration and no competing client, temporarily enable just
+4. After the identity checks pass, and only on an isolated bench with an existing
+   verified plaintext configuration and no competing client, temporarily enable just
    `panel_info` and `get_status` in addition to `capabilities` for the restricted
    test group. Refresh discovery if needed. Compare sequential calls to
    `panel_info` and `get_status` (armed_partitions) through both routes with
-   the keypad. Stop on Busy. Treat any failed read as unknown.
+   the keypad. Stop on Busy. Treat any failed read as unknown. Encrypted hardware
+   interoperability is a separate follow-up; never change existing encryption.
 5. Revoke the two temporary tool grants and remove test access even if the bench
    test fails or is interrupted. Record the revision, deployed index digest, transport, firmware versions
    and pass/fail outcomes in a private acceptance record. Keep installation

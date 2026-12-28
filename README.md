@@ -9,7 +9,7 @@ Standalone MCP server for SATEL INTEGRA alarm states, events and telemetry over 
 
 [Protocol](PROTOCOL.md) · [Roadmap](ROADMAP.md) · [Compatibility](RELEASE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**Panel access is disabled by default.** Encrypted ETHM transport is experimental and tested with a synthetic peer. Keep encryption enabled on existing installations. Never expose the ETHM port to the internet. This is not a replacement for certified alarm monitoring.
+**Panel access is disabled by default.** v0.1.0 targets read-only, explicitly selected plaintext ETHM on an already isolated network. Encrypted ETHM remains experimental and synthetic-tested only. Never disable existing panel encryption to use this server. Restrict panel network access to the authorized integration host; never expose the ETHM port to the internet. This is not a replacement for certified alarm monitoring.
 
 ## Try it without hardware
 
@@ -33,7 +33,7 @@ For a local MCP client use absolute paths and stdio.
 
 Create the private parent directory first. Call capabilities. Try configure_profile with {"name":"entry","group":"violations","numbers":[1,4]} followed by list_profiles. Profiles filter reports, never authorize access. Anyone with this instance's token can read all exposed data. Edits are shared and disabled by default. Replacing an existing profile requires replace=true.
 
-## Encrypted ETHM integration
+## Experimental encrypted ETHM integration
 
 For a bench panel with encrypted integration already enabled, set SATEL_HOST,
 SATEL_PORT, SATEL_MODE=encrypted and SATEL_KEY_FILE to the absolute path of a
@@ -99,8 +99,8 @@ CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports o
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
 The image smoke test checks all eleven read-only tools, report schema parity, historical
 trouble discovery, disabled panel/profile writes, and HTTP authorization/Host/Origin checks.
-Both native images also execute all eleven tools over an encrypted loopback-only synthetic
-ETHM peer through STDIO and authenticated HTTP, validating decoded results, local report
+Both native images also execute all eleven tools over plaintext and encrypted loopback-only synthetic
+ETHM peers through STDIO and authenticated HTTP, validating decoded results, local report
 filtering, transport parity and the exact read-request sequence.
 The base image is pinned to a multi-platform digest and tracked by Dependabot.
 HIGH and CRITICAL ratings block CI. Both tested images are archived with their SBOMs and checksums.
@@ -119,7 +119,7 @@ to the release's multi-platform digest, for example
 
     docker compose -f compose.yaml -f compose.release.yaml -f compose.encrypted.yaml up -d --no-build
 
-Omit the encrypted overlay when trying MCP without panel access. This keeps
+Omit the encrypted overlay for hardware-disabled setup or an explicitly configured isolated-plaintext lab panel. Never mount an ETHM key for plaintext. This keeps
 the same private network, secrets files and data volume. For rollback, select
 the last verified digest in SATEL_IMAGE and recreate the service.
 
