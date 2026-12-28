@@ -47,14 +47,14 @@ in secrets/ethm_key readable by UID 10001, then run:
     docker compose -f compose.yaml -f compose.encrypted.yaml up -d --build
 
 Use panel_info to verify the response on a bench. Missing keys and rejected
-packets fail the request without changing to plaintext. Each new query starts
-a fresh session. The configured flag describes settings, not live connectivity.
+packets fail the request without changing to plaintext. Each panel-backed tool starts
+a fresh session, keeping its related reads in that session. The configured flag describes settings, not live connectivity.
 
 ## Connect a lab device
 
 Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Setting SATEL_KEY_FILE together with isolated-plaintext blocks the connection. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
 
-Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access within one MCP process only. No background polling, automatic retries or cached status. A failed mandatory read is unknown. If `panel_info(include_module=true)` finds a valid panel but optional module details are unavailable, it returns the panel information with `module: null` and a separate `module_status` (see [Protocol](PROTOCOL.md)). This does not establish support for extended resources.
+Each panel-backed tool opens one short TCP session with a nine-second shared request budget including queue time. Related reads (panel and module inventory, event and optional description, extended capability checks) are sent sequentially on that connection. A process lock serializes access within one MCP process only. No background polling, automatic retries or cached status. A failed mandatory read is unknown. If `panel_info(include_module=true)` finds a valid panel but optional module details are unavailable, it returns the panel information with `module: null` and a separate `module_status` (see [Protocol](PROTOCOL.md)). This does not establish support for extended resources.
 
 Discover report groups with `capabilities`. Read current faults using `get_troubles`; use `memory=true` to read historical faults without clearing them. Unsupported groups can return a tool error rather than an empty result.
 

@@ -126,7 +126,50 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result.is_error)
                 self.assertIn("module_status", str(result))
                 self.assertIn("unavailable", str(result))
-        self.assertEqual(requests, [panel.frame(b"\x7e"), panel.frame(b"\x7c")])
+        # A peer that closes after inventory is not reconnected automatically.
+        self.assertEqual(requests, [panel.frame(b"\x7e")])
+
+    async def test_stdio_compound_module_same_session(self):
+        sessions = []
+
+        async def handler(reader, writer):
+            requests = []
+            sessions.append(requests)
+            try:
+                requests.append(await reader.readexactly(7))
+                writer.write(panel.frame(b"\x7e\x01" + b"99920250101" + b"\x00\xff"))
+                await writer.drain()
+                requests.append(await reader.readexactly(7))
+                reply = panel.frame(b"\x7c" + b"20520250101\x01")
+                # An unrelated frame and a fragmented matching reply.
+                writer.write(panel.frame(b"\x00" + bytes(16)) + reply[:4])
+                await writer.drain()
+                await asyncio.sleep(0.01)
+                writer.write(reply[4:])
+                await writer.drain()
+                await reader.read()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        listener = await asyncio.start_server(handler, "127.0.0.1", 0)
+        async with asyncio.timeout(15), listener:
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=["server.py"],
+                env=dict(
+                    PYTHONPATH=os.getenv("PYTHONPATH", ""),
+                    SATEL_HOST="127.0.0.1", SATEL_PORT=str(listener.sockets[0].getsockname()[1]),
+                    SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="", SATEL_EDIT_PROFILES="0",
+                ),
+            )
+            async with Client(params) as client:
+                result = await client.call_tool("panel_info", {"include_module": True})
+                self.assertFalse(result.is_error)
+                payload = result.structured_content or json.loads(result.content[0].text)
+                self.assertEqual(payload["module_status"], "ok")
+                self.assertEqual(payload["module"]["firmware"], "205")
+        self.assertEqual(sessions, [[panel.frame(b"\x7e"), panel.frame(b"\x7c")]])
 
     async def test_stdio_telemetry(self):
         replies = {
