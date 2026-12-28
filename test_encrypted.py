@@ -1,11 +1,15 @@
-"""Synthetic ETHM exchanges. No sockets or real panel credentials."""
+"""Synthetic ETHM exchanges, including loopback TCP. No real panel credentials."""
 
 import asyncio
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import sys
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
+
+from mcp import Client, StdioServerParameters
 
 import panel
 import server
@@ -115,3 +119,99 @@ class EncryptedTransportTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(panel.BusyError, "busy"):
                 await panel.status("doors")
         writer.wait_closed.assert_awaited_once()
+
+    async def test_independent_stdio_clients_recover_from_busy(self):
+        # A local, synthetic peer enforces one active integration connection.
+        # Both MCP clients use real TCP and independent encrypted sessions.
+        first_received = asyncio.Event()
+        release_first = asyncio.Event()
+        owner_closed = asyncio.Event()
+        busy_closed = asyncio.Event()
+        occupied = False
+        received = []
+        rejected = []
+        failures = []
+
+        async def handler(reader, writer):
+            nonlocal occupied
+            owner = not occupied
+            if owner:
+                occupied = True
+            try:
+                length = (await reader.readexactly(1))[0]
+                packet = await reader.readexactly(length)
+                peer = panel.EncryptedCommunicationHandler("synthetic")
+                request = peer.extract_data_from_pdu(packet)
+                received.append(request)
+                if not owner:
+                    rejected.append(request)
+                    writer.write(b"Busy")
+                    await writer.drain()
+                    return
+                if len(received) == 1:
+                    first_received.set()
+                    await release_first.wait()
+                reply = peer.prepare_pdu(panel.frame(bytes([10, 4, 0, 0, 0])))
+                # Deliver the length and part of the encrypted payload separately.
+                writer.write(bytes([len(reply)]) + reply[:3])
+                await writer.drain()
+                await asyncio.sleep(0)
+                writer.write(reply[3:])
+                await writer.drain()
+            except Exception as error:
+                failures.append(error)
+            finally:
+                writer.close()
+                try:
+                    await writer.wait_closed()
+                finally:
+                    if owner:
+                        occupied = False
+                        owner_closed.set()
+                    else:
+                        busy_closed.set()
+
+        listener = await asyncio.start_server(handler, "127.0.0.1", 0)
+        async with asyncio.timeout(30), listener:
+            port = listener.sockets[0].getsockname()[1]
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=["server.py"],
+                env=dict(
+                    PYTHONPATH=os.getenv("PYTHONPATH", ""),
+                    SATEL_MODE="encrypted", SATEL_HOST="127.0.0.1",
+                    SATEL_PORT=str(port), SATEL_KEY_FILE=str(self.path),
+                    SATEL_EDIT_PROFILES="0",
+                ),
+            )
+            async with Client(params) as first, Client(params) as second:
+                arguments = {"group": "armed_partitions"}
+                async with asyncio.TaskGroup() as tasks:
+                    pending = tasks.create_task(first.call_tool("get_status", arguments))
+                    try:
+                        await first_received.wait()
+                        busy = await second.call_tool("get_status", arguments)
+                        self.assertTrue(busy.is_error)
+                        self.assertIn("ETHM_BUSY", str(busy))
+                        self.assertEqual(len(received), 2)
+                        self.assertEqual(len(rejected), 1)
+                        await busy_closed.wait()
+                        self.assertFalse(pending.done())
+                    finally:
+                        release_first.set()
+                success = pending.result()
+                self.assertFalse(success.is_error)
+                payload = success.structured_content or json.loads(success.content[0].text)
+                self.assertEqual(payload["active"], [3])
+                await owner_closed.wait()
+                owner_closed.clear()
+                recovered = await second.call_tool("get_status", arguments)
+                self.assertFalse(recovered.is_error)
+                payload = recovered.structured_content or json.loads(recovered.content[0].text)
+                self.assertEqual(payload["active"], [3])
+                await owner_closed.wait()
+        self.assertEqual(failures, [])
+        self.assertEqual(len(received), 3)
+        self.assertEqual(len(rejected), 1)
+        for request in received:
+            self.assertTrue(request.startswith(panel.frame(b"\x0a")))

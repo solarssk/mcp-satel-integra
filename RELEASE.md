@@ -17,7 +17,7 @@ ETHM interoperability and physical compatibility remain unverified.
 | Python and containers | Python 3.14; native linux/amd64 and linux/arm64; prior staging host smoke | Exact release candidate deployment verification |
 | ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames and failures | Model, firmware, encrypted channel, regional encoding |
 | MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
-| Simultaneous ETHM clients | Serialized queries within one process | Coexistence and recovery on an isolated bench |
+| Simultaneous ETHM clients | Serialized queries within one process; two independent encrypted STDIO clients against a synthetic single-owner TCP peer, including Busy and recovery | Coexistence and recovery on an isolated bench |
 | RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported clock status, temperature sensors and power-measuring outputs |
 | Status and trouble history | Synthetic report groups, extended masks, historical block lengths and BCD values | Verify supported commands and read-only outcomes against known bench observations |
 | Configuration | Named report profiles, read-only by default | Installer programming is outside the release |
@@ -27,6 +27,12 @@ checks and supported protocol scope. Do not publish a stable release before
 recording the results. Keep actual panel data out of public release notes.
 
 ## Verify coexistence
+
+The synthetic encrypted TCP test (`test_independent_stdio_clients_recover_from_busy`)
+checks that two independent MCP processes do not retry a Busy response, that the
+first client's pending read is unaffected, and that the second client can read
+again after the first connection closes. This deliberately models a single-owner
+peer; it does not determine the connection limit of actual ETHM firmware.
 
 Use a non-production panel with the intended firmware and existing encrypted
 integration settings. Never change those settings for this test.
