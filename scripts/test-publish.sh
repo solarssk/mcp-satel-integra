@@ -21,7 +21,7 @@ cat > "$TEST_DIR/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
-  load) cat "$3" > "$TEST_DIR/loaded" ;;
+  load) cat "${@: -1}" > "$TEST_DIR/loaded" ;;
   image)
     arch="$(cat "$TEST_DIR/loaded")"
     id="$AMD_ID"

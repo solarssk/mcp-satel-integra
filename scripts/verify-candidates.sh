@@ -15,9 +15,11 @@ for arch in amd64 arm64; do
   )
   id="$(cat "$dir/image.id")"
   [[ "$id" =~ ^sha256:[0-9a-f]{64}$ ]]
-  docker load -i "$dir/image.tar"
-  docker image inspect mcp-satel-integra:ci |
+  image="mcp-satel-integra:candidate-$arch"
+  docker load --platform "linux/$arch" -i "$dir/image.tar"
+  docker image inspect --platform "linux/$arch" "$image" |
+    jq -c '.[0] | {Id,Architecture,Os,revision:.Config.Labels["org.opencontainers.image.revision"]}'
+  docker image inspect --platform "linux/$arch" "$image" |
     jq -e --arg id "$id" --arg arch "$arch" --arg rev "${GITHUB_SHA:?}"       '.[0] | .Id == $id and .Architecture == $arch and .Os == "linux" and
       .Config.Labels["org.opencontainers.image.revision"] == $rev'
-  docker tag "$id" "mcp-satel-integra:candidate-$arch"
 done

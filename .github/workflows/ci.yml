@@ -114,11 +114,15 @@ jobs:
             exit 1
           fi
       - name: Save tested and scanned candidate
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           mkdir candidate
-          docker image inspect --format '{{.Id}}' mcp-satel-integra:ci > candidate/image.id
-          docker save -o candidate/image.tar mcp-satel-integra:ci
+          image="mcp-satel-integra:candidate-$ARCH"
+          docker tag mcp-satel-integra:ci "$image"
+          docker image inspect --platform "linux/$ARCH" --format '{{.Id}}' "$image" > candidate/image.id
+          docker save --platform "linux/$ARCH" -o candidate/image.tar "$image"
           cp sbom.json candidate/sbom.json
           cd candidate
           sha256sum image.id image.tar sbom.json > SHA256SUMS
