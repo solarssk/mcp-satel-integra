@@ -11,8 +11,6 @@ export GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=workflow_dispatch
 export GITHUB_REPOSITORY=solarssk/mcp-satel-integra GITHUB_ACTOR=fixture
 export GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=1 GH_TOKEN=synthetic-fixture
 export GITHUB_SHA=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-export AMD_ID="sha256:$(printf '1%.0s' {1..64})"
-export ARM_ID="sha256:$(printf '2%.0s' {1..64})"
 export AMD_DIGEST="sha256:$(printf 'a%.0s' {1..64})"
 export ARM_DIGEST="sha256:$(printf 'b%.0s' {1..64})"
 export INDEX_DIGEST="sha256:$(printf 'c%.0s' {1..64})"
@@ -21,12 +19,15 @@ cat > "$TEST_DIR/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
-  load) cat "${@: -1}" > "$TEST_DIR/loaded" ;;
+  load)
+    archive="${@: -1}"
+    config="$(tar -xOf "$archive" manifest.json | jq -er '.[0].Config')"
+    tar -xOf "$archive" -- "$config" | jq -er '.architecture' > "$TEST_DIR/loaded"
+    ;;
   image)
     arch="$(cat "$TEST_DIR/loaded")"
-    id="$AMD_ID"
-    if [[ "$arch" == arm64 ]]; then id="$ARM_ID"; fi
-    jq -n --arg id "$id" --arg arch "$arch" --arg rev "$GITHUB_SHA"       '[{Id:$id,Architecture:$arch,Os:"linux",Config:{Labels:{"org.opencontainers.image.revision":$rev}}}]'
+    jq -n --arg arch "$arch" --arg rev "$GITHUB_SHA" \
+      '[{Architecture:$arch,Os:"linux",Config:{Labels:{"org.opencontainers.image.revision":$rev}}}]'
     ;;
   tag|logout) ;;
   login) cat >/dev/null ;;
@@ -88,13 +89,42 @@ chmod +x "$TEST_DIR/bin/"*
 for arch in amd64 arm64; do
   dir="$TEST_DIR/candidate-$arch"
   mkdir "$dir"
-  id="$AMD_ID"
-  if [[ "$arch" == arm64 ]]; then id="$ARM_ID"; fi
-  printf '%s\n' "$id" > "$dir/image.id"
-  printf '%s\n' "$arch" > "$dir/image.tar"
+  scratch="$TEST_DIR/archive-$arch"
+  mkdir -p "$scratch/blobs/sha256"
+  jq -n --arg arch "$arch" --arg rev "$GITHUB_SHA" \
+    '{architecture:$arch,os:"linux",config:{Labels:{"org.opencontainers.image.revision":$rev}}}' > "$scratch/config.json"
+  sum="$(sha256sum "$scratch/config.json")"
+  digest="${sum%% *}"
+  if [[ "$arch" == amd64 ]]; then
+    config="$digest.json"
+    export AMD_ID="sha256:$digest"
+  else
+    config="blobs/sha256/$digest"
+    export ARM_ID="sha256:$digest"
+  fi
+  mv "$scratch/config.json" "$scratch/$config"
+  jq -n --arg config "$config" --arg tag "mcp-satel-integra:candidate-$arch" \
+    '[{Config:$config,RepoTags:[$tag],Layers:[]}]' > "$scratch/manifest.json"
+  tar -cf "$dir/image.tar" -C "$scratch" manifest.json "$config"
+  printf 'sha256:%s\n' "$digest" > "$dir/config.digest"
   printf '{"components":[{"name":"fixture"}],"vulnerabilities":[]}\n' > "$dir/sbom.json"
-  (cd "$dir"; sha256sum image.id image.tar sbom.json > SHA256SUMS)
+  (cd "$dir"; sha256sum config.digest image.tar sbom.json > SHA256SUMS)
 done
+
+# The wrong platform or a substituted configuration digest must be rejected.
+if bash scripts/candidate-config.sh "$TEST_DIR/candidate-amd64/image.tar" arm64; then
+  echo "Wrong platform was accepted" >&2
+  exit 1
+fi
+dir="$TEST_DIR/candidate-amd64"
+printf '%s\n' "$ARM_ID" > "$dir/config.digest"
+(cd "$dir"; sha256sum config.digest image.tar sbom.json > SHA256SUMS)
+if bash scripts/verify-candidates.sh "$TEST_DIR"; then
+  echo "Mismatched config digest was accepted" >&2
+  exit 1
+fi
+printf '%s\n' "$AMD_ID" > "$dir/config.digest"
+(cd "$dir"; sha256sum config.digest image.tar sbom.json > SHA256SUMS)
 
 # An existing release is refused before any push.
 if EXISTING_RELEASE=1 bash scripts/publish-release.sh "$TEST_DIR"; then
@@ -102,7 +132,7 @@ if EXISTING_RELEASE=1 bash scripts/publish-release.sh "$TEST_DIR"; then
   exit 1
 fi
 test ! -e "$TEST_DIR/pushes"
-# A mismatch between scanned image ID and registry manifest prevents release creation.
+# A mismatch between scanned image configuration digest and registry manifest prevents release creation.
 if BAD_MANIFEST=1 bash scripts/publish-release.sh "$TEST_DIR"; then
   echo "Mismatched manifest was accepted" >&2
   exit 1

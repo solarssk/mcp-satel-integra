@@ -37,10 +37,10 @@ for arch in amd64 arm64; do
   docker push --platform "linux/$arch" "$ref" | tee "$out/push-$arch.log"
   digest="$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size: [0-9]+[[:space:]]*$/\1/p' "$out/push-$arch.log")"
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-  id="$(cat "$root/candidate-$arch/image.id")"
+  config="$(cat "$root/candidate-$arch/config.digest")"
   # The registry manifest must reference the same image configuration scanned by CI.
   docker buildx imagetools inspect --raw "$image@$digest" |
-    jq -e --arg id "$id" '.config.digest == $id'
+    jq -e --arg config "$config" '.config.digest == $config'
   refs+=("$image@$digest")
   printf 'linux/%s %s\n' "$arch" "$image@$digest" >> "$out/image-digests.txt"
   cp "$root/candidate-$arch/sbom.json" "$out/sbom-$arch.json"

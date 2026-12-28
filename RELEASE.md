@@ -49,7 +49,7 @@ the **CI** workflow manually on **main**, with **publish_release** selected.
 Normal pushes, PRs and scheduled checks never publish packages.
 
 The explicit publishing run repeats Required CI and reloads the same scanned
-images, validates their checksums, image IDs, platforms and revision, then
+images, validates their checksums, configuration digests, platforms and revision, then
 pushes them to GHCR. It verifies both remote manifests and the multi-platform
 index. It creates a draft GitHub Release tied to the checked commit with SBOMs,
 per-platform and index digests, and checksums attached. Review and publish

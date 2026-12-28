@@ -121,11 +121,11 @@ jobs:
           mkdir candidate
           image="mcp-satel-integra:candidate-$ARCH"
           docker tag mcp-satel-integra:ci "$image"
-          docker image inspect --format '{{.Id}}' "$image" > candidate/image.id
           docker save -o candidate/image.tar "$image"
+          bash scripts/candidate-config.sh candidate/image.tar "$ARCH" > candidate/config.digest
           cp sbom.json candidate/sbom.json
           cd candidate
-          sha256sum image.id image.tar sbom.json > SHA256SUMS
+          sha256sum config.digest image.tar sbom.json > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-${{ matrix.arch }}
