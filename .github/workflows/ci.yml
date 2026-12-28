@@ -46,8 +46,41 @@ jobs:
             junit.xml
       - run: docker compose config --quiet
       - run: docker compose -f compose.yaml -f compose.encrypted.yaml config --quiet
+  image:
+    name: Container (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -t mcp-satel-integra:ci .
-      - run: docker run --rm --read-only --network none --entrypoint python mcp-satel-integra:ci -c 'import server'
+      - run: timeout 120 python3 scripts/smoke.py
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: mcp-satel-integra:ci
+          format: cyclonedx
+          scanners: vuln
+          output: sbom.json
+          cache: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.arch }}
+          path: sbom.json
+          if-no-files-found: error
+      - name: Summarize HIGH and CRITICAL findings
+        run: |
+          jq -r '.vulnerabilities[]? | select(any(.ratings[]?; .severity == "high" or .severity == "critical")) | .id' sbom.json | sort -u > findings.txt
+          if test -s findings.txt; then
+            echo '::warning::Image findings require review before release'
+            cat findings.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
   audit:
     runs-on: ubuntu-latest
     steps:
@@ -285,7 +318,7 @@ jobs:
     name: Required CI
     runs-on: ubuntu-latest
     if: always()
-    needs: [test, audit, lint-workflows, secret-scan, codecov, sonar]
+    needs: [test, image, audit, lint-workflows, secret-scan, codecov, sonar]
     steps:
       - env:
           RESULTS: ${{ toJSON(needs) }}

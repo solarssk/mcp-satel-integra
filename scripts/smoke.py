@@ -1,0 +1,90 @@
+"""Run both image entry points offline with synthetic credentials."""
+
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+import time
+
+IMAGE = "mcp-satel-integra:ci"
+BASE = ["docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop=ALL"]
+INIT = {"protocolVersion": "2025-11-25", "capabilities": {},
+        "clientInfo": {"name": "offline", "version": "1"}}
+
+
+def run(*args, data=None):
+    return subprocess.run(args, input=data, capture_output=True, check=True,
+                          text=True, timeout=30).stdout.strip()
+
+
+def rpc(method, params, number):
+    return json.dumps(dict(jsonrpc="2.0", id=number, method=method, params=params))
+
+
+def check(call):
+    assert "serverInfo" in call(rpc("initialize", INIT, 1))["result"]
+    tools = call(rpc("tools/list", {}, 2))["result"]["tools"]
+    assert len(tools) == 8 and all(t["annotations"]["readOnlyHint"] for t in tools)
+    reply = call(rpc("tools/call", {"name": "capabilities", "arguments": {}}, 3))
+    assert reply["result"]["structuredContent"]["panel_writes"] is False
+
+
+def stdio():
+    with subprocess.Popen([*BASE, "-i", IMAGE], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as proc:
+        def call(line):
+            print(line, file=proc.stdin, flush=True)
+            result = json.loads(proc.stdout.readline())
+            if result["id"] == 1:
+                print('{"jsonrpc":"2.0","method":"notifications/initialized"}',
+                      file=proc.stdin, flush=True)
+            return result
+        try:
+            check(call)
+        finally:
+            proc.stdin.close()
+            proc.wait(timeout=10)
+        assert proc.returncode == 0
+
+
+CLIENT = """
+import httpx
+import sys
+from pathlib import Path
+headers = {"Accept":"application/json, text/event-stream", "Content-Type":"application/json"}
+url = "http://127.0.0.1:8000/mcp"
+body = sys.stdin.read()
+assert httpx.post(url, content=body, headers=headers).status_code == 401
+headers["Authorization"] = "Bearer " + Path("/run/token").read_text()
+response = httpx.post(url, content=body, headers=headers)
+response.raise_for_status()
+print(response.text)
+"""
+
+
+def http(token):
+    token.write_text(secrets.token_hex(32))
+    token.chmod(0o444)
+    cid = run(*BASE, "-d", "-v", f"{token}:/run/token:ro",
+              "-e", "MCP_TRANSPORT=streamable-http", "-e", "MCP_TOKEN_FILE=/run/token",
+              "-e", "MCP_HOSTS=127.0.0.1:8000", IMAGE)
+    try:
+        for _ in range(30):
+            try:
+                run("docker", "exec", cid, "python", "-c",
+                    "import socket; socket.create_connection(('127.0.0.1',8000)).close()")
+                break
+            except subprocess.CalledProcessError:
+                time.sleep(0.5)
+        check(lambda data: json.loads(run("docker", "exec", "-i", cid,
+                                          "python", "-c", CLIENT, data=data)))
+    finally:
+        run("docker", "rm", "-f", cid)
+
+
+if __name__ == "__main__":
+    assert run(*BASE, "--entrypoint", "id", IMAGE, "-u") == "10001"
+    stdio()
+    with tempfile.TemporaryDirectory() as folder:
+        http(Path(folder) / "token")

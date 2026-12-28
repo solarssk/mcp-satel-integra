@@ -83,3 +83,26 @@ JUnit results using CODECOV_TOKEN when configured, with GitHub OIDC as fallback.
 for trusted branches. Configure SONAR_TOKEN in Actions secrets and enable
 CI-based analysis in the recmedia organization. Fork and Dependabot jobs
 run local checks without access to the Sonar secret.
+
+## Container verification and rollback
+
+CI builds native amd64 and arm64 images, runs both MCP transports offline as UID
+10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
+Inspect both SBOMs before release. CI images are temporary and never published.
+To reproduce the smoke tests on a Linux Docker host:
+
+    docker build -t mcp-satel-integra:ci .
+    timeout 120 python3 scripts/smoke.py
+
+To rotate the hub token, stop gateway traffic, replace secrets/token, preserve
+UID 10001 read access and recreate the service using the same Compose files
+with up -d --force-recreate. Update the gateway credential, check that the old
+token returns 401 and run capabilities with the new token before restoring traffic.
+The ETHM key is independent. Coordinate its rotation with the installer and every
+other integration client. Keep encryption enabled.
+
+Before upgrading, stop the service and back up the profiles volume privately.
+For rollback, rebuild the last verified checkout with the same Compose overlays,
+restore the matching profile backup if required and verify capabilities. Avoid
+down -v. If the panel connection is busy, stop this service, let the existing
+client reconnect and compare its status with the keypad before trying again.
