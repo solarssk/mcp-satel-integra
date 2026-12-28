@@ -28,13 +28,21 @@ jobs:
         run: |
           coverage run -m pytest -v --junitxml=junit.xml
           coverage xml
+          coverage lcov -o coverage.lcov
           coverage report --show-missing --fail-under=100
+          {
+            echo '### Python coverage (coverage.py)'
+            echo '~~~'
+            coverage report --show-missing
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-reports
           if-no-files-found: error
           path: |
             coverage.xml
+            coverage.lcov
             junit.xml
       - run: docker compose config --quiet
       - run: docker build -t mcp-satel-integra:ci .
@@ -153,7 +161,7 @@ jobs:
           use_oidc: ${{ env.USE_OIDC == 'true' }}
           name: python-coverage
           override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
-          files: coverage.xml
+          files: coverage.lcov
           disable_search: true
           fail_ci_if_error: true
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -179,8 +187,11 @@ jobs:
           report="$RUNNER_TEMP/codecov.json"
           if [[ "$BASE_REVISION" =~ ^[0-9a-f]{40,64}$ ]] && curl -fsS --max-time 10 "${api%/*}/$BASE_REVISION/" -o "$report"; then
             jq -c '{base: .commitid, state, totals}' "$report"
+            if curl -fsS --max-time 10 "${api%/*}/$BASE_REVISION/uploads/" -o "$report"; then
+              jq -c '(.results // .)[] | {previous_upload: .name,state,totals}' "$report"
+            fi
           fi
-          for delay in 0 10 20 30 45; do
+          for delay in 0 10 20 30; do
             sleep "$delay"
             if curl -fsS --retry 2 --max-time 12 "$api/" -o "$report" &&
                 jq -e --arg rev "$REVISION" '.commitid == $rev and .totals.coverage != null' "$report" >/dev/null; then
