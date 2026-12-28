@@ -1,6 +1,7 @@
 """Offline gateway contract. All identities and ETHM replies are synthetic."""
 
 import asyncio
+import json
 import os
 import secrets
 import unittest
@@ -104,7 +105,9 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         local = await rpc(direct, "tools/call", STATUS)
         remote = await rpc(portal, "tools/call", STATUS)
         self.assertEqual(local, remote)
-        self.assertEqual(remote["structuredContent"]["active"], [1, 10])
+        self.assertFalse(remote.get("isError"), remote)
+        payload = remote.get("structuredContent") or json.loads(remote["content"][0]["text"])
+        self.assertEqual(payload["active"], [1, 10])
         self.assertEqual(connect.await_count, 2)
 
     async def check_errors(self, portal, connect):
