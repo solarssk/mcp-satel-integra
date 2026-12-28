@@ -6,8 +6,8 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 
 | MCP operation | Commands (hex) | Interpretation |
 |---|---|---|
-| panel_info | 7E | Panel type and ASCII version fields, distinct from ETHM firmware |
-| get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. 16 or 32 bytes for zones and outputs. Capacity does not equal configured count |
+| panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. |
+| get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support before each such operation. Capacity does not equal configured count |
 | get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
 | get_troubles | 1B–1F | Raw set bits from five blocks only. Not a complete diagnosis |
 | get_event | 8C | Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
@@ -17,7 +17,7 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 
 | Area | Documented capability | Implementation gate |
 |---|---|---|
-| Read inventory | 7C module version, EE extended assignments, 8F event descriptions | Verify module capability bits, regional encoding and firmware |
+| Read inventory | EE extended assignments, 8F event descriptions | Verify module capability bits, regional encoding and firmware |
 | Clock | 8E sets panel date and time | Read RTC first, preview drift and time zone, verify after write |
 | Users | E0–E3 identity, users and locks. E4–E7 lock changes, removal, creation and modification | Dedicated least-privilege panel account, encrypted transport, user-specific authorization and read-back |
 | Credentials | E8–EA credentials and codes | Keep secrets outside prompts, tool arguments, logs and tool results |

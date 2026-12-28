@@ -55,16 +55,12 @@ def capabilities() -> dict:
 
 
 @mcp.tool(annotations=read)
-async def panel_info() -> dict:
-    """Read panel type, firmware digits, language and FLASH state."""
-    d = await panel.query(0x7E, 14)
-    return {
-        "model_code": d[0],
-        "firmware": d[1:4].decode("ascii"),
-        "build_date": d[4:12].decode("ascii"),
-        "language": d[12],
-        "saved": d[13] == 255,
-    }
+async def panel_info(include_module: bool = False) -> dict:
+    """Read panel limits. Optionally query ETHM firmware and mask support."""
+    info = await panel.inventory()
+    if include_module:
+        info["module"] = await panel.module_info()
+    return info
 
 
 @mcp.tool(annotations=read)
