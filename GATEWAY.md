@@ -19,6 +19,7 @@ headers, and authenticates separately to the upstream. The ETHM connection is mo
 | Synthetic armed partitions | Both routes report IDs 1 and 10 |
 | Mandatory read: Busy, result frame, interrupted reply, offline or timeout | MCP tool error without a status payload or private endpoint |
 | Optional module request fails after successful inventory | Inventory remains valid; module is null and module_status explains the optional failure |
+| RTC, zone temperature and output power | Direct and proxied readings match; explicitly undetermined measurements are null |
 
 ## Cloudflare private-origin preflight
 
@@ -33,7 +34,7 @@ other remote access to the origin. Do not publish an internet-facing port or
 relax the backend's Host, Origin or bearer checks.
 
 Synchronize the server before attaching it to a portal. Expect status
-`ready` and eight read-only tools with profile editing disabled. In the
+`ready` and eleven read-only tools with profile editing disabled. In the
 restricted staging portal, expose only `capabilities` first. Refresh or
 reconnect the MCP client if its existing session does not discover newly
 authorized tools. A successful upstream synchronization is not evidence
@@ -42,7 +43,7 @@ has passed.
 
 See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) for
 deployment evidence. A hardware-disabled instance successfully synchronized
-all eight tools using the native Cloudflare Bearer configuration and scoped
+all eight tools in the preceding candidate using the native Cloudflare Bearer configuration and scoped
 private routing. The initial Docker-bridge origin timed out; this later
 success does not independently establish a single cause of the timeout.
 
@@ -54,7 +55,7 @@ Use the verified staging image digest described in [RELEASE.md](RELEASE.md),
 not an independently rebuilt or floating image. Record only non-sensitive results.
 
 1. With panel access disabled, connect a server-side client directly over the private
-   network. Initialize MCP, list tools and call capabilities. Expect eight read-only
+   network. Initialize MCP, list tools and call capabilities. Expect eleven read-only
    tools and panel_writes=false.
 2. Configure the gateway as described in [the README](README.md). Restrict the portal
    to the test group. Keep the upstream bearer credential on the gateway.

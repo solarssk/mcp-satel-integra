@@ -137,6 +137,78 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await server.get_troubles())["set_bits"], [1])
 
 
+    async def test_system_status(self):
+        for wire, time, flags in (
+            (bytes.fromhex("20320229123456 c0 f0"), "2032-02-29T12:34:56", True),
+            (bytes.fromhex("20320230123456 00 00"), None, False),
+            (bytes.fromhex("ffffffffffffff 00 00"), None, False),
+        ):
+            with self.subTest(wire=wire.hex()), patch.object(
+                panel, "query", AsyncMock(return_value=wire)
+            ) as query:
+                report = await server.get_system_status()
+                self.assertEqual(report, {
+                    "local_time": time, "clock_valid": time is not None,
+                    "service_mode": flags, "troubles": flags,
+                    "acu_100_present": flags, "int_rx_present": flags,
+                    "troubles_memory": flags, "grade_2_or_3": flags,
+                })
+                query.assert_awaited_once_with(0x1A, 9)
+
+    async def test_measured_values(self):
+        for read, command, key, field, raw, expected in (
+            (server.get_temperature, 0x7D, "zone", "celsius", 0, -55.0),
+            (server.get_temperature, 0x7D, "zone", "celsius", 110, 0.0),
+            (server.get_temperature, 0x7D, "zone", "celsius", 135, 12.5),
+            (server.get_temperature, 0x7D, "zone", "celsius", 65535, None),
+            (server.get_output_power, 0x7B, "output", "watts", 0, 0.0),
+            (server.get_output_power, 0x7B, "output", "watts", 123, 12.3),
+            (server.get_output_power, 0x7B, "output", "watts", 65535, None),
+        ):
+            with self.subTest(command=command, raw=raw), patch.object(
+                panel, "query", AsyncMock(return_value=b"\x01" + raw.to_bytes(2, "big"))
+            ) as query:
+                self.assertEqual(await read(1), {key: 1, field: expected})
+                query.assert_awaited_once_with(command, 3, b"\x01")
+
+    async def test_measurement_invalid_address(self):
+        for number in (0, 257):
+            with patch.object(panel, "query", AsyncMock()) as query:
+                with self.assertRaisesRegex(ValueError, "Invalid resource"):
+                    await server.get_temperature(number)
+                query.assert_not_awaited()
+        with patch.object(panel, "query", AsyncMock(return_value=b"\x02\x00\x6e")) as query:
+            with self.assertRaisesRegex(ValueError, "Wrong measurement"):
+                await server.get_temperature(1)
+            query.assert_awaited_once_with(0x7D, 3, b"\x01")
+
+    async def test_measurement_extended_address(self):
+        inventory = b"\x48" + bytes(13)
+        extended_module = bytes(11) + b"\x01"
+        with patch.object(panel, "query", AsyncMock(side_effect=[
+            inventory, extended_module, b"\x00\x00\x7b"
+        ])) as query:
+            self.assertEqual(await server.get_output_power(256), {"output": 256, "watts": 12.3})
+            query.assert_awaited_with(0x7B, 3, b"\x00")
+            self.assertEqual(query.await_count, 3)
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(14))) as query:
+            with self.assertRaisesRegex(ValueError, "Panel"):
+                await server.get_temperature(129)
+            query.assert_awaited_once_with(0x7E, 14)
+
+    async def test_measurement_missing_reply(self):
+        # A non-temperature zone may return no reply. A timeout is not a
+        # measurement of zero or the explicit undetermined value.
+        for read, command in (
+            (server.get_temperature, 0x7D),
+            (server.get_output_power, 0x7B),
+        ):
+            with patch.object(panel, "query", AsyncMock(side_effect=TimeoutError)) as query:
+                with self.assertRaises(TimeoutError):
+                    await read(1)
+                query.assert_awaited_once_with(command, 3, b"\x01")
+
+
 class ServerTests(unittest.IsolatedAsyncioTestCase):
     async def test_profiles(self):
         with TemporaryDirectory() as tmp, patch.dict(
@@ -216,6 +288,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(caps["configured"])
             self.assertFalse(caps["panel_writes"])
             self.assertEqual(set(caps["groups"]), set(panel.MAPS))
+            self.assertEqual(caps["telemetry"], ["get_system_status", "get_temperature", "get_output_power"])
 
 
 class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):

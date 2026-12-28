@@ -1,6 +1,6 @@
 # mcp-satel-integra
 
-Inspect SATEL INTEGRA alarm states and events from an MCP client over the ETHM-1 Plus integration channel. One instance per panel. No Home Assistant dependency. No hardware validation yet.
+Standalone MCP server for SATEL INTEGRA alarm states, events and telemetry over the ETHM-1 Plus integration channel. One instance per panel, with no external home automation dependency. Hardware compatibility verification is not complete.
 
 [![CI](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml/badge.svg)](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -56,7 +56,9 @@ Verify the Integration setting and configured TCP port in DLOADX. Do not select 
 
 Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access within one MCP process only. No background polling, automatic retries or cached status. A failed mandatory read is unknown. If `panel_info(include_module=true)` finds a valid panel but optional module details are unavailable, it returns the panel information with `module: null` and a separate `module_status` (see [Protocol](PROTOCOL.md)). This does not establish support for extended resources.
 
-Use a single integration-channel owner if simultaneous clients are not supported. If Home Assistant owns that connection, read its available entities via Home Assistant and leave direct MCP panel access disabled. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. See the [coexistence checklist](RELEASE.md#verify-coexistence).
+On a compatible lab panel, call get_system_status to read its local clock and basic flags, get_temperature for a supported zone, and get_output_power for a supported output. Explicit undetermined measurements return null. Do not infer sensor availability from a failed request.
+
+Use a single integration-channel owner if simultaneous clients are not supported. If another client owns the connection, leave direct MCP panel access disabled until the integration channel is available. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. See the [coexistence checklist](RELEASE.md#verify-coexistence).
 
 ## Hub and remote clients
 

@@ -127,6 +127,46 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("unavailable", str(result))
         self.assertEqual(requests, [panel.frame(b"\x7e"), panel.frame(b"\x7c")])
 
+    async def test_stdio_telemetry(self):
+        replies = {
+            panel.frame(b"\x1a"): panel.frame(b"\x1a" + bytes.fromhex("20320229123456 c0 f0")),
+            panel.frame(b"\x7d\x01"): panel.frame(b"\x7d\x01\x00\x87"),
+            panel.frame(b"\x7b\x01"): panel.frame(b"\x7b\x01\x00\x64"),
+        }
+        requests = []
+
+        async def handler(reader, writer):
+            try:
+                request = await reader.readuntil(b"\xfe\r")
+                requests.append(request)
+                writer.write(replies[request])
+                await writer.drain()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        listener = await asyncio.start_server(handler, "127.0.0.1", 0)
+        async with listener:
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=["server.py"],
+                env=dict(
+                    PYTHONPATH=os.getenv("PYTHONPATH", ""),
+                    SATEL_HOST="127.0.0.1", SATEL_PORT=str(listener.sockets[0].getsockname()[1]),
+                    SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="", SATEL_EDIT_PROFILES="0",
+                ),
+            )
+            async with Client(params) as client:
+                for tool, arguments, value in (
+                    ("get_system_status", {}, "2032-02-29T12:34:56"),
+                    ("get_temperature", {"number": 1}, "12.5"),
+                    ("get_output_power", {"number": 1}, "10.0"),
+                ):
+                    result = await client.call_tool(tool, arguments)
+                    self.assertFalse(result.is_error)
+                    self.assertIn(value, str(result))
+        self.assertEqual(requests, list(replies))
+
     async def test_http(self):
         token = "x" * 40
         app = server.http_app(token, ["test"])
@@ -173,6 +213,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         expected = {
             "capabilities", "panel_info", "get_status", "get_device",
             "get_event", "get_troubles", "list_profiles", "run_profile",
+            "get_system_status", "get_temperature", "get_output_power",
         }
         self.assertEqual({tool["name"] for tool in tools}, expected)
         self.assertEqual(len(tools), len(expected))

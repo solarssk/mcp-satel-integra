@@ -9,6 +9,8 @@ validation must be recorded before the stable release is published.
 
 - Read-only ETHM integration for panel inventory, zones, partitions, outputs,
   doors, device labels, event history and selected trouble flags.
+- Typed read-only RTC/basic status, compatible zone temperature and output power reports.
+  Undetermined values are distinct from transport errors.
 - Explicit encrypted transport, secret-file configuration and extended-resource
   capability checks.
 - STDIO and authenticated Streamable HTTP, with local report profiles and
@@ -43,6 +45,6 @@ validation must be recorded before the stable release is published.
 
 - Consult the [compatibility and staging checklist](RELEASE.md) before enabling
   panel access. Verify encryption, supported firmware and connectivity on an
-  isolated bench. Keep the existing Home Assistant owner's access available.
+  isolated bench. Keep the existing ETHM client's access available.
 - Use the published image digest and the private gateway configuration. See
   [README](README.md) for setup, credential rotation and rollback.

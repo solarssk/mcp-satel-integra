@@ -8,6 +8,9 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 |---|---|---|
 | panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. Optional module availability is reported separately. |
 | get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support before each such operation. Capacity does not equal configured count |
+| get_system_status | 1A | Local wall-clock time encoded in BCD and basic status flags; invalid clock is null, not an inferred date |
+| get_temperature | 7D | Celsius from one compatible zone, 0xFFFF is undetermined. A non-temperature zone may return no reply |
+| get_output_power | 7B | Watts from one compatible output, 0xFFFF is undetermined |
 | get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
 | get_troubles | 1B–1F | Raw set bits from five blocks. Part 1 also names selected supply, battery, clock and memory faults. Unmapped bits remain explicit |
 | get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
@@ -34,6 +37,22 @@ successful positive capability check. Neither explicit Busy nor connection
 interruption triggers an automatic retry. An interrupted connection alone does
 not prove a competing session.
 
+## RTC and telemetry reads
+
+The clock is reported as an ISO local wall-clock timestamp with no inferred time
+zone or UTC offset. An invalid BCD date/time has `clock_valid: false` and
+`local_time: null`; the remaining flags are decoded independently. Failure of
+the mandatory protocol request still produces a tool error.
+
+Measurement calls validate the returned resource ID and permit 1–256, with
+extended-resource checks above 128. The temperature encoding is in half-degree
+increments starting at −55 °C; output power is in tenths of a watt.
+An explicit undetermined value is null, whereas a timeout, competing session,
+unsupported command or malformed response is a tool error. A non-temperature
+zone may not reply at all; do not infer a missing sensor solely from a timeout.
+Firmware and attached-device support must be verified on an isolated bench.
+The advertised tools describe implementation support, not hardware capability.
+
 ## Profile storage
 
 With SATEL_EDIT_PROFILES unset or set to 0, the server opens the SQLite database
@@ -47,7 +66,7 @@ Resource selections are filters. They never restrict access to get_status.
 | Area | Documented capability | Implementation gate |
 |---|---|---|
 | Read inventory | EE extended assignments | Verify module capability bits, regional encoding and firmware |
-| Clock | 8E sets panel date and time | Read RTC first, preview drift and time zone, verify after write |
+| Clock | 8E sets panel date and time | Use the read-only RTC tool first; a future write requires preview, authenticated approval and verification afterwards |
 | Users | E0–E3 identity, users and locks. E4–E7 lock changes, removal, creation and modification | Dedicated least-privilege panel account, encrypted transport, user-specific authorization and read-back |
 | Credentials | E8–EA credentials and codes | Keep secrets outside prompts, tool arguments, logs and tool results |
 | Alarm operations | Arming, disarming, bypass and output control | Separate from administration. Require independently authenticated human approval and resource restrictions |
@@ -57,7 +76,7 @@ No panel writes or generic command passthrough are exposed. A future configurati
 
 ## Verification before a release
 
-Use an isolated test installation. Verify encrypted integration using a maintained compatible client before enabling operational use. Check behavior with a second client and with loss of network. If the module permits only one session, use one owner and a shared upstream service. Do not assume a process lock coordinates with Home Assistant. Test small and 256-zone panels, unsupported commands, module busy responses, event rollover and code pages. Verify gateway policy using two distinct identities.
+Use an isolated test installation. Verify encrypted integration using a maintained compatible client before enabling operational use. Check behavior with a second client and with loss of network. If the module permits only one session, use one owner and a shared upstream service. Do not assume a process lock coordinates with other independent ETHM clients. Test small and 256-zone panels, unsupported commands, module busy responses, event rollover and code pages. Verify gateway policy using two distinct identities.
 
 ## Sources
 

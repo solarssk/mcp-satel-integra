@@ -13,7 +13,8 @@ checks below.
 | Python and containers | Python 3.14; native linux/amd64 and linux/arm64 | Deployment host permissions |
 | ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames and failures | Model, firmware, encrypted channel, regional encoding |
 | MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests | Deployed gateway and Cloudflare Access/Code Mode |
-| Home Assistant | Serialized queries within one process | Coexistence and recovery on an isolated bench |
+| Simultaneous ETHM clients | Serialized queries within one process | Coexistence and recovery on an isolated bench |
+| RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported clock status, temperature sensors and power-measuring outputs |
 | Configuration | Named report profiles, read-only by default | Installer programming is outside the release |
 
 See [GATEWAY.md](GATEWAY.md) and [PROTOCOL.md](PROTOCOL.md) for the staging
@@ -25,25 +26,24 @@ recording the results. Keep actual panel data out of public release notes.
 Use a non-production panel with the intended firmware and existing encrypted
 integration settings. Never change those settings for this test.
 
-1. With only Home Assistant connected, confirm its normal read updates.
+1. With only an independent integration client connected, confirm its normal read updates.
 2. With the test MCP instance as sole integration client, compare sequential
    panel_info and get_status results to the keypad.
-3. On the bench only, restore the Home Assistant client and attempt a single
+3. On the bench only, restore the other integration client and attempt a single
    MCP read. Record whether the module accepts both or returns Busy. Stop the
    MCP service if the existing client loses connectivity.
-4. Verify that Home Assistant resumes its normal updates with MCP stopped.
+4. Verify that the other client resumes its normal updates with MCP stopped.
    Where simultaneous access is unsupported, use one integration client at
-   a time. If HA owns the connection, leave direct MCP panel access disabled.
-   A separate poller or shared connection broker is not shipped in v0.1.0.
+   a time. If another client owns the connection, leave direct MCP access disabled.
+   An application-specific companion, separate poller or shared connection broker is not shipped.
 
 Keep installation-specific model, module and firmware identifiers, transport,
 results and exact candidate identity in a private acceptance record.
 A public issue may describe generic synthetic test coverage and outstanding
 acceptance criteria only. Never publish installation details or raw replies.
 
-With Home Assistant already owning the integration channel, use Home Assistant
-as the source for the entities it exposes and keep direct MCP panel access
-disabled. That path does not provide complete ETHM coverage. A future broker
+The standalone server has no Home Assistant or other automation-platform dependency.
+An application-specific backend is not part of this project. A future generic broker
 needs a single upstream owner, explicit authorization, command/response
 correlation, change-notification semantics and isolated bench verification;
 a transparent TCP relay alone is insufficient.
