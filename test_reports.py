@@ -1,0 +1,274 @@
+"""Report contracts exercised with deterministic, site-independent data."""
+
+import json
+import unittest
+from unittest.mock import AsyncMock, call
+
+import panel
+import reports
+import server
+from test_contract import mock_query
+from test_meanings import record
+
+
+def model(code=3):
+    return bytes([code]) + b"12320230101" + bytes([1, 255])
+
+
+def module(flags):
+    return b"20520250101" + bytes([flags])
+
+
+def slot(variant, number, function=0, suffix=b"", name=b"fixture"):
+    return bytes([variant, number, function]) + name.ljust(16) + suffix
+
+
+def session(*replies):
+    return mock_query(AsyncMock(side_effect=replies))
+
+
+class InventoryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pages_and_explicit_selection(self):
+        with session(model(0), slot(1, 23), slot(1, 24)) as wire:
+            page = await server.get_inventory("zone", start=23)
+            self.assertEqual(page["count"], 2)
+            self.assertIsNone(page["next_start"])
+            self.assertEqual(page["last_allowed"], 24)
+            self.assertNotIn("fixture", json.dumps(page))
+            self.assertEqual(wire.await_count, 3)
+        with session(slot(3, 129, 2)) as wire:
+            page = await server.get_inventory("expander", limit=1, include_names=True)
+            self.assertEqual(page["next_start"], 130)
+            self.assertEqual(page["items"][0]["name"], "fixture")
+            wire.assert_awaited_once_with(0xEE, 19, b"\x03\x81")
+        with session(slot(3, 210, 8), slot(3, 193, 1)):
+            page = await server.get_inventory("keypad", numbers=[210, 193])
+            self.assertEqual([x["number"] for x in page["items"]], [210, 193])
+            self.assertIsNone(page["next_start"])
+        with session(model(72), module(1), slot(17, 0, 25, b"\x01\x40")) as wire:
+            page = await server.get_inventory("output", start=256, details=True)
+            self.assertEqual(page["items"][0]["duration_seconds"], 32)
+            wire.assert_awaited_with(0xEE, 21, b"\x11\x00")
+        with session(model(), slot(5, 6, 9, b"\x04")):
+            page = await server.get_inventory("zone", numbers=[6], details=True)
+            self.assertEqual(page["items"][0]["partition"], 4)
+
+    async def test_selection_validation(self):
+        with session() as wire:
+            for args in ({"limit": 0}, {"limit": 9}, {"start": 0}, {"numbers": []},
+                         {"numbers": [1, 1]}, {"start": 1, "numbers": [3]},
+                         {"limit": 1, "numbers": [1, 2]}, {"numbers": [257]}):
+                with self.subTest(args=args), self.assertRaises(ValueError):
+                    await server.get_inventory("zone", **args)
+            with self.assertRaises(ValueError):
+                await server.get_inventory("timer", details=True)
+            wire.assert_not_awaited()
+        for code, args in [(255, {}), (0, {"start": 25}), (1, {"numbers": [33]})]:
+            with session(model(code)) as wire, self.assertRaises(ValueError):
+                await server.get_inventory("zone", **args)
+            wire.assert_awaited_once()
+        with session(model(72), module(0)) as wire, self.assertRaises(ValueError):
+            await server.get_inventory("output", numbers=[200])
+        self.assertEqual(wire.await_count, 2)
+
+    async def test_partition_variants(self):
+        for state, label in enumerate(["inactive", "set", "running", None]):
+            seconds = ((state << 14) + 16383).to_bytes(2, "big")
+            with session(model(), slot(18, 5, 1, b"\x03\xff\x83" + seconds)) as wire:
+                item = await server.get_partition_settings(5)
+                wire.assert_awaited_with(0xEE, 24, b"\x12\x05")
+                self.assertEqual(item["object"], 3)
+                self.assertEqual(item["auto_arm_deferral"],
+                                 {"state": label, "state_code": state, "seconds_field": 16383})
+                self.assertNotIn("name", item)
+                self.assertNotIn("timer_or_partition_bits", item)
+                self.assertEqual(len(item["options"]), 11)
+                self.assertTrue(all(item["options"].values()))
+        data = slot(19, 3, 0, bytes.fromhex("01 14 03 8001 01000080"))
+        with session(model(), data) as wire:
+            item = await server.get_partition_settings(3, dependencies=True, include_name=True)
+            wire.assert_awaited_with(0xEE, 28, b"\x13\x03")
+            self.assertEqual(item["name"], "fixture")
+            self.assertEqual(item["timer_or_partition_bits"], [1, 32])
+            self.assertNotIn("fixed_block_time", item["options"])
+            self.assertTrue(item["options"]["timer_priority"])
+            self.assertTrue(item["options"]["alarm_verification"])
+            self.assertFalse(item["options"]["infinite_exit"])
+            self.assertEqual(item["auto_arm_deferral"]["seconds_field"], 1)
+        with session(model(0)) as wire, self.assertRaises(ValueError):
+            await server.get_partition_settings(5)
+        wire.assert_awaited_once()
+        with session(model(), slot(18, 2, 1, bytes(5))), self.assertRaises(ValueError):
+            await server.get_partition_settings(3)
+
+
+class HistoryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_order_filters_cursors_and_redaction(self):
+        a = record(401, False)
+        b = record(401, True)[:8] + bytes.fromhex("020304010203")
+        end = bytes(11) + bytes.fromhex("020304")
+        with session(a, b, end) as wire:
+            page = await server.get_event_history(oldest_first=True)
+            self.assertEqual([row["restore"] for row in page["items"]], [True, False])
+            self.assertEqual((page["matched"], page["scanned"], page["end"]), (2, 2, True))
+            self.assertEqual(sum(page["by_category"].values()), 2)
+            self.assertNotIn("source", json.dumps(page))
+            self.assertIsNone(page["next_cursor"])
+            self.assertEqual(wire.await_args_list, [
+                call(0x8C, 14, bytes.fromhex(k)) for k in ("ffffff", "010203", "020304")])
+        with session(a) as wire:
+            page = await server.get_event_history(code=401, restore=True, scan_limit=1)
+            self.assertEqual((page["matched"], page["next_cursor"]), (0, "010203"))
+            self.assertFalse(page["end"])
+            wire.assert_awaited_once()
+        with session(b) as wire:
+            page = await server.get_event_history(cursor="010203", code=401, restore=True,
+                                                  month=5, day=1, category=2, include_sources=True, limit=1)
+            self.assertEqual(page["next_cursor"], "020304")
+            self.assertEqual(page["items"][0]["meaning"]["source"]["number"], 3)
+            wire.assert_awaited_once()
+        with session(record(58, True, source=87)):
+            page = await server.get_event_history(include_sources=True, limit=1)
+            self.assertIsNone(page["items"][0]["meaning"]["source"])
+            self.assertNotIn("partition_bits", page["items"][0])
+            self.assertNotIn("source", page["items"][0])
+
+    async def test_no_retries_on_invalid_slots_or_cycles(self):
+        with session() as wire:
+            for k, v in (("category", 8), ("day", 0), ("month", 13), ("limit", 17),
+                         ("scan_limit", 33), ("code", 1024), ("cursor", "00ffff")):
+                with self.subTest(field=k), self.assertRaises(ValueError):
+                    await server.get_event_history(**{k: v})
+            wire.assert_not_awaited()
+        a = record(71)
+        b = a[:8] + bytes.fromhex("020304010203")
+        c = a[:8] + bytes.fromhex("010203020304")
+        for frames in ((a[:8] + bytes.fromhex("ffffffffffff"),), (a, b, c),
+                       (a[:8] + bytes.fromhex("00ffffffffff"),), (record(71, flags=32),)):
+            with session(*frames) as wire, self.assertRaises(ValueError):
+                await server.get_event_history()
+            self.assertEqual(wire.await_count, len(frames))
+        with session(a, TimeoutError()) as wire, self.assertRaisesRegex(server.ToolError, "ETHM_TIMEOUT"):
+            await server.get_event_history()
+        self.assertEqual(wire.await_count, 2)
+
+
+class ReportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_report_and_model_limits(self):
+        for bad in ([], ["doors", "doors"], ["undefined"], ["doors"] * 33):
+            with session() as wire, self.assertRaises(ValueError):
+                await server.get_status_report(bad)
+            wire.assert_not_awaited()
+        with session(model(72), module(1), bytes(31) + b"\x80", b"\x01" + bytes(7)) as wire:
+            data = await server.get_status_report(["outputs", "doors"])
+            self.assertEqual(data["reports"]["outputs"]["active"], [256])
+            self.assertEqual(data["reports"]["doors"]["active"], [1])
+            self.assertEqual(wire.await_args_list[-2:], [call(0x17, 32, b"\x00"), call(0x18, 8, b"")])
+        with session(model(72), bytes(4)) as wire:
+            await server.get_status_report(["partition_alarms"])
+            self.assertEqual(wire.await_count, 2)
+        with session(model(), panel.BusyError()) as wire, self.assertRaisesRegex(server.ToolError, "ETHM_BUSY"):
+            await server.get_diagnostics()
+        self.assertEqual(wire.await_count, 2)
+
+    async def test_diagnostics(self):
+        for memory in (False, True):
+            statuses = [bytes(size) for _, size in panel.MAPS.values()]
+            statuses[0] = b"\x10" + bytes(15)
+            blocks = [bytes(n) for n in panel.TROUBLE_SIZES]
+            blocks[2] = bytes([4] * 15) + b"\x01" + bytes(44)
+            saved = [bytes(n) for n in panel.TROUBLE_MEMORY_SIZES]
+            saved[1] = bytes(35) + b"\x00\x01\x12\x34"
+            with session(model(), bytes.fromhex("20320229123456 00 20"),
+                         *statuses, *blocks, *saved) as wire:
+                data = await server.get_diagnostics(include_memory=memory)
+                self.assertEqual(wire.await_count, 44 if memory else 39)
+                self.assertEqual(data["reports_read"], 32)
+                self.assertEqual(set(data["active_reports"]), {"violations"})
+                self.assertEqual(data["active_reports"]["violations"]["active"], [5])
+                self.assertEqual(data["current_faults"][2], {"part": 3, "positions": [121], "count": 1})
+                self.assertFalse(data["system"]["troubles"])
+                self.assertTrue(data["system"]["troubles_memory"])
+                if memory:
+                    self.assertEqual(data["stored_faults"][1]["sim_cme_error_memory"], 1234)
+                else:
+                    self.assertIsNone(data["stored_faults"])
+
+    async def test_changed_reports(self):
+        self.assertEqual(set(reports.CHANGES), set(range(50)))
+        for width, flags in [(5, 0), (6, 1), (7, 2)]:
+            data = b"\x01" + bytes(width - 2) + b"\x80"
+            with session(*([module(flags)] if flags else []), data) as wire:
+                result = await server.get_changed_reports(width)
+                self.assertEqual(result["changes"][0], {"command": "0x00", "report": "violations"})
+                self.assertEqual(result["changes"][1]["report"],
+                                 {5: "partitions_verified_alarms", 6: "troubles_memory_7", 7: None}[width])
+                wire.assert_awaited_with(0x7F, width, bytes(width - 5))
+        for width in (6, 7):
+            with session(module(0)) as wire, self.assertRaises(ValueError):
+                await server.get_changed_reports(width)
+            wire.assert_awaited_once()
+        with session() as wire, self.assertRaises(ValueError):
+            await server.get_changed_reports(12)
+        wire.assert_not_awaited()
+
+    def test_search(self):
+        rows = list(reports.catalog_rows())
+        self.assertEqual(len(rows), 747)
+        self.assertTrue(all(x["reference"] for x in rows))
+        page = server.search_catalog("  AlArM ", limit=2)
+        later = server.search_catalog("alarm", offset=page["next_offset"])
+        self.assertEqual(page["next_offset"], 2)
+        self.assertEqual(later["total"], page["total"])
+        self.assertNotIn(page["items"][0], later["items"])
+        status = server.search_catalog("masked_zones", domain="status")
+        self.assertEqual(status["total"], 2)
+        self.assertIn("0x28", status["items"][0]["reference"])
+        self.assertIsNone(status["next_offset"])
+        self.assertEqual(server.search_catalog("absent-test-term")["items"], [])
+        for bad in ({"query": " "}, {"query": "X" * 81}, {"limit": 51}, {"offset": -1}):
+            with self.assertRaises(ValueError):
+                server.search_catalog(**{"query": "x", **bad})
+
+
+class ExtraTroubleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_guarded_blocks(self):
+        for part in (6, 7):
+            with session(model()) as wire, self.assertRaises(ValueError):
+                await server.get_troubles(part)
+            wire.assert_awaited_once_with(0x7E, 14)
+        with session(module(1)) as wire, self.assertRaises(ValueError):
+            await server.get_troubles(8)
+        wire.assert_awaited_once_with(0x7C, 12)
+
+    async def test_radio_and_upper_bank(self):
+        for part, memory, cmd, size in [(6, False, 44, 45), (6, True, 46, 45),
+                                        (7, False, 45, 47), (7, True, 47, 48)]:
+            with session(model(72), module(1), b"\xff" * size) as wire:
+                report = await server.get_troubles(part, memory, explain=True)
+                wire.assert_awaited_with(cmd, size)
+                items = report["meaning"]["items"]
+                if part == 6:
+                    self.assertEqual((len(items), items[-1]["index"]), (360, 120))
+                elif memory:
+                    self.assertEqual((len(items), items[-1]["zone"]), (384, 256))
+                else:
+                    self.assertEqual(report["jam_levels"], [255] * 15)
+                    self.assertEqual((len(items), items[0]["zone"]), (256, 129))
+                self.assertEqual(report["unmapped_bits"], [])
+
+    async def test_gsm_fields_and_reserved_bits(self):
+        data = bytes.fromhex("ff ff ff 01 0000 3456") + bytes(48) + bytes.fromhex("01 00 00 80 0001 ffff")
+        for memory in (False, True):
+            with session(module(2), data) as wire:
+                result = await server.get_troubles(8, memory, explain=memory)
+                wire.assert_awaited_with(0x31 if memory else 0x30, 64)
+                self.assertEqual(result["set_bits"], [*range(1, 26), 449, 480])
+                self.assertEqual(result["unmapped_bits"], [480])
+                self.assertEqual(result["sim_errors"][0], {"address": 0, "sim1": 0, "sim2": 3456})
+                self.assertEqual(result["sim_errors"][-1], {"address": 7, "sim1": 1, "sim2": None})
+                if memory:
+                    self.assertEqual(result["meaning"]["items"][-2]["address"], 7)
+                    self.assertIsNone(result["meaning"]["items"][-1]["label"])
+                else:
+                    self.assertNotIn("meaning", result)

@@ -255,6 +255,7 @@ def decode_module(data):
         "firmware": data[:3].decode("ascii"),
         "build_date": data[3:11].decode("ascii"),
         "extended_masks": bool(data[11] & 1),
+        "trouble_part_8": bool(data[11] & 2),
     }
 
 
@@ -280,12 +281,20 @@ async def inventory_with_module():
     return info
 
 
+async def require_masks(request):
+    if not decode_module(await request(0x7C, 12))["extended_masks"]:
+        raise ValueError("Module does not advertise 32-byte masks")
+
+
+async def require_extended(request):
+    if decode_inventory(await request(0x7E, 14))["max_zones"] != 256:
+        raise ValueError("Panel does not advertise 256 resources")
+    await require_masks(request)
+
+
 async def extended_query(command, size, args):
     async with query_session() as request:
-        if decode_inventory(await request(0x7E, 14))["max_zones"] != 256:
-            raise ValueError("Panel does not advertise 256 resources")
-        if not decode_module(await request(0x7C, 12))["extended_masks"]:
-            raise ValueError("Module does not advertise 32-byte masks")
+        await require_extended(request)
         return await request(command, size, args)
 
 
@@ -318,6 +327,10 @@ async def device(kind, number, details=False):
     read = extended_query if number > 128 and kind not in DEVICE_MIN else query
     key = bytes([code, number % 256])
     data = await read(0xEE, size, key)
+    return decode_device(kind, number, key, data, details)
+
+
+def decode_device(kind, number, key, data, details):
     if data[:2] != key:
         raise ValueError("Wrong device returned")
     return {
@@ -332,7 +345,10 @@ async def device(kind, number, details=False):
 
 
 async def system_status():
-    data = await query(0x1A, 9)
+    return decode_system(await query(0x1A, 9))
+
+
+def decode_system(data):
     try:
         # Seven BCD bytes represent local wall-clock time, not UTC.
         local_time = datetime.strptime(data[:7].hex(), "%Y%m%d%H%M%S").isoformat()
@@ -372,12 +388,17 @@ async def output_power(number):
     return {"output": number, "watts": None if raw is None else raw / 10}
 
 
-async def event(cursor, describe=False, explain=False):
+def standard_cursor(cursor):
     if len(cursor) != 6 or not all(c in "0123456789abcdefABCDEF" for c in cursor):
         raise ValueError("Expected six hexadecimal digits")
     key = bytes.fromhex(cursor)
     if key == b"\x00\xff\xff":
         raise ValueError("Only standard log supported")
+    return key
+
+
+async def event(cursor, describe=False, explain=False):
+    key = standard_cursor(cursor)
     if describe:
         return await described_event(key, explain)
     return decode_event(await query(0x8C, 14, key), key, explain)
@@ -449,12 +470,61 @@ def bcd_code(data):
     return int(value) if value.isdecimal() else None
 
 
+EXTRA_BLOCKS = {
+    6: ((0x2C, 45), (0x2E, 45)),
+    7: ((0x2D, 47), (0x2F, 48)),
+    8: ((0x30, 64), (0x31, 64)),
+}
+
+
+def gsm_errors(data):
+    codes = []
+    flags = bytearray(data)
+    for address in range(8):
+        start = address * 8 + 4
+        codes.append({"address": address, "sim1": bcd_code(data[start:start + 2]),
+                      "sim2": bcd_code(data[start + 2:start + 4])})
+        flags[start:start + 4] = bytes(4)
+    return codes, flags
+
+
+async def additional_troubles(part, memory, explain):
+    command, size = EXTRA_BLOCKS[part][memory]
+    async with query_session() as request:
+        if part == 8:
+            if not decode_module(await request(0x7C, 12))["trouble_part_8"]:
+                raise ValueError("Module does not advertise INT-GSM fault reports")
+        else:
+            await require_extended(request)
+        data = await request(command, size)
+    fields = {}
+    if part == 8:
+        fields["sim_errors"], data = gsm_errors(data)
+    if part == 7 and not memory:
+        fields["jam_levels"] = list(data[32:])
+        data = data[:32]
+    flags = bits(data)
+    items = [meanings.additional_fault(part, memory, bit) for bit in flags]
+    result = {"part": part, "memory": memory, "set_bits": flags, "conditions": [],
+              "unmapped_bits": [v["bit"] for v in items if v["label"] is None], **fields}
+    if explain:
+        result["meaning"] = {"scope": "Pamięć awarii" if memory else "Bieżące awarie",
+                             "items": items}
+    return result
+
+
 async def troubles(part, memory=False, explain=False):
+    if part in EXTRA_BLOCKS:
+        return await additional_troubles(part, memory, explain)
     if not 1 <= part <= 5:
         raise ValueError("Invalid trouble block")
     sizes = TROUBLE_MEMORY_SIZES if memory else TROUBLE_SIZES
     command = (0x1F if memory else 0x1A) + part
     data = await query(command, sizes[part - 1])
+    return decode_troubles(part, memory, data, explain)
+
+
+def decode_troubles(part, memory, data, explain):
     # Historical block 2 ends with two numeric BCD values, not fault flags.
     numeric_codes = {}
     if memory and part == 2:

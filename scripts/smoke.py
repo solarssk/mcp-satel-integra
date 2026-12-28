@@ -32,11 +32,13 @@ def check(call):
         "capabilities", "explain_code", "panel_info", "get_status", "get_device", "get_event",
         "get_troubles", "get_system_status", "get_temperature", "get_output_power",
         "list_profiles", "run_profile",
+        "get_inventory", "get_partition_settings", "get_event_history",
+        "get_status_report", "get_diagnostics", "get_changed_reports", "search_catalog",
     }
     assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
     status = tools["get_status"]["inputSchema"]["properties"]["group"]["enum"]
     trouble = tools["get_troubles"]["inputSchema"]["properties"]
-    assert trouble["part"]["enum"] == [1, 2, 3, 4, 5]
+    assert trouble["part"]["enum"] == list(range(1, 9))
     assert trouble["memory"]["type"] == "boolean"
     assert trouble["memory"]["default"] is False
     assert {"masked_zones", "partition_fire_alarm_memory", "zone_no_violation_trouble"} <= set(status)

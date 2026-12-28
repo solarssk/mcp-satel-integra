@@ -33,7 +33,7 @@ jobs:
           python-version: "3.14"
       - run: python -m pip install -r requirements.txt
       - run: pipx run ruff==0.15.13 check .
-      - run: pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py
+      - run: pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py
       - run: python -m pip install pytest==9.0.2 coverage==7.13.4
       - name: Test wire protocol and MCP transports
         run: |
@@ -219,7 +219,7 @@ jobs:
           # Semgrep's bundled MCP client depends on Pydantic's eval_type_backport.
           python -m venv "$RUNNER_TEMP/semgrep"
           "$RUNNER_TEMP/semgrep/bin/python" -m pip install 'semgrep==1.145.0' 'pydantic==2.11.10'
-          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/python --error --metrics=off panel.py server.py catalog.py meanings.py
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/python --error --metrics=off panel.py server.py catalog.py meanings.py reports.py
   lint-workflows:
     name: Lint workflows (actionlint, zizmor)
     runs-on: ubuntu-latest

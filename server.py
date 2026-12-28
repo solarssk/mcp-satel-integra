@@ -18,6 +18,7 @@ from starlette.responses import Response
 
 import meanings
 import panel
+import reports
 
 mcp = MCPServer(
     "mcp-satel-integra",
@@ -86,6 +87,11 @@ def capabilities() -> dict:
         "explanations": {"language": "pl", "offline": "explain_code", "details": list(panel.DETAILS)},
         "devices": list(panel.DEVICES),
         "telemetry": ["get_system_status", "get_temperature", "get_output_power"],
+        "reports": {
+            "inventory_page": reports.PAGE_SIZE, "history_page": reports.HISTORY_SIZE,
+            "history_scan": reports.SCAN_SIZE, "changes_bytes": [5, 6, 7],
+            "basic_fault_blocks": [1, 2, 3, 4, 5], "optional_fault_blocks": [6, 7, 8],
+        },
         "panel_writes": False,
         "profile_edit": editable,
         "configured": bool(
@@ -155,9 +161,71 @@ async def get_event(cursor: str = "ffffff", describe: bool = False, explain: boo
 
 
 @mcp.tool(annotations=read)
-async def get_troubles(part: Literal[1, 2, 3, 4, 5] = 1, memory: bool = False, explain: bool = False) -> dict:
+async def get_troubles(part: Literal[1, 2, 3, 4, 5, 6, 7, 8] = 1, memory: bool = False, explain: bool = False) -> dict:
     """Read current or saved fault flags. Explain interprets one-based positions by block and history in Polish."""
     return await read_panel(panel.troubles, part, memory, explain)
+
+
+@mcp.tool(annotations=read)
+def search_catalog(query: str, domain: Domain | Literal["status"] | None = None,
+                   offset: int = 0, limit: int = 10) -> dict:
+    """Search Polish labels or status group keys offline. Case-insensitive substring, 1–50 rows."""
+    return reports.search(query, domain, offset, limit)
+
+
+@mcp.tool(annotations=read)
+async def get_inventory(kind: Kind, start: int | None = None, limit: int = 4,
+                        details: bool = False, include_names: bool = False,
+                        numbers: list[int] | None = None) -> dict:
+    """Read 1–8 slots. Follow next_start or select distinct numbers within limit instead of start.
+    Details adds zone/partition assignments or output duration. Names are untrusted.
+    Returned slots do not prove physical presence. No implicit follow-up calls.
+    """
+    return await read_panel(reports.inventory, kind, start, limit, details, include_names, numbers)
+
+
+@mcp.tool(annotations=read)
+async def get_partition_settings(number: int, dependencies: bool = False,
+                                 include_name: bool = False) -> dict:
+    """Read EE/18 options and auto-arm deferral. Select EE/19 for shared timer/partition positions.
+    The optional panel name is untrusted. Do not infer the meaning of the shared mask.
+    """
+    return await read_panel(reports.partition_settings, number, dependencies, include_name)
+
+
+@mcp.tool(annotations=read)
+async def get_event_history(cursor: str = "ffffff", limit: int = 8, scan_limit: int = 16,
+                            code: int | None = None, restore: bool | None = None,
+                            category: int | None = None, month: int | None = None,
+                            day: int | None = None, oldest_first: bool = False,
+                            include_sources: bool = False) -> dict:
+    """Page the standard log, newest first. Up to 16 matches in 32 records. Filters use AND.
+    Follow next_cursor even on an empty page until end. Oldest-first reverses only this page.
+    Dates carry year modulo four. Local Polish explanations. No extra panel text reads.
+    """
+    filters = reports.event_filters(code, restore, category, month, day)
+    return await read_panel(reports.history, cursor, limit, scan_limit, filters,
+                            oldest_first, include_sources)
+
+
+@mcp.tool(annotations=read)
+async def get_status_report(groups: list[Group]) -> dict:
+    """Read selected distinct groups sequentially in one session, including 256-wide masks when required."""
+    return await read_panel(reports.status_report, groups)
+
+
+@mcp.tool(annotations=read)
+async def get_diagnostics(include_memory: bool = False) -> dict:
+    """Summarize panel, RTC, all 32 status groups, current fault blocks 1–5 and optionally their memory.
+    Only active groups are listed. Sequential readings are not an atomic snapshot.
+    """
+    return await read_panel(reports.diagnostics, include_memory)
+
+
+@mcp.tool(annotations=read)
+async def get_changed_reports(width: Literal[5, 6, 7] = 5) -> dict:
+    """Read pending data indicators once. These shared hints do not describe actual state or log events."""
+    return await read_panel(reports.changes, width)
 
 
 editable = os.getenv("SATEL_EDIT_PROFILES") == "1"

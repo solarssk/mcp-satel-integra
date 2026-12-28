@@ -32,6 +32,16 @@ RESPONSES = {
     b"\x7d\x01": b"\x7d\x01\x00\x87",
     b"\x7b\x01": b"\x7b\x01\x00\x64",
 }
+PARTITION = b"\xee\x13\x02"
+RESPONSES[PARTITION] = PARTITION + b"\x01" + b"Fixture".ljust(16) + bytes.fromhex("01 14 03 8001 01000080")
+RESPONSES[b"\x7f"] = b"\x7f\x01" + bytes(4)
+RESPONSES[b"\x8c\x01\x02\x03"] = b"\x8c" + bytes(11) + b"\x01\x02\x03"
+STATUS_IDS = [*range(7), 10, 19, 23, 24, 25, 7, 8, *range(11, 19), 20, 21, 22, *range(37, 44)]
+for cmd in STATUS_IDS:
+    length = 16 if cmd in {*range(9), 23, 38, 40, 41} else 8 if cmd in (24, 25) else 4
+    RESPONSES.setdefault(bytes([cmd]), bytes([cmd]) + bytes(length))
+for cmd, length in enumerate([47, 26, 60, 30, 31, 47, 39, 60, 30, 48], 27):
+    RESPONSES[bytes([cmd])] = bytes([cmd]) + bytes(length)
 CALLS = {
     "capabilities": {},
     "explain_code": {"domain": "output", "code": 25},
@@ -45,6 +55,13 @@ CALLS = {
     "get_output_power": {"number": 1},
     "list_profiles": {},
     "run_profile": {"name": "demo_report"},
+    "search_catalog": {"query": "masked_zones", "domain": "status"},
+    "get_inventory": {"kind": "zone", "start": 1, "limit": 1, "details": True},
+    "get_partition_settings": {"number": 2, "dependencies": True},
+    "get_event_history": {"code": 258, "restore": True},
+    "get_status_report": {"groups": ["armed_partitions", "doors"]},
+    "get_diagnostics": {"include_memory": True},
+    "get_changed_reports": {},
 }
 PROFILE = {"group": "armed_partitions", "numbers": [1], "extended": False}
 EXPECTED = {
@@ -60,6 +77,13 @@ EXPECTED = {
     "get_output_power": {"watts": 10.0},
     "list_profiles": {"demo_report": PROFILE},
     "run_profile": {"active": [1]},
+    "search_catalog": {"total": 2},
+    "get_inventory": {"count": 1, "next_start": 2},
+    "get_partition_settings": {"object": 1, "timer_or_partition_bits": [1, 32]},
+    "get_event_history": {"matched": 1, "scanned": 1, "end": True},
+    "get_status_report": {},
+    "get_diagnostics": {"reports_read": 32, "sequential": True},
+    "get_changed_reports": {"changes": [{"command": "0x00", "report": "violations"}]},
 }
 
 
@@ -116,7 +140,12 @@ class Peer:
                 return None
             return handler.extract_data_from_pdu(await reader.readexactly(size[0]))
         try:
-            return await reader.readuntil(panel.FRAME_END)
+            # Consume the header first. Command 0D next to the second FE
+            # otherwise looks like a terminator to readuntil().
+            header = await reader.readexactly(2)
+            if header != panel.FRAME_START:
+                raise ValueError("Missing request header")
+            return header + await reader.readuntil(panel.FRAME_END)
         except asyncio.IncompleteReadError as error:
             if error.partial:
                 raise
@@ -156,6 +185,12 @@ async def exercise(call):
     assert payloads["panel_info"]["meaning"]["model"] == "INTEGRA 128"
     assert payloads["get_troubles"]["meaning"]["items"] == []
     assert payloads["get_system_status"]["meaning"]["troubles"] == "Brak sygnalizacji awarii"
+    assert "name" not in payloads["get_inventory"]["items"][0]
+    assert payloads["get_partition_settings"]["auto_arm_deferral"]["state"] == "running"
+    assert payloads["get_status_report"]["reports"]["armed_partitions"]["active"] == [1, 10]
+    assert "source" not in payloads["get_event_history"]["items"][0]["meaning"]
+    assert len(payloads["get_diagnostics"]["stored_faults"]) == 5
+    assert list(payloads["get_diagnostics"]["active_reports"]) == ["armed_partitions"]
     return payloads
 
 
@@ -258,13 +293,17 @@ async def main(mode):
             second = await http(env, directory / "token")
             assert first == second, "Transport payload mismatch"
     assert not peer.errors, peer.errors
-    expected_requests = [*RESPONSES, b"\x0a"] * 2
-    assert peer.requests == expected_requests, "Unexpected ETHM request sequence"
     expected_sessions = [
         [b"\x7e", b"\x7c"], [b"\x0a"], [b"\xee\x05\x01"],
         [b"\x8c\xff\xff\xff", b"\x8f\x85\x02"], [b"\x1b"],
         [b"\x1a"], [b"\x7d\x01"], [b"\x7b\x01"], [b"\x0a"],
+        [b"\x7e", b"\xee\x05\x01"], [b"\x7e", PARTITION],
+        [b"\x8c\xff\xff\xff", b"\x8c\x01\x02\x03"], [b"\x7e", b"\x0a", b"\x18"],
+        [bytes([c]) for c in [0x7E, 0x1A, *STATUS_IDS, *range(27, 37)]],
+        [b"\x7f"],
     ] * 2
+    expected_requests = [request for session in expected_sessions for request in session]
+    assert peer.requests == expected_requests, "Unexpected ETHM request sequence"
     assert peer.sessions == expected_sessions, "Unexpected ETHM session grouping"
     print(f"{mode} image smoke passed: {len(CALLS)} tools per transport, "
           f"{len(peer.requests)} synthetic read exchanges over {len(peer.sessions)} sessions.")

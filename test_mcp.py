@@ -276,6 +276,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         expected = {
             "capabilities", "explain_code", "panel_info", "get_status", "get_device",
             "get_event", "get_troubles", "list_profiles", "run_profile",
+            "get_inventory", "get_partition_settings", "get_event_history",
+            "get_status_report", "get_diagnostics", "get_changed_reports", "search_catalog",
             "get_system_status", "get_temperature", "get_output_power",
         }
         self.assertEqual({tool["name"] for tool in tools}, expected)
