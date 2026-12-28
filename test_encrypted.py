@@ -140,7 +140,11 @@ class EncryptedTransportTests(unittest.IsolatedAsyncioTestCase):
             try:
                 length = (await reader.readexactly(1))[0]
                 packet = await reader.readexactly(length)
-                peer = panel.EncryptedCommunicationHandler("synthetic")
+                # A fresh synthetic peer uses receiver ID zero for the first
+                # packet, just as the client initializes its receiver ID.
+                handler_type = panel.EncryptedCommunicationHandler
+                with patch.object(handler_type, "next_id_s", 0):
+                    peer = handler_type("synthetic")
                 request = peer.extract_data_from_pdu(packet)
                 received.append(request)
                 if not owner:
@@ -160,6 +164,7 @@ class EncryptedTransportTests(unittest.IsolatedAsyncioTestCase):
                 await writer.drain()
             except Exception as error:
                 failures.append(error)
+                first_received.set()
             finally:
                 writer.close()
                 try:
@@ -190,6 +195,7 @@ class EncryptedTransportTests(unittest.IsolatedAsyncioTestCase):
                     pending = tasks.create_task(first.call_tool("get_status", arguments))
                     try:
                         await first_received.wait()
+                        self.assertEqual(failures, [])
                         busy = await second.call_tool("get_status", arguments)
                         self.assertTrue(busy.is_error)
                         self.assertIn("ETHM_BUSY", str(busy))
