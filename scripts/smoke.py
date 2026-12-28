@@ -25,14 +25,30 @@ def rpc(method, params, number):
 
 def check(call):
     assert "serverInfo" in call(rpc("initialize", INIT, 1))["result"]
-    tools = call(rpc("tools/list", {}, 2))["result"]["tools"]
-    assert len(tools) == 11 and all(t["annotations"]["readOnlyHint"] for t in tools)
-    assert {"get_system_status", "get_temperature", "get_output_power"} <= {t["name"] for t in tools}
+    discovered = call(rpc("tools/list", {}, 2))["result"]["tools"]
+    tools = {t["name"]: t for t in discovered}
+    assert len(discovered) == len(tools)
+    assert set(tools) == {
+        "capabilities", "panel_info", "get_status", "get_device", "get_event",
+        "get_troubles", "get_system_status", "get_temperature", "get_output_power",
+        "list_profiles", "run_profile",
+    }
+    assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
+    status = tools["get_status"]["inputSchema"]["properties"]["group"]["enum"]
+    trouble = tools["get_troubles"]["inputSchema"]["properties"]
+    assert trouble["part"]["enum"] == [1, 2, 3, 4, 5]
+    assert trouble["memory"]["type"] == "boolean"
+    assert trouble["memory"]["default"] is False
+    assert {"masked_zones", "partition_fire_alarm_memory", "zone_no_violation_trouble"} <= set(status)
     reply = call(rpc("tools/call", {"name": "capabilities", "arguments": {}}, 3))
     result = reply["result"]
     assert not result.get("isError")
     payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
     assert payload["panel_writes"] is False
+    assert payload["configured"] is False
+    assert payload["profile_edit"] is False
+    assert len(payload["groups"]) == len(status) == 32
+    assert set(payload["groups"]) == set(status)
 
 
 def stdio():
@@ -61,11 +77,14 @@ headers = {"Accept":"application/json, text/event-stream", "Content-Type":"appli
 url = "http://127.0.0.1:8000/mcp"
 body = sys.stdin.read()
 assert httpx.post(url, content=body, headers=headers).status_code == 401
+assert httpx.post(url, content=body, headers={**headers, "Authorization": "Bearer invalid"}).status_code == 401
 old = Path("/run/previous-token")
 if old.exists():
     headers["Authorization"] = "Bearer " + old.read_text()
     assert httpx.post(url, content=body, headers=headers).status_code == 401
 headers["Authorization"] = "Bearer " + Path("/run/token").read_text()
+assert httpx.post(url, content=body, headers={**headers, "Origin": "https://portal.invalid"}).status_code == 403
+assert httpx.post(url, content=body, headers={**headers, "Host": "unexpected.invalid"}).status_code == 421
 response = httpx.post(url, content=body, headers=headers)
 response.raise_for_status()
 print(response.text)

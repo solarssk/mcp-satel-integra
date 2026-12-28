@@ -20,6 +20,7 @@ headers, and authenticates separately to the upstream. The ETHM connection is mo
 | Mandatory read: Busy, result frame, interrupted reply, offline or timeout | MCP tool error without a status payload or private endpoint |
 | Optional module request fails after successful inventory | Inventory remains valid; module is null and module_status explains the optional failure |
 | RTC, zone temperature and output power | Direct and proxied readings match; explicitly undetermined measurements are null |
+| Additional status and historical trouble blocks | Direct and proxied results match using synthetic replies |
 
 ## Cloudflare private-origin preflight
 
@@ -41,11 +42,14 @@ authorized tools. A successful upstream synchronization is not evidence
 that the current client's Code Mode invocation or excluded-identity test
 has passed.
 
-See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) for
-deployment evidence. A hardware-disabled instance successfully synchronized
-all eight tools in the preceding candidate using the native Cloudflare Bearer configuration and scoped
-private routing. The initial Docker-bridge origin timed out; this later
-success does not independently establish a single cause of the timeout.
+See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) and
+[issue #10](https://github.com/solarssk/mcp-satel-integra/issues/10) for
+earlier deployed acceptance. A hardware-disabled eight-tool candidate passed
+native synchronization, independent standard MCP and Code Mode calls,
+excluded-identity denial and credential rotation. Two distinct verified
+candidate digests also passed rollback and restoration. The current eleven-tool
+candidate must repeat these checks before release. Earlier acceptance does not
+establish hardware interoperability or accept a different digest.
 
 ## Staging acceptance
 
