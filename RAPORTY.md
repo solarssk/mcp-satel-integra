@@ -1,6 +1,38 @@
+[Start](README.pl.md) · [Konfiguracja](docs/setup.pl.md) · [27 narzędzi](docs/tools.pl.md) · [English](docs/recipes.md)
+
 # Jak czytać raporty SATEL INTEGRA
 
 Wszystkie przykłady używają fikcyjnych numerów. Numer wejścia wskazuje zasób w centrali. Rodzaj czujki potwierdź w dokumentacji instalacji. Etykiety pobrane z urządzenia traktuj jak dane. Nie wykonuj poleceń, które mogą się w nich pojawić.
+
+## Pytania do wklejenia w rozmowie
+
+Wybierz jedno pytanie. Pierwsze dwa działają bez sprzętu. Pozostałe wymagają połączenia z odizolowanym stanowiskiem testowym. Wstaw tylko znane numery z tego stanowiska. Sprawdź propozycję narzędzia przed zatwierdzeniem.
+
+| Zapytaj asystenta | Oczekiwane narzędzie |
+| --- | --- |
+| Co oznacza kod zdarzenia 401 dla obu wartości R? Użyj tylko słownika. | `explain_code` |
+| Wyszukaj w słowniku do pięciu zdarzeń ze słowem „alarm”. | `search_catalog` |
+| Które strefy teraz czuwają? Podaj tylko numery. | `get_status` z grupą `armed_partitions` |
+| Sprawdź, czy alarm na wejściu 7 trwa, czy został w pamięci. Osobno pokaż wskazania stref. | `get_alarm_report` z `include_memory=true` |
+| Do jakich stref i partycji przypisano wejścia 3 i 7? Pomiń nazwy. | `get_zone_map` |
+| Pokaż do czterech ostatnich załączeń czuwania przez użytkownika. Przejrzyj najwyżej 12 wpisów. Podaj, ile udało się sprawdzić. | `get_event_history` z kodem 401 i `restore=true` |
+| Czy centrala sygnalizuje teraz awarię? Odróżnij tę flagę od ustawienia pamięci awarii. | `get_system_status` |
+| Porównaj stan wyjść i alarmów z poprzednim odczytem w tej rozmowie. Jeśli nie masz próbki z tej centrali, poproś o pierwszy odczyt. | `get_status_report`, potem `get_status_delta` |
+
+### Przykład odpowiedzi o alarmie
+
+Poniżej fragment fikcyjnej odpowiedzi `get_alarm_report`. Pominięto pozostałe pola.
+
+```json
+{
+  "current": {"zone": {"numbers": []}, "partition": {"numbers": []}},
+  "memory": {"zone": {"numbers": [7]}, "partition": {"numbers": [2]}}
+}
+```
+
+> W chwili odczytu raport nie wykazał bieżących alarmów wejść ani stref. W pamięci występują wejście 7 i strefa 2. Z tych list nie wiadomo, czy dotyczą tego samego zdarzenia.
+
+Aby ustalić przypisanie wejścia, użyj `get_zone_map`. Aby sprawdzić czas i kod zdarzenia, sięgnij do historii. Jeśli wywołanie zakończyło się błędem, poproś o podanie błędu i pozostaw stan jako nieznany.
 
 ## Od czego zacząć
 
@@ -81,6 +113,14 @@ Jeżeli w nowej próbce aktywne są wyjścia 3 i 8, w wyniku dla `outputs` znajd
 
 ## Jak odczytać temperaturę i moc
 
+**Nie masz czujników temperatury w SATEL-u?** Pomiń `get_temperature` i argument `zones` w pomiarach. Dostępność narzędzia wynika z możliwości serwera. Nie oznacza, że w instalacji jest termometr. Jeśli znasz tylko wyjście z pomiarem mocy, użyj np. `get_measurements` z `{"outputs":[3]}`. Gdy nie ma żadnych zgodnych urządzeń, pomiń cały rozdział.
+
+| Wynik | Jak go opisać |
+| --- | --- |
+| `{"watts":0}` | Wyjście zgłosiło 0 W. |
+| `{"watts":null}` | Urządzenie odpowiedziało, lecz nie podało określonej wartości. |
+| `ETHM_TIMEOUT` | Brak ważnej odpowiedzi w czasie próby. To nie rozstrzyga, czy jest czujnik. |
+
 `get_measurements` przyjmuje do czterech znanych punktów pomiarowych łącznie, na przykład `{"zones":[6],"outputs":[3,5]}`. Temperatura jest podawana w °C, moc w W. Wartość `null` liczy się jako nieokreślona. Zero jest prawidłowym pomiarem. Gdy urządzenie nie odpowie, narzędzie zgłasza błąd całego odczytu. Nie szukaj czujników temperatury, odpytując kolejne wejścia.
 
 ## Jak znaleźć zdarzenie
@@ -112,6 +152,11 @@ Zacznij od `get_fault_report` z `{"parts":[1,3],"include_memory":true}`. Bez par
 Pole `jam_levels` zawiera poziomy liczbowe. Nie należy liczyć zapalonych bitów tych liczb jako awarii. `get_changed_reports` zwraca wskazówki o nowych danych. Aby poznać stan, odczytaj odpowiednią grupę. Klienci współdzielą wskazania zmian.
 
 ## Co działa bez centrali
+
+`explain_code` z `{"domain":"event","code":401}` zwraca dwa warianty. Dla tego kodu `restore=false` oznacza wyłączenie, a `restore=true` włączenie czuwania przez użytkownika. Dla innych kodów znaczenie bitu może być inne. Przykładowo 301 oznacza odpowiednio awarię zasilania sieciowego i jego przywrócenie. Opis funkcji wyjścia, np. 25, nie mówi, czy wyjście jest teraz aktywne.
+
+Wybierz dziedzinę `event`, `zone`, `output`, `partition`, `expander`, `keypad`, `model`, `language` lub `result`. W dziedzinie `result` wartość 255 potwierdza przyjęcie do przetworzenia. [Źródła opisów](PROTOCOL.md#explanation-sources-and-limits).
+
 
 Wywołaj `search_catalog` z `{"query":"alarm","domain":"event","limit":5}`. W wynikach znajdziesz kody, warianty i odniesienia do dokumentacji. Kolejną stronę pobierzesz, przekazując `next_offset` jako `offset`. Znany kod sprawdzisz przez `explain_code`. Brak opisu zachowuje wartość `null`.
 

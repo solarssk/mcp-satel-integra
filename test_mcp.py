@@ -1,4 +1,8 @@
 import json
+from pathlib import Path
+import subprocess
+import tomllib
+import jsonschema
 import os
 import sys
 import socket
@@ -270,7 +274,9 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertIn("result", res.json(), res.text)
                     if method == "tools/list":
-                        self.check_read_only_tools(res.json()["result"]["tools"])
+                        tools = res.json()["result"]["tools"]
+                        self.check_read_only_tools(tools)
+                        self.check_documented_examples(tools)
 
     def check_read_only_tools(self, tools):
         expected = {
@@ -289,3 +295,54 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(tool["annotations"]["readOnlyHint"])
                 self.assertEqual(tool["inputSchema"]["type"], "object")
                 self.assertTrue(tool["description"].strip())
+
+    def check_documented_examples(self, tools):
+        schemas = {tool["name"]: tool["inputSchema"] for tool in tools}
+        for path in ("docs/tools.md", "docs/tools.pl.md"):
+            with self.subTest(path=path):
+                rows = [
+                    line.split(" | ") for line in Path(path).read_text(encoding="utf-8").splitlines()
+                    if line.startswith("| `")
+                ]
+                examples = {}
+                groups = set()
+                for first, second, _ in rows:
+                    name = first.removeprefix("| ").strip("`")
+                    value = second.strip("`")
+                    if value.startswith("{"):
+                        self.assertNotIn(name, examples)
+                        arguments = json.loads(value)
+                        schema = schemas[name]
+                        self.assertLessEqual(arguments.keys(), schema.get("properties", {}).keys())
+                        jsonschema.validate(arguments, schema)
+                        examples[name] = arguments
+                    else:
+                        self.assertNotIn(name, groups)
+                        groups.add(name)
+                self.assertEqual(examples.keys(), schemas.keys())
+                self.assertEqual(groups, set(panel.MAPS))
+
+    def test_offline_client_files(self):
+        examples = Path("examples")
+        codex = tomllib.loads((examples / "codex.toml").read_text(encoding="utf-8"))
+        command = codex["mcp_servers"]["satel"]
+        self.assertEqual(command["command"], "docker")
+        self.assertEqual(command["args"], [
+            "run", "--rm", "-i", "--network", "none", "--read-only",
+            "--pull=never", "mcp-satel-integra:local",
+        ])
+        for name in ("claude_desktop_config.json", "copilot-mcp-config.json"):
+            config = json.loads((examples / name).read_text(encoding="utf-8"))
+            entry = config["mcpServers"]["satel"]
+            self.assertEqual(entry.pop("type", "stdio"), "stdio")
+            self.assertEqual(entry, command)
+
+    def test_readme_demo(self):
+        demo = subprocess.run(
+            [sys.executable, "examples/first_read.py"], check=True,
+            stdout=subprocess.PIPE, encoding="utf-8", timeout=30,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+        self.assertIn("tools=27", demo.stdout)
+        for path in ("README.md", "README.pl.md"):
+            self.assertIn(demo.stdout.strip(), Path(path).read_text(encoding="utf-8"))

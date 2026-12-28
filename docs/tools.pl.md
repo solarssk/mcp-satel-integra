@@ -1,0 +1,109 @@
+[Start](../README.pl.md) · [Konfiguracja](setup.pl.md) · [Jak czytać raporty](../RAPORTY.md) · [English](tools.md)
+
+# 27 narzędzi do odczytu
+
+W rozmowie wystarczy pytanie. Jeśli klient pokazuje szczegóły wywołania, porównaj nazwę i argumenty z tabelą. `{}` oznacza brak wymaganych argumentów. Numery są fikcyjne. Wybierz **jedną** operację potrzebną do odpowiedzi.
+
+Pierwsze cztery narzędzia działają lokalnie. Pozostałe wymagają [stanowiska ETHM](setup.pl.md#ethm) i odpowiednich funkcji sprzętu. Dodatkowe `configure_profile` pojawia się wyłącznie po [włączeniu edycji profili](setup.pl.md#profile). Nie wchodzi do 27 narzędzi.
+
+W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to partycja. Numery drzwi kontroli dostępu mają osobną numerację. Dla obsługiwanych odczytów `explain=true` dodaje polskie pole `meaning` bez kolejnego połączenia. `get_device` zwraca nazwę urządzenia. Jeśli jej nie potrzebujesz, wybierz `get_inventory` bez `include_names`.
+
+## Bez połączenia z centralą
+
+| Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
+| --- | --- | --- |
+| `capabilities` | `{}` | Zwraca obsługiwane grupy i limity. Pole `configured` potwierdza ustawienia połączenia. Nie sprawdza dostępności centrali. |
+| `explain_code` | `{"domain":"output","code":25}` | Sprawdź kod w wybranej kategorii. Dla zdarzeń pomiń `restore`, aby zobaczyć oba warianty R. |
+| `search_catalog` | `{"domain":"event","query":"alarm","limit":5}` | Przeszukuje polskie opisy lub nazwy grup bez kontaktu z centralą. Kolejną stronę pobierz przez `next_offset`. |
+| `list_profiles` | `{}` | Zwraca profile raportów dostępne w lokalnej bazie serwera. |
+
+## Stan i zmiany
+
+| Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
+| --- | --- | --- |
+| `panel_info` | `{"include_module":true,"explain":true}` | Porównaj wersje, obsługiwane zakresy i wynik sprawdzenia modułu. Pojemność nie określa liczby zainstalowanych urządzeń. |
+| `get_system_status` | `{"explain":true}` | Sprawdź poprawność zegara, sygnał awarii i tryb serwisowy. Włączona pamięć awarii sama nie świadczy o awarii. |
+| `get_status` | `{"group":"armed_partitions","explain":true}` | Odczytaj aktywne numery z jednej grupy. Identyfikatory grup znajdziesz poniżej. |
+| `get_status_report` | `{"groups":["outputs","alarms"]}` | Wybierz do 32 różnych grup. Odpowiedź zawiera `baseline` do późniejszego porównania. |
+| `get_status_delta` | `{"previous":{"outputs":[5]}}` | Użyj pola `baseline` z tej samej centrali. Porównanie nie rejestruje krótkich zmian pomiędzy próbkami. |
+| `get_changed_reports` | `{}` | Zwraca wskazówki o zmianach. Faktyczny stan potwierdź przez odczyt odpowiedniej grupy. |
+| `get_diagnostics` | `{}` | Łączy zegar, 32 grupy stanu i pięć podstawowych bloków awarii. Kolejne odczyty dzieli czas. |
+| `run_profile` | `{"name":"entry"}` | Zwróć aktywne numery z zapisanego profilu. Najpierw utwórz profil `entry`. |
+
+## Alarmy i awarie
+
+| Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
+| --- | --- | --- |
+| `get_alarm_report` | `{"include_memory":true}` | Osobno dla wejść i stref, obecnie oraz w pamięci. Jeden numer może pojawić się w paru grupach. |
+| `get_fault_report` | `{"parts":[2,3],"include_memory":true}` | Wybierz bloki 1–5. Zestawienie rozdziela flagi, kody SIM i liczbowe poziomy zakłóceń. |
+| `get_troubles` | `{"part":1,"memory":false,"explain":true}` | Zakres zależy od numeru bloku i opcji `memory`. Bloki 6–8 wymagają zgodnego sprzętu. |
+
+## Urządzenia i przypisania
+
+| Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
+| --- | --- | --- |
+| `get_device` | `{"kind":"zone","number":1,"details":true,"explain":true}` | Odczytaj nazwę i funkcję. Opcja `details` dodaje przypisanie lub czas działania wyjścia. Chroń prywatne nazwy. |
+| `get_inventory` | `{"kind":"zone","start":1,"limit":1,"details":true}` | Wybierz do ośmiu pozycji. Przy stronicowaniu użyj `next_start`. Nazwy pozostają domyślnie ukryte. |
+| `get_partition_settings` | `{"number":2,"dependencies":true}` | Sprawdź wymagania dla kodów i parametry opóźnienia. Wspólna maska zależności może dotyczyć timerów lub stref. |
+| `get_zone_map` | `{"numbers":[3,7]}` | Śledź drogę od wejścia przez strefę do partycji. Wspólne strefy odczytywane są tylko raz. |
+| `get_resource_report` | `{"kind":"output","numbers":[3],"details":true}` | Łączy przypisania i funkcje z bieżącymi wskazaniami oraz pamięcią dla konkretnych numerów. |
+| `get_active_devices` | `{"group":"outputs","details":true}` | Pobiera szczegóły tylko dla aktywnych numerów. Skład grupy może zmienić się między stronami. |
+
+## Pamięć zdarzeń
+
+| Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
+| --- | --- | --- |
+| `get_event` | `{"cursor":"ffffff","explain":true}` | Zacznij od najnowszego wpisu. Przekazuj `previous` jako `cursor` do `end=true`. Rok ma postać reszty z dzielenia przez cztery. |
+| `get_event_history` | `{"code":401,"restore":true,"limit":4,"scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. |
+| `get_resource_history` | `{"kind":"zone","number":3,"from_minute":480,"through_minute":539}` | Sprawdź wpisy przypisane do wejścia 3 od 8.00 do 8.59 w każdym dniu. Serwer pomija niejednoznaczne źródła. |
+
+## Opcjonalne pomiary
+
+| Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
+| --- | --- | --- |
+| `get_temperature` | `{"number":1}` | Odczyt w °C z jednego znanego wejścia pomiarowego. Nie przeszukuj wszystkich wejść w poszukiwaniu czujnika. |
+| `get_output_power` | `{"number":1}` | Odczytaj moc zgodnego wyjścia w watach. `null` oznacza wartość nieokreśloną. Zero jest prawidłowym pomiarem. |
+| `get_measurements` | `{"zones":[1],"outputs":[1]}` | Odczytaj maksymalnie cztery znane punkty pomiarowe łącznie. Brak odpowiedzi przerywa cały odczyt. |
+
+Bez kompatybilnych czujników pomiń pomiary. Sama obecność narzędzia na liście nie potwierdza czujnika. Zobacz [różnicę między zerem, brakiem pomiaru a błędem](../RAPORTY.md#jak-odczytać-temperaturę-i-moc).
+
+## 32 grupy stanu
+
+Użyj wartości z pierwszej kolumny jako `group` lub podaj listę w `groups`. Zwrócone numery dotyczą rodzaju zasobu z drugiej kolumny.
+
+| Identyfikator | Rodzaj | Znaczenie |
+| --- | --- | --- |
+| `violations` | `zone` | Naruszone wejścia |
+| `tamper` | `zone` | Wejścia zgłaszające sabotaż |
+| `alarms` | `zone` | Wejścia w alarmie |
+| `tamper_alarms` | `zone` | Alarmy sabotażowe wejść |
+| `alarm_memory` | `zone` | Zapamiętane alarmy wejść |
+| `tamper_memory` | `zone` | Zapamiętane alarmy sabotażowe wejść |
+| `bypassed` | `zone` | Zablokowane wejścia |
+| `armed_partitions` | `partition` | Czuwające strefy |
+| `partition_alarms` | `partition` | Strefy w alarmie |
+| `outputs` | `output` | Aktywne wyjścia |
+| `doors` | `door` | Otwarte drzwi |
+| `doors_overdue` | `door` | Drzwi otwarte zbyt długo |
+| `zone_no_violation_trouble` | `zone` | Awaria z powodu braku naruszeń |
+| `zone_long_violation_trouble` | `zone` | Awaria z powodu długiego naruszenia |
+| `partitions_armed_mode_2` | `partition` | Czuwanie bez wejść wewnętrznych |
+| `partitions_armed_mode_3` | `partition` | Czuwanie bez wejść wewnętrznych i bez czasu na wejście |
+| `partitions_first_code_entered` | `partition` | Strefy z wprowadzonym pierwszym hasłem |
+| `partition_entry_time` | `partition` | Odliczanie czasu na wejście |
+| `partition_exit_time_long` | `partition` | Pozostało ponad 10 sekund na wyjście |
+| `partition_exit_time_short` | `partition` | Pozostało poniżej 10 sekund na wyjście |
+| `partitions_temporarily_blocked` | `partition` | Czasowo zablokowane strefy |
+| `partitions_guard_round_blocked` | `partition` | Strefy zablokowane na czas obchodu |
+| `partition_fire_alarms` | `partition` | Strefy z alarmem pożarowym |
+| `partition_alarm_memory` | `partition` | Zapamiętane alarmy stref |
+| `partition_fire_alarm_memory` | `partition` | Zapamiętane alarmy pożarowe stref |
+| `partitions_with_violated_zones` | `partition` | Strefy z naruszonymi wejściami |
+| `isolated_zones` | `zone` | Trwale zablokowane wejścia |
+| `partitions_verified_alarms` | `partition` | Strefy ze zweryfikowanym alarmem |
+| `masked_zones` | `zone` | Wejścia z maskowaniem czujki |
+| `masked_zones_memory` | `zone` | Zapamiętane maskowanie czujek |
+| `partitions_armed_mode_1` | `partition` | Pełne czuwanie z blokadami |
+| `partition_warning_alarms` | `partition` | Strefy z alarmem ostrzegawczym |
+
+[Ograniczenia protokołu](../PROTOCOL.md) · [Zgodność sprzętu](../RELEASE.md) · [Diagnostyka](setup.pl.md#diagnoza)
