@@ -1,6 +1,7 @@
 """Synthetic wire, server entry point and MCP contract tests."""
 
 import asyncio
+from contextlib import closing
 import os
 from pathlib import Path
 import runpy
@@ -94,6 +95,25 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(args=args), self.assertRaises(ValueError):
                     save(*args)
 
+    def test_profile_restart_read_only(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "reports #1.sqlite"
+            with patch.dict(os.environ, SATEL_DB=str(path), SATEL_EDIT_PROFILES="0"):
+                initial = runpy.run_module("server", run_name="empty_instance")
+                self.assertEqual(initial["list_profiles"](), {})
+                self.assertFalse(path.exists())
+            with patch.dict(os.environ, SATEL_DB=str(path), SATEL_EDIT_PROFILES="1"):
+                editor = runpy.run_module("server", run_name="editor")
+                saved = editor["configure_profile"]("entry", "doors", [1, 1, 64])
+            with patch.dict(os.environ, SATEL_DB=str(path), SATEL_EDIT_PROFILES="0"):
+                reader = runpy.run_module("server", run_name="reader")
+                self.assertNotIn("configure_profile", reader)
+                self.assertEqual(reader["list_profiles"](), {"entry": saved})
+                with closing(reader["db"]()) as conn, self.assertRaisesRegex(
+                    sqlite3.OperationalError, "readonly"
+                ):
+                    conn.execute("DELETE FROM profiles WHERE name = ?", ("entry",))
+
     def test_transport_selection(self):
         with patch.dict(os.environ, MCP_TRANSPORT="stdio"), patch("mcp.server.MCPServer.run") as start:
             runpy.run_module("server", run_name="__main__")
@@ -122,6 +142,11 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         ) as client:
             response = await client.post("/mcp", headers={"Authorization": "Bearer invalid"})
             self.assertEqual(response.status_code, 401)
+            rejected = await client.post(
+                "/mcp", headers={"Authorization": "Bearer " + "x" * 40, "Host": "invalid.test"},
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            )
+            self.assertEqual(rejected.status_code, 421)
 
     def test_capabilities(self):
         with patch.dict(os.environ, SATEL_HOST="panel.invalid", SATEL_PORT="7094",

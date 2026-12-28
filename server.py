@@ -97,6 +97,8 @@ database = os.getenv("SATEL_DB", "profiles.sqlite")
 
 
 def db():
+    if not editable:
+        return sqlite3.connect(Path(database).resolve().as_uri() + "?mode=ro", uri=True)
     conn = sqlite3.connect(database)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS profiles(name TEXT PRIMARY KEY, config TEXT)"
@@ -107,6 +109,8 @@ def db():
 @mcp.tool(annotations=read)
 def list_profiles() -> dict:
     """Read saved server report definitions shared by this instance."""
+    if not editable and not Path(database).exists():
+        return {}
     with closing(db()) as conn, conn:
         return {
             k: json.loads(v)
