@@ -13,6 +13,14 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 | get_event | 8C | Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
 
+## Profile storage
+
+With SATEL_EDIT_PROFILES unset or set to 0, the server opens the SQLite database
+in read-only mode. A missing file returns an empty profile list without creating
+anything. Set SATEL_EDIT_PROFILES=1 on a trusted instance to create profiles.
+After saving, restart without that setting to remove the editing tool.
+Resource selections are filters. They never restrict access to get_status.
+
 ## Configuration roadmap
 
 | Area | Documented capability | Implementation gate |
