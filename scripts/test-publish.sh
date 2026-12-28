@@ -40,7 +40,10 @@ case "$1" in
     ;;
   buildx)
     case "$3" in
-      create) touch "$TEST_DIR/index" ;;
+      create)
+        test "$4" = --tag
+        printf '%s\n' "$5" > "$TEST_DIR/index"
+        ;;
       inspect)
         if [[ "$4" == --raw ]]; then
           case "$5" in
@@ -69,10 +72,12 @@ STUB
 cat > "$TEST_DIR/bin/git" <<'STUB'
 #!/usr/bin/env bash
 test "$1" = ls-remote
+touch "$TEST_DIR/git-called"
 STUB
 cat > "$TEST_DIR/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+touch "$TEST_DIR/gh-called"
 if [[ "$1" = api ]]; then
   if [[ "${EXISTING_RELEASE:-0}" = 1 ]]; then printf 'v%s\n' "$(cat VERSION)"; fi
 elif [[ "$1 $2" = "release create" ]]; then
@@ -145,3 +150,33 @@ grep -Fxq -- "--draft" "$TEST_DIR/release"
 grep -Fxq "$GITHUB_SHA" "$TEST_DIR/release"
 grep -Fxq "v$(cat VERSION)" "$TEST_DIR/release"
 grep -Fxq "multi-platform ghcr.io/$GITHUB_REPOSITORY@$INDEX_DIGEST" "$TEST_DIR/digests"
+
+# A main push may publish immutable staging evidence, never a stable release.
+rm -f "$TEST_DIR/index" "$TEST_DIR/pushes" "$TEST_DIR/release" "$TEST_DIR/gh-called" "$TEST_DIR/git-called"
+if GITHUB_EVENT_NAME=pull_request bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/staging"; then
+  echo "PR candidate publication was accepted" >&2
+  exit 1
+fi
+if GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/feature bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/staging"; then
+  echo "Non-main candidate publication was accepted" >&2
+  exit 1
+fi
+if GITHUB_EVENT_NAME=push bash scripts/publish-release.sh "$TEST_DIR"; then
+  echo "Implicit stable release was accepted" >&2
+  exit 1
+fi
+test ! -e "$TEST_DIR/pushes"
+GITHUB_EVENT_NAME=push bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/staging"
+grep -Fxq "ghcr.io/$GITHUB_REPOSITORY:candidate-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$TEST_DIR/index"
+test ! -e "$TEST_DIR/release"
+test ! -e "$TEST_DIR/gh-called"
+test ! -e "$TEST_DIR/git-called"
+grep -Fxq "multi-platform ghcr.io/$GITHUB_REPOSITORY@$INDEX_DIGEST" "$TEST_DIR/staging/image-digests.txt"
+(cd "$TEST_DIR/staging"; sha256sum --check --strict SHA256SUMS)
+rm -f "$TEST_DIR/pushes"
+if GITHUB_EVENT_NAME=push bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/second-staging"; then
+  echo "Existing candidate tag was accepted" >&2
+  exit 1
+fi
+test ! -e "$TEST_DIR/pushes"
+test ! -e "$TEST_DIR/second-staging"

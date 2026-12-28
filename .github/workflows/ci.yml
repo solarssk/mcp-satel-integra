@@ -14,8 +14,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.publish_release && 'release' || 'checks' }}
-  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.publish_release && 'release' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || 'checks' }}
+  cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' && inputs.publish_release)) }}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -447,6 +447,37 @@ jobs:
         run: |
           jq -e 'to_entries | all(.value.result == "success" or
             (.key == "sonar" and .value.result == "skipped" and env.EXTERNAL == "true"))' <<< "$RESULTS"
+
+  staging:
+    name: Publish staging candidate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: required-ci
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: candidate-*
+          path: candidates
+      - name: Publish immutable staging candidate (no release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/publish-release.sh candidates candidate staging-evidence
+          {
+            echo '### Staging only (hardware validation pending)'
+            cat staging-evidence/image-digests.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-evidence
+          if-no-files-found: error
+          path: staging-evidence/
 
   publish:
     name: Publish release

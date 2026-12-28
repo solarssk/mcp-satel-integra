@@ -1,32 +1,48 @@
 #!/usr/bin/env bash
-# Called only by the explicit main-branch publishing run after Required CI.
+# Publish verified main-branch candidates; stable publication still requires dispatch.
 set -euo pipefail
 
 root="${1:?candidate directory required}"
 [[ "${GITHUB_REF:?}" == refs/heads/main ]]
-[[ "${GITHUB_EVENT_NAME:?}" == workflow_dispatch ]]
-[[ "${GITHUB_SHA:?}" =~ ^[0-9a-f]{40,64}$ ]]
+[[ "${GITHUB_SHA:?}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
 [[ "${GITHUB_REPOSITORY:?}" == solarssk/mcp-satel-integra ]]
-tag="v$(cat VERSION)"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "${GITHUB_RUN_ID:?}" =~ ^[0-9]+$ && "${GITHUB_RUN_ATTEMPT:?}" =~ ^[0-9]+$ ]]
+mode="${2:-release}"
+case "$mode" in
+  release)
+    [[ "${GITHUB_EVENT_NAME:?}" == workflow_dispatch ]]
+    tag="v$(cat VERSION)"
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    ;;
+  candidate)
+    [[ "${GITHUB_EVENT_NAME:?}" == push ]]
+    destination="${3:?candidate evidence destination required}"
+    test ! -e "$destination"
+    tag="candidate-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+    ;;
+  *) echo "Unsupported publish mode" >&2; exit 1 ;;
+esac
 image="ghcr.io/$GITHUB_REPOSITORY"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 
-bash scripts/release-notes.sh > "$out/notes.md"
 bash scripts/verify-candidates.sh "$root"
 
-# Don't replace a published version or its existing draft.
-gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$out/releases"
-if grep -Fxq "$tag" "$out/releases"; then
-  echo "Release $tag already exists" >&2
-  exit 1
+if [[ "$mode" == release ]]; then
+  bash scripts/release-notes.sh > "$out/notes.md"
+
+  # Don't replace a published version or its existing draft.
+  gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$out/releases"
+  if grep -Fxq "$tag" "$out/releases"; then
+    echo "Release $tag already exists" >&2
+    exit 1
+  fi
+  git ls-remote --tags origin "refs/tags/$tag" > "$out/tags"
+  test ! -s "$out/tags"
 fi
-git ls-remote --tags origin "refs/tags/$tag" > "$out/tags"
-test ! -s "$out/tags"
 printf '%s' "${GH_TOKEN:?}" | docker login ghcr.io --username "${GITHUB_ACTOR:?}" --password-stdin
 if docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1; then
-  echo "Image version $tag already exists" >&2
+  echo "Image tag $tag already exists" >&2
   exit 1
 fi
 
@@ -59,6 +75,12 @@ printf 'multi-platform %s\n' "$image@$index" >> "$out/image-digests.txt"
   cd "$out"
   sha256sum sbom-amd64.json sbom-arm64.json image-digests.txt > SHA256SUMS
 )
+if [[ "$mode" == candidate ]]; then
+  mkdir -- "$destination"
+  cp "$out"/sbom-*.json "$out/image-digests.txt" "$out/SHA256SUMS" "$destination/"
+  printf 'Staging candidate: %s:%s\nPin %s@%s\n' "$image" "$tag" "$image" "$index"
+  exit 0
+fi
 {
   printf '\n## Container images\n\n'
   printf 'Pull `%s:%s` or pin the verified index digest `%s@%s`.\n' "$image" "$tag" "$image" "$index"

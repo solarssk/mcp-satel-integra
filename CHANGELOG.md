@@ -17,6 +17,8 @@ validation must be recorded before the stable release is published.
   architectures.
 - Release candidates with vulnerability scanning, CycloneDX SBOMs and
   digest verification before GHCR publication.
+- Immutable staging image candidates from verified main pushes for deployment and
+  rollback checks, separate from the explicit stable release.
 
 ### 🛠️ Fixed
 

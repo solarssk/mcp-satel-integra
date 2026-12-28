@@ -39,6 +39,23 @@ integration settings. Never change those settings for this test.
 Record only model, module and firmware identifiers, transport, result and
 tested commit in issue #6. Keep state data, endpoints and secrets private.
 
+## Deploy the staging candidate
+
+After Required CI passes on a main push, the **Publish staging candidate** job
+publishes the two scanned images and a verified multi-platform index to GHCR.
+Its unique tag is `candidate-<full-commit>-<run-id>-<attempt>`. It never
+updates `latest`, a version tag or a GitHub Release. The job summary and
+`staging-evidence` artifact contain the index and per-platform digests,
+SBOMs and checksums. Registry access may require authentication.
+
+For an isolated staging deployment, set SATEL_IMAGE to the index digest
+from that job and use the release Compose overlay, with no ETHM host, port,
+mode or key configured. Record the deployed digest. Verify direct and portal
+discovery, denied identities, the credential rotation and rollback checklist
+in GATEWAY.md, keeping the previous verified image digest available. Only
+enable an isolated bench panel when the identity checks pass. Never use a
+staging candidate on a production alarm.
+
 ## Prepare a draft release
 
 Bump VERSION and add a matching `## [X.Y.Z]` section to CHANGELOG.md in a
@@ -48,7 +65,8 @@ It also tests release orchestration against synthetic registry and GitHub respon
 
 After the release PR is merged and bench and gateway checks have passed, run
 the **CI** workflow manually on **main**, with **publish_release** selected.
-Normal pushes, PRs and scheduled checks never publish packages.
+Main pushes can publish only the staging candidate; PRs and scheduled checks
+never publish packages. Stable publication remains explicit.
 
 The explicit publishing run repeats Required CI and reloads the same scanned
 images, validates their checksums, configuration digests, platforms and revision, then

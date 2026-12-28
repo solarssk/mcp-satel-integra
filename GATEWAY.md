@@ -49,6 +49,8 @@ success does not independently establish a single cause of the timeout.
 
 The offline fixture does not exercise Cloudflare Access, Code Mode or a physical panel.
 Use a dedicated staging instance and test identities. Leave profile editing disabled.
+Use the verified staging image digest described in [RELEASE.md](RELEASE.md),
+not an independently rebuilt or floating image. Record only non-sensitive results.
 
 1. With panel access disabled, connect a server-side client directly over the private
    network. Initialize MCP, list tools and call capabilities. Expect eight read-only
@@ -68,3 +70,19 @@ Use a dedicated staging instance and test identities. Leave profile editing disa
    test fails or is interrupted. Record the revision, transport, firmware versions
    and pass/fail outcomes in the acceptance record. Keep credentials, hostnames,
    raw payloads, alarm states and user identities out of public issues and logs.
+
+## Staging rotation and rollback
+
+With ETHM disabled, pause test gateway access and record the current verified
+index digest. Replace the mounted synthetic token, recreate the service and
+confirm the previous token is rejected. Update only the staging upstream
+credential and verify native synchronization and allowed Code Mode discovery.
+Keep access paused if either fails. Before resuming, verify excluded access is
+still denied.
+
+Recreate the same staging service using the preceding verified digest, keeping
+profile editing and ETHM disabled and retaining the rotated token. Check both
+direct and gateway discovery and verify the image digest. Restore the intended
+candidate and repeat the checks. Remove temporary staging credentials, grants,
+server and network resources when done. Do not treat either registry publication
+or a successful upstream sync alone as deployed acceptance.
