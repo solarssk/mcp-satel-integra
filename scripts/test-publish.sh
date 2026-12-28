@@ -11,9 +11,10 @@ export GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=workflow_dispatch
 export GITHUB_REPOSITORY=solarssk/mcp-satel-integra GITHUB_ACTOR=fixture
 export GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=1 GH_TOKEN=synthetic-fixture
 export GITHUB_SHA=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-export AMD_DIGEST="sha256:$(printf 'a%.0s' {1..64})"
-export ARM_DIGEST="sha256:$(printf 'b%.0s' {1..64})"
-export INDEX_DIGEST="sha256:$(printf 'c%.0s' {1..64})"
+export AMD_DIGEST ARM_DIGEST INDEX_DIGEST
+AMD_DIGEST="sha256:$(printf 'a%.0s' {1..64})"
+ARM_DIGEST="sha256:$(printf 'b%.0s' {1..64})"
+INDEX_DIGEST="sha256:$(printf 'c%.0s' {1..64})"
 export ACCEPTED_INDEX="$INDEX_DIGEST"
 
 cat > "$TEST_DIR/bin/docker" <<'STUB'
@@ -75,6 +76,7 @@ esac
 STUB
 cat > "$TEST_DIR/bin/git" <<'STUB'
 #!/usr/bin/env bash
+set -eu
 test "$1" = ls-remote
 touch "$TEST_DIR/git-called"
 STUB
@@ -87,6 +89,7 @@ if [[ "$1" = api ]]; then
 elif [[ "$1 $2" = "release create" ]]; then
   printf '%s\n' "$@" > "$TEST_DIR/release"
   for arg in "$@"; do
+    if [[ "$arg" == */notes.md ]]; then cp "$arg" "$TEST_DIR/notes.md"; fi
     if [[ "$arg" == */image-digests.txt ]]; then cp "$arg" "$TEST_DIR/digests"; fi
   done
 else
@@ -94,6 +97,15 @@ else
 fi
 STUB
 chmod +x "$TEST_DIR/bin/"*
+# A noexec temporary directory can make PATH silently skip the fixtures.
+# Stop before invoking any release script if a real client would be reached.
+for client in docker git gh; do
+  stub="$TEST_DIR/bin/$client"
+  if [[ ! -x "$stub" || "$(command -v "$client")" != "$stub" ]]; then
+    echo "Cannot execute the $client fixture. Use an executable TMPDIR." >&2
+    exit 1
+  fi
+done
 
 for arch in amd64 arm64; do
   dir="$TEST_DIR/candidate-$arch"
@@ -139,6 +151,25 @@ fi
 printf '%s\n' "$AMD_ID" > "$dir/config.digest"
 (cd "$dir"; sha256sum config.digest image.tar sbom.json > SHA256SUMS)
 
+# Test the source links independently of the current changelog wording.
+notes_script="$PWD/scripts/release-notes.sh"
+(
+  mkdir "$TEST_DIR/notes"
+  cd "$TEST_DIR/notes"
+  printf '1.2.3\n' > VERSION
+  printf '%s\n' '## [1.2.3]' '[Start](README.pl.md) [Next](docs/setup.md#docker) [External](https://example.org/a.md)' > CHANGELOG.md
+  short_sha="${GITHUB_SHA:0:40}"
+  base="https://github.com/$GITHUB_REPOSITORY/blob/$short_sha"
+  GITHUB_SHA="$short_sha" bash "$notes_script" > rendered
+  grep -Fxq "[Start]($base/README.pl.md) [Next]($base/docs/setup.md#docker) [External](https://example.org/a.md)" rendered
+  GITHUB_SHA="" bash "$notes_script" > rendered
+  grep -Fq '[Start](README.pl.md)' rendered
+  if GITHUB_SHA=invalid bash "$notes_script"; then
+    echo "Invalid revision was accepted in release notes" >&2
+    exit 1
+  fi
+)
+
 # A stable release requires an explicit accepted digest, not a tag or omitted input.
 for accepted in "" "candidate-floating" "$AMD_DIGEST"; do
   if ACCEPTED_INDEX="$accepted" bash scripts/publish-release.sh "$TEST_DIR"; then
@@ -178,12 +209,26 @@ bash scripts/publish-release.sh "$TEST_DIR"
 test ! -e "$TEST_DIR/pushes"
 test "$(cat "$TEST_DIR/index-sources")" = "ghcr.io/$GITHUB_REPOSITORY@$ACCEPTED_INDEX"
 grep -Fxq -- "--draft" "$TEST_DIR/release"
+grep -Fq "ghcr.io/$GITHUB_REPOSITORY@$INDEX_DIGEST" "$TEST_DIR/notes.md"
+if grep -Eq '\]\([A-Za-z0-9_./-]+\.md([#)]|$)' "$TEST_DIR/notes.md"; then
+  echo "Release guide links must target the tested revision" >&2
+  exit 1
+fi
 grep -Fxq "$GITHUB_SHA" "$TEST_DIR/release"
 grep -Fxq "v$(cat VERSION)" "$TEST_DIR/release"
 grep -Fxq "multi-platform ghcr.io/$GITHUB_REPOSITORY@$INDEX_DIGEST" "$TEST_DIR/digests"
 
+if grep -Fq 'acceptance.md' "$TEST_DIR/release"; then
+  echo "Staging checklist leaked into the release" >&2
+  exit 1
+fi
+
 # A main push may publish immutable staging evidence, never a stable release.
 rm -f "$TEST_DIR/index" "$TEST_DIR/pushes" "$TEST_DIR/release" "$TEST_DIR/gh-called" "$TEST_DIR/git-called"
+if GITHUB_EVENT_NAME=push GITHUB_RUN_ATTEMPT=bad bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/staging"; then
+  echo "Invalid run attempt was accepted" >&2
+  exit 1
+fi
 if GITHUB_EVENT_NAME=push GITHUB_REPOSITORY=someone/mcp-satel-integra bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/staging"; then
   echo "Fork candidate publication was accepted" >&2
   exit 1
@@ -213,7 +258,25 @@ test ! -e "$TEST_DIR/release"
 test ! -e "$TEST_DIR/gh-called"
 test ! -e "$TEST_DIR/git-called"
 grep -Fxq "multi-platform ghcr.io/$GITHUB_REPOSITORY@$INDEX_DIGEST" "$TEST_DIR/staging/image-digests.txt"
-(cd "$TEST_DIR/staging"; sha256sum --check --strict SHA256SUMS)
+(
+  cd "$TEST_DIR/staging"
+  sha256sum --check --strict SHA256SUMS
+  repo="https://github.com/$GITHUB_REPOSITORY"
+  grep -Fq "$repo/commit/$GITHUB_SHA" acceptance.md
+  grep -Fq "$repo/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" acceptance.md
+  grep -Fq "$repo/blob/$GITHUB_SHA/RELEASE.md#compare-reads-on-the-bench" acceptance.md
+  grep -Fxq "export SATEL_IMAGE='ghcr.io/$GITHUB_REPOSITORY@$INDEX_DIGEST'" acceptance.md
+  grep -Fq 'up -d --no-build' acceptance.md
+  if grep -Eq '@[A-Z]+@' acceptance.md || grep -Fq "$GH_TOKEN" acceptance.md; then
+    echo "Invalid staging checklist" >&2
+    exit 1
+  fi
+  printf 'modified\n' >> acceptance.md
+  if sha256sum --check --strict SHA256SUMS >/dev/null 2>&1; then
+    echo "Modified checklist passed verification" >&2
+    exit 1
+  fi
+)
 rm -f "$TEST_DIR/pushes"
 if GITHUB_EVENT_NAME=push bash scripts/publish-release.sh "$TEST_DIR" candidate "$TEST_DIR/second-staging"; then
   echo "Existing candidate tag was accepted" >&2
