@@ -3,18 +3,23 @@
 ## v0.1.0
 
 This is the first planned read-only release. The containers and MCP transports
-have synthetic test coverage. Cloudflare upstream capability synchronization
-passed with the panel disabled. Actual ETHM communication, deployed Code Mode
-invocation and excluded-identity verification remain pending the staging
-checks below.
+have synthetic test coverage. Dedicated earlier staging candidates passed deployed
+Cloudflare synchronization, standard MCP and Code Mode, excluded-identity denial,
+credential rotation and digest rollback with the panel disabled. See issues
+[#7](https://github.com/solarssk/mcp-satel-integra/issues/7),
+[#8](https://github.com/solarssk/mcp-satel-integra/issues/8) and
+[#10](https://github.com/solarssk/mcp-satel-integra/issues/10).
+Repeat staging acceptance on the exact release candidate. Isolated encrypted
+ETHM interoperability and physical compatibility remain unverified.
 
 | Area | Validated in CI | Remaining verification |
 | --- | --- | --- |
-| Python and containers | Python 3.14; native linux/amd64 and linux/arm64 | Deployment host permissions |
+| Python and containers | Python 3.14; native linux/amd64 and linux/arm64; prior staging host smoke | Exact release candidate deployment verification |
 | ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames and failures | Model, firmware, encrypted channel, regional encoding |
-| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests | Deployed gateway and Cloudflare Access/Code Mode |
+| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
 | Simultaneous ETHM clients | Serialized queries within one process | Coexistence and recovery on an isolated bench |
 | RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported clock status, temperature sensors and power-measuring outputs |
+| Status and trouble history | Synthetic report groups, extended masks, historical block lengths and BCD values | Verify supported commands and read-only outcomes against known bench observations |
 | Configuration | Named report profiles, read-only by default | Installer programming is outside the release |
 
 See [GATEWAY.md](GATEWAY.md) and [PROTOCOL.md](PROTOCOL.md) for the staging
