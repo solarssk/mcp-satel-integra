@@ -4,6 +4,8 @@
 
 The integration service exchanges binary TCP frames. Two FE bytes synchronize the receiver. The command and payload precede a big-endian two-byte SATEL checksum. FE 0D ends the frame. Escape any FE inside the body or checksum as FE F0 after calculating the checksum. For example, the basic violation request is FE FE 00 D7 E2 FE 0D. TCP read boundaries do not identify frames. Validate size, command and checksum before interpreting bits.
 
+The pinned `satel-integra` library supplies the checksum and wire constants. Synthetic conformance tests compare requests with its encoder while retaining the bounded, command-matching stream decoder for the full documented read-only command set. This does not require Home Assistant or its monitoring loop.
+
 | MCP operation | Commands (hex) | Interpretation |
 |---|---|---|
 | panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. Optional module availability is reported separately. |
