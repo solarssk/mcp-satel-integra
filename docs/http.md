@@ -72,6 +72,17 @@ Only then consider an [ETHM bench](setup.md#ethm). Pass settings through the Com
 
 For a private loopback endpoint with Python, use `MCP_TRANSPORT=streamable-http`, `MCP_HOSTS=127.0.0.1:8000` and `MCP_TOKEN_FILE` pointing at an absolute private file path. `MCP_BIND` defaults to loopback. Run `.venv/bin/python server.py`. Use `http://127.0.0.1:8000/mcp` from a local server-side client with the Bearer header. The supplied HTTP test uses the Compose-specific Host and secret mount.
 
+## ChatGPT
+
+This walkthrough assumes a working gateway that authenticates users and stores the backend secret. Custom MCP access depends on your account and workspace policy. Keep the panel disabled for the first check.
+
+1. In **Plugins**, select **+** and **Add custom MCP server**. In the older workspace interface look for **Apps → Create**. Give the connection a name such as “SATEL test”.
+2. Use the complete HTTPS MCP URL provided by your gateway, including its endpoint path. Alternatively select a preconfigured **Secure MCP Tunnel** to the protected service. The Docker URL `http://satel:8000/mcp` is private. Never enter an ETHM address.
+3. Select the authentication method offered by your gateway, for example OAuth. If unavailable, check the gateway setup. Keep authentication enabled. Review the risk warning and discovered tools, then install the connection for yourself.
+4. In a new conversation type `@`, select the connection and request `capabilities`. Verify `configured=false`. Once `explain_code` is available, ask about event 401. After changing tool exposure, use **Refresh** and review permissions again.
+
+[Connection and testing](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Access and management](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+
 ## Encryption
 
 Gateway credentials and ETHM encryption are independent. **Encrypted ETHM is experimental.** Synthetic tests do not establish physical compatibility. On an already encrypted bench, set `SATEL_HOST` and `SATEL_PORT` and save the ETHM integration key in `secrets/ethm_key` readable by UID 10001. Use 1–12 printable ASCII bytes with optional trailing LF or CRLF. A spaces-only key is invalid. Never use a PIN or gateway token.

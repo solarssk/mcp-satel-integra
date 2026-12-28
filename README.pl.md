@@ -44,7 +44,7 @@ profile_edit=false
 
 3. Sprawdź propozycję wywołania `explain_code` z `{"domain":"event","code":401}`. Zaakceptuj ją w kliencie, jeśli o to poprosi. Odpowiedź powinna rozróżnić oba warianty i wskazać, że stan bieżący wymaga osobnego odczytu.
 
-**Jak to działa?** Aplikacja AI jest klientem. MCP to sposób, w jaki klient znajduje narzędzia i wywołuje je z argumentami. Serwer zwraca dane, a asystent opisuje wynik. Docker uruchamia serwer na żądanie. Nie musisz otwierać portu, uruchamiać Home Assistanta ani pisać JSON-u w rozmowie.
+**Jak to działa?** Aplikacja AI jest klientem. MCP to sposób, w jaki klient znajduje narzędzia i wywołuje je z argumentami. Serwer zwraca dane, a asystent opisuje wynik. Docker uruchamia serwer na żądanie. W lokalnym przykładzie nie musisz otwierać portu, uruchamiać Home Assistanta ani pisać JSON-u w rozmowie.
 
 ## Co sprawdzić dalej
 
@@ -53,6 +53,7 @@ profile_edit=false
 | Wyszukać kod, skonfigurować klienta albo użyć Pythona bez Dockera | [Ustawienia i pierwszy test](docs/setup.pl.md) |
 | Połączyć jedną centralę na odizolowanym stanowisku | [Przygotowanie ETHM-1 Plus](docs/setup.pl.md#ethm) |
 | Zapytać o czuwanie, historię, awarie lub pomiary | [Przykłady rozmów](RAPORTY.md) i [argumenty narzędzi](docs/tools.pl.md) |
+| Korzystać z SATEL-a w ChatGPT | [Dodanie serwera i pierwsza rozmowa](docs/http.pl.md#chatgpt) |
 | Udostępnić serwer przez prywatną bramę | [Streamable HTTP i token](docs/http.pl.md) |
 | Rozwiązać problem z połączeniem | [Diagnostyka](docs/setup.pl.md#diagnoza) |
 

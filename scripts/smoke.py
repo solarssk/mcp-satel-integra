@@ -86,7 +86,7 @@ old = Path("/run/previous-token")
 if old.exists():
     headers["Authorization"] = "Bearer " + old.read_text()
     assert httpx.post(url, content=body, headers=headers).status_code == 401
-headers["Authorization"] = "Bearer " + Path("/run/token").read_text()
+headers["Authorization"] = "Bearer " + Path("/run/secrets/token").read_text()
 assert httpx.post(url, content=body, headers={**headers, "Origin": "https://portal.invalid"}).status_code == 403
 assert httpx.post(url, content=body, headers={**headers, "Host": "unexpected.invalid"}).status_code == 421
 response = httpx.post(url, content=body, headers=headers)
@@ -102,12 +102,12 @@ def terminate(signum, _frame):
 def http(token, previous=None):
     token.write_text(secrets.token_hex(32))
     token.chmod(0o444)
-    mounts = ["-v", f"{token}:/run/token:ro"]
+    mounts = ["-v", f"{token}:/run/secrets/token:ro"]
     if previous:
         mounts += ["-v", f"{previous}:/run/previous-token:ro"]
     cid = run(*BASE, "-d", *mounts,
-              "-e", "MCP_TRANSPORT=streamable-http", "-e", "MCP_TOKEN_FILE=/run/token",
-              "-e", "MCP_HOSTS=127.0.0.1:8000", IMAGE)
+              "-e", "MCP_TRANSPORT=streamable-http", "-e", "MCP_TOKEN_FILE=/run/secrets/token",
+              "-e", "MCP_HOSTS=127.0.0.1:8000,satel:8000", IMAGE)
     previous = signal.signal(signal.SIGTERM, terminate)
     try:
         for _ in range(30):
@@ -119,6 +119,12 @@ def http(token, previous=None):
                 time.sleep(0.5)
         check(lambda data: json.loads(run("docker", "exec", "-i", cid,
                                           "python", "-c", CLIENT, data=data)))
+        root = Path(__file__).resolve().parents[1]
+        example = (root / "examples/check_http.py").read_text(encoding="utf-8")
+        output = run("docker", "exec", "-i", cid, "python", "-", data=example)
+        assert "unauthenticated=401" in output and "tools=27" in output
+        for guide in ("docs/http.md", "docs/http.pl.md"):
+            assert output in (root / guide).read_text(encoding="utf-8")
     finally:
         signal.signal(signal.SIGTERM, previous)
         run("docker", "rm", "-f", cid)

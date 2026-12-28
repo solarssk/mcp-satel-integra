@@ -1,9 +1,12 @@
 # Contributing
 
 Start with [the Python setup](docs/setup.md#python) and activate the virtual environment. Use synthetic data and one focused branch per change.
+Run Ruff and mypy with pipx in isolated environments as CI does. The MCP SDK
+accepts the wire alias `readOnlyHint` at runtime, while its installed type
+information expects the Python field name.
 
-    ruff check .
-    mypy --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py insights.py
+    pipx run ruff==0.15.13 check .
+    pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py insights.py
     python -m unittest -v
     docker compose config --quiet
     actionlint

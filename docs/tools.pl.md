@@ -13,18 +13,18 @@ W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
 | `capabilities` | `{}` | Zwraca obsługiwane grupy i limity. Pole `configured` potwierdza ustawienia połączenia. Nie sprawdza dostępności centrali. |
-| `explain_code` | `{"domain":"output","code":25}` | Sprawdź kod w wybranej kategorii. Dla zdarzeń pomiń `restore`, aby zobaczyć oba warianty R. |
-| `search_catalog` | `{"domain":"event","query":"alarm","limit":5}` | Przeszukuje polskie opisy lub nazwy grup bez kontaktu z centralą. Kolejną stronę pobierz przez `next_offset`. |
+| `explain_code` | `{"domain":"output", "code":25}` | Sprawdź kod w wybranej kategorii. Dla zdarzeń pomiń `restore`, aby zobaczyć oba warianty R. |
+| `search_catalog` | `{"domain":"event", "query":"alarm", "limit":5}` | Przeszukuje polskie opisy lub nazwy grup bez kontaktu z centralą. Kolejną stronę pobierz przez `next_offset`. |
 | `list_profiles` | `{}` | Zwraca profile raportów dostępne w lokalnej bazie serwera. |
 
 ## Stan i zmiany
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
-| `panel_info` | `{"include_module":true,"explain":true}` | Porównaj wersje, obsługiwane zakresy i wynik sprawdzenia modułu. Pojemność nie określa liczby zainstalowanych urządzeń. |
+| `panel_info` | `{"include_module":true, "explain":true}` | Porównaj wersje, obsługiwane zakresy i wynik sprawdzenia modułu. Pojemność nie określa liczby zainstalowanych urządzeń. |
 | `get_system_status` | `{"explain":true}` | Sprawdź poprawność zegara, sygnał awarii i tryb serwisowy. Włączona pamięć awarii sama nie świadczy o awarii. |
-| `get_status` | `{"group":"armed_partitions","explain":true}` | Odczytaj aktywne numery z jednej grupy. Identyfikatory grup znajdziesz poniżej. |
-| `get_status_report` | `{"groups":["outputs","alarms"]}` | Wybierz do 32 różnych grup. Odpowiedź zawiera `baseline` do późniejszego porównania. |
+| `get_status` | `{"group":"armed_partitions", "explain":true}` | Odczytaj aktywne numery z jednej grupy. Identyfikatory grup znajdziesz poniżej. |
+| `get_status_report` | `{"groups":["outputs", "alarms"]}` | Wybierz do 32 różnych grup. Odpowiedź zawiera `baseline` do późniejszego porównania. |
 | `get_status_delta` | `{"previous":{"outputs":[5]}}` | Użyj pola `baseline` z tej samej centrali. Porównanie nie rejestruje krótkich zmian pomiędzy próbkami. |
 | `get_changed_reports` | `{}` | Zwraca wskazówki o zmianach. Faktyczny stan potwierdź przez odczyt odpowiedniej grupy. |
 | `get_diagnostics` | `{}` | Łączy zegar, 32 grupy stanu i pięć podstawowych bloków awarii. Kolejne odczyty dzieli czas. |
@@ -35,27 +35,27 @@ W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
 | `get_alarm_report` | `{"include_memory":true}` | Osobno dla wejść i stref, obecnie oraz w pamięci. Jeden numer może pojawić się w paru grupach. |
-| `get_fault_report` | `{"parts":[2,3],"include_memory":true}` | Wybierz bloki 1–5. Zestawienie rozdziela flagi, kody SIM i liczbowe poziomy zakłóceń. |
-| `get_troubles` | `{"part":1,"memory":false,"explain":true}` | Zakres zależy od numeru bloku i opcji `memory`. Bloki 6–8 wymagają zgodnego sprzętu. |
+| `get_fault_report` | `{"parts":[2, 3], "include_memory":true}` | Wybierz bloki 1–5. Zestawienie rozdziela flagi, kody SIM i liczbowe poziomy zakłóceń. |
+| `get_troubles` | `{"part":1, "memory":false, "explain":true}` | Zakres zależy od numeru bloku i opcji `memory`. Bloki 6–8 wymagają zgodnego sprzętu. |
 
 ## Urządzenia i przypisania
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
-| `get_device` | `{"kind":"zone","number":1,"details":true,"explain":true}` | Odczytaj nazwę i funkcję. Opcja `details` dodaje przypisanie lub czas działania wyjścia. Chroń prywatne nazwy. |
-| `get_inventory` | `{"kind":"zone","start":1,"limit":1,"details":true}` | Wybierz do ośmiu pozycji. Przy stronicowaniu użyj `next_start`. Nazwy pozostają domyślnie ukryte. |
-| `get_partition_settings` | `{"number":2,"dependencies":true}` | Sprawdź wymagania dla kodów i parametry opóźnienia. Wspólna maska zależności może dotyczyć timerów lub stref. |
-| `get_zone_map` | `{"numbers":[3,7]}` | Śledź drogę od wejścia przez strefę do partycji. Wspólne strefy odczytywane są tylko raz. |
-| `get_resource_report` | `{"kind":"output","numbers":[3],"details":true}` | Łączy przypisania i funkcje z bieżącymi wskazaniami oraz pamięcią dla konkretnych numerów. |
-| `get_active_devices` | `{"group":"outputs","details":true}` | Pobiera szczegóły tylko dla aktywnych numerów. Skład grupy może zmienić się między stronami. |
+| `get_device` | `{"kind":"zone", "number":1, "details":true, "explain":true}` | Odczytaj nazwę i funkcję. Opcja `details` dodaje przypisanie lub czas działania wyjścia. Chroń prywatne nazwy. |
+| `get_inventory` | `{"kind":"zone", "start":1, "limit":1, "details":true}` | Wybierz do ośmiu pozycji. Przy stronicowaniu użyj `next_start`. Nazwy pozostają domyślnie ukryte. |
+| `get_partition_settings` | `{"number":2, "dependencies":true}` | Sprawdź wymagania dla kodów i parametry opóźnienia. Wspólna maska zależności może dotyczyć timerów lub stref. |
+| `get_zone_map` | `{"numbers":[3, 7]}` | Śledź drogę od wejścia przez strefę do partycji. Wspólne strefy odczytywane są tylko raz. |
+| `get_resource_report` | `{"kind":"output", "numbers":[3], "details":true}` | Łączy przypisania i funkcje z bieżącymi wskazaniami oraz pamięcią dla konkretnych numerów. |
+| `get_active_devices` | `{"group":"outputs", "details":true}` | Pobiera szczegóły tylko dla aktywnych numerów. Skład grupy może zmienić się między stronami. |
 
 ## Pamięć zdarzeń
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff","explain":true}` | Zacznij od najnowszego wpisu. Przekazuj `previous` jako `cursor` do `end=true`. Rok ma postać reszty z dzielenia przez cztery. |
-| `get_event_history` | `{"code":401,"restore":true,"limit":4,"scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. |
-| `get_resource_history` | `{"kind":"zone","number":3,"from_minute":480,"through_minute":539}` | Sprawdź wpisy przypisane do wejścia 3 od 8.00 do 8.59 w każdym dniu. Serwer pomija niejednoznaczne źródła. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Zacznij od najnowszego wpisu. Przekazuj `previous` jako `cursor` do `end=true`. Rok ma postać reszty z dzielenia przez cztery. |
+| `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. |
+| `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Sprawdź wpisy przypisane do wejścia 3 od 8.00 do 8.59 w każdym dniu. Serwer pomija niejednoznaczne źródła. |
 
 ## Opcjonalne pomiary
 
@@ -63,7 +63,7 @@ W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to
 | --- | --- | --- |
 | `get_temperature` | `{"number":1}` | Odczyt w °C z jednego znanego wejścia pomiarowego. Nie przeszukuj wszystkich wejść w poszukiwaniu czujnika. |
 | `get_output_power` | `{"number":1}` | Odczytaj moc zgodnego wyjścia w watach. `null` oznacza wartość nieokreśloną. Zero jest prawidłowym pomiarem. |
-| `get_measurements` | `{"zones":[1],"outputs":[1]}` | Odczytaj maksymalnie cztery znane punkty pomiarowe łącznie. Brak odpowiedzi przerywa cały odczyt. |
+| `get_measurements` | `{"zones":[1], "outputs":[1]}` | Odczytaj maksymalnie cztery znane punkty pomiarowe łącznie. Brak odpowiedzi przerywa cały odczyt. |
 
 Bez kompatybilnych czujników pomiń pomiary. Sama obecność narzędzia na liście nie potwierdza czujnika. Zobacz [różnicę między zerem, brakiem pomiaru a błędem](../RAPORTY.md#jak-odczytać-temperaturę-i-moc).
 

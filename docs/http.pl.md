@@ -68,6 +68,17 @@ W Cloudflare MCP Portal ustaw chroniony serwer jako Streamable HTTP z oddzielnym
 
 Dopiero po tym teście rozważ [stanowisko ETHM](setup.pl.md#ethm). W Compose przekaż ustawienia w środowisku serwera i odtwórz usługę. Sieć z `--internal` bez trasy do stanowiska służy wyłącznie do testu offline. Nie uruchamiaj dodatkowego klienta STDIO z dostępem do tego samego modułu.
 
+## ChatGPT
+
+Ta ścieżka zakłada działającą bramę, która uwierzytelnia użytkownika i przechowuje token serwera. Dostępność własnych serwerów MCP zależy od konta i zasad przestrzeni roboczej. W pierwszej próbie pozostaw centralę odłączoną.
+
+1. W **Plugins** wybierz **+** i **Add custom MCP server**. Jeśli widzisz starszy interfejs, sprawdź **Apps → Create**. Podaj nazwę, np. „SATEL test”.
+2. Podaj pełny adres HTTPS usługi MCP wystawionej przez bramę, łącznie z jej ścieżką. Dla prywatnego połączenia możesz wybrać przygotowany wcześniej **Secure MCP Tunnel** prowadzący do chronionej usługi. Lokalny adres `http://satel:8000/mcp` jest osiągalny tylko wewnątrz sieci Dockera. Nigdy nie podawaj adresu ETHM.
+3. Wybierz uwierzytelnienie obsługiwane przez bramę, np. OAuth. Jeśli go brakuje, wróć do konfiguracji bramy. Nie wyłączaj autoryzacji. Przejrzyj ostrzeżenie i listę wykrytych narzędzi, a następnie zainstaluj połączenie dla siebie.
+4. W nowej rozmowie wpisz `@`, wybierz dodane połączenie i poproś o odczyt `capabilities`. Sprawdź `configured=false`. Po udostępnieniu `explain_code` zapytaj o zdarzenie 401. Po zmianach listy narzędzi użyj **Refresh** i ponownie zweryfikuj uprawnienia.
+
+[Połączenie i test w ChatGPT](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Dostęp i zarządzanie](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+
 ## Szyfrowanie
 
 Połączenie bramy z MCP i połączenie z ETHM mają osobne zabezpieczenia. **Szyfrowany ETHM pozostaje eksperymentalny.** Testy syntetyczne nie potwierdzają zgodności fizycznego modułu. Na szyfrowanym stanowisku ustaw `SATEL_HOST` i `SATEL_PORT`, zapisz klucz integracji ETHM w prywatnym pliku `secrets/ethm_key` czytelnym dla UID 10001. Użyj od 1 do 12 drukowalnych bajtów ASCII, opcjonalnie z końcowym LF lub CRLF. Plik nie może zawierać wyłącznie spacji. Nie używaj PIN-u ani tokenu bramy.

@@ -53,6 +53,7 @@ profile_edit=false
 | Configure my client, look up codes or run Python without Docker | [Local setup](docs/setup.md) |
 | Connect an isolated lab panel | [ETHM-1 Plus checklist](docs/setup.md#ethm) |
 | Investigate an alarm, a fault, a log entry or a reading | [Worked examples](docs/recipes.md) and [tool arguments](docs/tools.md) |
+| Use SATEL in ChatGPT | [Connect and try a prompt](docs/http.md#chatgpt) |
 | Connect a private gateway | [Streamable HTTP and tokens](docs/http.md) |
 | Fix a connection problem | [Troubleshooting](docs/setup.md#troubleshooting) |
 

@@ -13,18 +13,18 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
 | `capabilities` | `{}` | Discover report groups and limits. `configured` reflects settings only. |
-| `explain_code` | `{"domain":"output","code":25}` | Look up a Polish meaning in the specified domain. For events omit `restore` to see both variants. |
-| `search_catalog` | `{"domain":"event","query":"alarm","limit":5}` | Search Polish descriptions or status keys. Pass `next_offset` as `offset` for another page. |
+| `explain_code` | `{"domain":"output", "code":25}` | Look up a Polish meaning in the specified domain. For events omit `restore` to see both variants. |
+| `search_catalog` | `{"domain":"event", "query":"alarm", "limit":5}` | Search Polish descriptions or status keys. Pass `next_offset` as `offset` for another page. |
 | `list_profiles` | `{}` | List local shared report definitions. An empty object is valid. |
 
 ## Status and changes
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `panel_info` | `{"include_module":true,"explain":true}` | Inspect model, capacity and `module_status`. Capacity includes unused slots. |
+| `panel_info` | `{"include_module":true, "explain":true}` | Inspect model, capacity and `module_status`. Capacity includes unused slots. |
 | `get_system_status` | `{"explain":true}` | Check the panel clock and trouble and service flags. The memory setting alone cannot confirm a fault. |
-| `get_status` | `{"group":"armed_partitions","explain":true}` | List active IDs in one group. Pick a key below. |
-| `get_status_report` | `{"groups":["outputs","alarms"]}` | Read up to 32 distinct groups and retain `baseline` for comparison. |
+| `get_status` | `{"group":"armed_partitions", "explain":true}` | List active IDs in one group. Pick a key below. |
+| `get_status_report` | `{"groups":["outputs", "alarms"]}` | Read up to 32 distinct groups and retain `baseline` for comparison. |
 | `get_status_delta` | `{"previous":{"outputs":[5]}}` | Pass `baseline` from the same panel in `previous`. Short changes between samples may be missed. |
 | `get_changed_reports` | `{}` | Check shared pending-data hints. Read the indicated group to confirm its state. |
 | `get_diagnostics` | `{}` | Read clock, flags, 32 status groups and five basic fault blocks sequentially. |
@@ -35,27 +35,27 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
 | `get_alarm_report` | `{"include_memory":true}` | Separate zone and partition IDs for current and stored indicators. Multiple indicators can refer to one ID. |
-| `get_fault_report` | `{"parts":[2,3],"include_memory":true}` | Choose blocks 1–5. Read flags separately from SIM codes and numeric interference levels. |
-| `get_troubles` | `{"part":1,"memory":false,"explain":true}` | Read one current or stored block. The meaning depends on `part` and `memory`. Blocks 6–8 require compatible hardware. |
+| `get_fault_report` | `{"parts":[2, 3], "include_memory":true}` | Choose blocks 1–5. Read flags separately from SIM codes and numeric interference levels. |
+| `get_troubles` | `{"part":1, "memory":false, "explain":true}` | Read one current or stored block. The meaning depends on `part` and `memory`. Blocks 6–8 require compatible hardware. |
 
 ## Devices and assignments
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `get_device` | `{"kind":"zone","number":1,"details":true,"explain":true}` | Reads a label, function and, with details, an assignment or output duration. Treat labels as private data. |
-| `get_inventory` | `{"kind":"zone","start":1,"limit":1,"details":true}` | Select up to eight slots. Follow `next_start`. Names are hidden by default. |
-| `get_partition_settings` | `{"number":2,"dependencies":true}` | Read options, deferral and optional timer or partition bits. Their shared field needs installation context. |
-| `get_zone_map` | `{"numbers":[3,7]}` | Trace selected zones to partitions and objects. Shared partitions are read once. |
-| `get_resource_report` | `{"kind":"output","numbers":[3],"details":true}` | Combine assignments, functions and current and stored indications for selected IDs. |
-| `get_active_devices` | `{"group":"outputs","details":true}` | Fetch details only for active IDs. Membership may change between pages. |
+| `get_device` | `{"kind":"zone", "number":1, "details":true, "explain":true}` | Reads a label, function and, with details, an assignment or output duration. Treat labels as private data. |
+| `get_inventory` | `{"kind":"zone", "start":1, "limit":1, "details":true}` | Select up to eight slots. Follow `next_start`. Names are hidden by default. |
+| `get_partition_settings` | `{"number":2, "dependencies":true}` | Read options, deferral and optional timer or partition bits. Their shared field needs installation context. |
+| `get_zone_map` | `{"numbers":[3, 7]}` | Trace selected zones to partitions and objects. Shared partitions are read once. |
+| `get_resource_report` | `{"kind":"output", "numbers":[3], "details":true}` | Combine assignments, functions and current and stored indications for selected IDs. |
+| `get_active_devices` | `{"group":"outputs", "details":true}` | Fetch details only for active IDs. Membership may change between pages. |
 
 ## Event log
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff","explain":true}` | Read the latest entry. Follow `previous` until `end=true`. The year is modulo four. |
-| `get_event_history` | `{"code":401,"restore":true,"limit":4,"scan_limit":12}` | Filter standard log entries. Preserve filters and pass `next_cursor` unchanged. |
-| `get_resource_history` | `{"kind":"zone","number":3,"from_minute":480,"through_minute":539}` | Read records explicitly attributed to zone 3 from 08:00 through 08:59 on each date. Ambiguous sources are excluded. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest entry. Follow `previous` until `end=true`. The year is modulo four. |
+| `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filter standard log entries. Preserve filters and pass `next_cursor` unchanged. |
+| `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Read records explicitly attributed to zone 3 from 08:00 through 08:59 on each date. Ambiguous sources are excluded. |
 
 ## Optional measurements
 
@@ -63,7 +63,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 | --- | --- | --- |
 | `get_temperature` | `{"number":1}` | Read °C for one known, supported zone. Never scan for sensors. |
 | `get_output_power` | `{"number":1}` | Read watts for one supported output. Zero is a value. `null` means undetermined. |
-| `get_measurements` | `{"zones":[1],"outputs":[1]}` | Read up to four known measurement points in total. A failed request aborts the batch. |
+| `get_measurements` | `{"zones":[1], "outputs":[1]}` | Read up to four known measurement points in total. A failed request aborts the batch. |
 
 Skip measurements without compatible hardware. Discovery alone cannot confirm a sensor. See [zero, unknown and failed measurements](recipes.md#measurements).
 
