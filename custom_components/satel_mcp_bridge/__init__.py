@@ -10,7 +10,7 @@ from homeassistant.helpers import config_validation as cv
 DOMAIN = "satel_mcp_bridge"
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 READ_TIMEOUT = 10
-SUPPORTED_LIBRARY = "1.8.0"
+SUPPORTED_LIBRARIES = {"1.7.1", "1.8.0"}
 DEVICE_LIMITS = {
     "zone_info": 256,
     "output_info": 256,
@@ -95,7 +95,8 @@ def _controller(hass, entry_id):
 async def async_setup(hass, config):
     """Register one administrator-only command, without opening a connection."""
     try:
-        if version("satel-integra") != SUPPORTED_LIBRARY:
+        library_version = version("satel-integra")
+        if library_version not in SUPPORTED_LIBRARIES:
             return False
     except PackageNotFoundError:
         return False
@@ -119,6 +120,8 @@ async def async_setup(hass, config):
         number = msg.get("number")
         if not entry_id or not _valid_operation(operation, number):
             result = _status("invalid_request")
+        elif operation == "clock" and library_version == "1.7.1":
+            result = _status("unsupported")
         elif pending is not None and not pending.done():
             result = _status("busy")
         elif (controller := _controller(hass, entry_id)) is None:
