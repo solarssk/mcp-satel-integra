@@ -1,0 +1,4 @@
+services:
+  satel:
+    build: !reset null
+    image: ${SATEL_IMAGE:?Set SATEL_IMAGE to a published image tag or digest}

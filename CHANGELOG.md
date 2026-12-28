@@ -1,0 +1,41 @@
+# Changelog
+
+## [0.1.0]
+
+First preview of the SATEL INTEGRA MCP server. Hardware and gateway staging
+validation must be recorded before the stable release is published.
+
+### ✨ Added
+
+- Read-only ETHM integration for panel inventory, zones, partitions, outputs,
+  doors, device labels, event history and selected trouble flags.
+- Explicit encrypted transport, secret-file configuration and extended-resource
+  capability checks.
+- STDIO and authenticated Streamable HTTP, with local report profiles and
+  Docker Compose examples for private gateways.
+- Synthetic protocol, MCP, gateway and container tests on both supported
+  architectures.
+- Release candidates with vulnerability scanning, CycloneDX SBOMs and
+  digest verification before GHCR publication.
+
+### 🛠️ Fixed
+
+- Preserve valid responses and busy errors during socket cleanup. Normalize
+  network errors and keep event cursors available when optional text fails.
+- Reject conflicting plaintext and encryption settings, including in Compose.
+
+### 🔒 Security
+
+- Disable panel access by default. Keep panel writes, alarm codes and installer
+  programming outside the supported tool set.
+- Run the container without root or published host ports, and require a bearer
+  token on the HTTP endpoint. Reject untrusted hosts and browser origins.
+- Keep credentials in files and require independent authentication at the gateway.
+
+### 📋 Adopter action
+
+- Consult the [compatibility and staging checklist](RELEASE.md) before enabling
+  panel access. Verify encryption, supported firmware and connectivity on an
+  isolated bench. Keep the existing Home Assistant owner's access available.
+- Use the published image digest and the private gateway configuration. See
+  [README](README.md) for setup, credential rotation and rollback.

@@ -7,7 +7,7 @@ Inspect SATEL INTEGRA alarm states and events from an MCP client over the ETHM-1
 [![Release](https://img.shields.io/github/v/release/solarssk/mcp-satel-integra)](https://github.com/solarssk/mcp-satel-integra/releases)
 [![Docker](https://img.shields.io/badge/Docker-local_build-2496ED)](Dockerfile)
 
-[Protocol](PROTOCOL.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Protocol](PROTOCOL.md) · [Roadmap](ROADMAP.md) · [Compatibility](RELEASE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 **Panel access is disabled by default.** Encrypted ETHM transport is experimental and tested with a synthetic peer. Keep encryption enabled on existing installations. Never expose the ETHM port to the internet. This is not a replacement for certified alarm monitoring.
 
@@ -79,10 +79,11 @@ Run these commands from a clean checkout after installing requirements.
 
 CI checks Python statements and branches, including the transport entry points.
 Tests use synthetic ETHM data and the MCP client. Codecov receives LCOV coverage and
-JUnit results using CODECOV_TOKEN when configured, with GitHub OIDC as fallback. SonarQube Cloud reads the XML export from the same run
+JUnit results through its separate official upload actions using CODECOV_TOKEN when configured, with GitHub OIDC as fallback. SonarQube Cloud reads the XML export from the same run
 for trusted branches. Configure SONAR_TOKEN in Actions secrets and enable
 CI-based analysis in the recmedia organization. Fork and Dependabot jobs
-run local checks without access to the Sonar secret.
+run local checks without access to the Sonar secret. Coverage.py must report 100%.
+An accepted Codecov upload with pending totals is reported as an external processing warning.
 
 See [gateway verification](GATEWAY.md) for the offline test and staging checklist.
 
@@ -90,11 +91,22 @@ See [gateway verification](GATEWAY.md) for the offline test and staging checklis
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
-HIGH and CRITICAL ratings block CI. Inspect both SBOMs before release. CI images are temporary and never published.
+HIGH and CRITICAL ratings block CI. Both tested images are archived with their SBOMs and checksums.
+Publication is a separate, explicit main-branch CI run described in [RELEASE.md](RELEASE.md).
 To reproduce the smoke tests on a Linux Docker host:
 
     docker build -t mcp-satel-integra:ci .
     timeout 120 python3 scripts/smoke.py
+
+After a release is published, use the prebuilt image in Compose. Set SATEL_IMAGE
+to the release's multi-platform digest, for example
+`ghcr.io/solarssk/mcp-satel-integra@sha256:<index-digest>`. Then run:
+
+    docker compose -f compose.yaml -f compose.release.yaml -f compose.encrypted.yaml up -d --no-build
+
+Omit the encrypted overlay when trying MCP without panel access. This keeps
+the same private network, secrets files and data volume. For rollback, select
+the last verified digest in SATEL_IMAGE and recreate the service.
 
 To rotate the hub token, stop gateway traffic, replace secrets/token, preserve
 UID 10001 read access and recreate the service using the same Compose files
