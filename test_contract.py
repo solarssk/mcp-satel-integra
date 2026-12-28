@@ -14,9 +14,24 @@ from unittest.mock import AsyncMock, Mock, patch
 import httpx
 import panel
 import server
+from satel_integra.commands import SatelReadCommand
+from satel_integra.messages import SatelWriteMessage
 
 
 class WireTests(unittest.IsolatedAsyncioTestCase):
+    def test_upstream_frame_parity(self):
+        # Synthetic payloads exercise framing, not command-specific semantics.
+        for command in SatelReadCommand:
+            if command == SatelReadCommand.RESULT:
+                continue
+            for payload in (b"", b"\xfe", b"\x01\xfe\xff"):
+                with self.subTest(command=command, payload=payload):
+                    upstream = SatelWriteMessage(command, raw_data=bytearray(payload))
+                    self.assertEqual(
+                        panel.frame(bytes([command.value]) + payload),
+                        bytes(upstream.encode_frame()),
+                    )
+
     async def test_resync_and_limits(self):
         reader = asyncio.StreamReader()
         reader.feed_data(b"\xfe\x01\xfe\xfe\x00\xfe\x11" + panel.frame(b"\x01"))
