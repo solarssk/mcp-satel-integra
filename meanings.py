@@ -27,7 +27,7 @@ SPECIAL_USERS = {
 def event_code(code, restore):
     kind, title = catalog.EVENTS.get((code, restore), (None, None))
     return {"restore": restore, "label": title, "context_code": kind,
-            "context": catalog.CONTEXTS.get(kind)}
+            "context": None if kind is None else catalog.CONTEXTS[kind]}
 
 
 def lookup(domain, code, restore=None):
