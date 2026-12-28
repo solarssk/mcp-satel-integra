@@ -75,7 +75,7 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             query.assert_awaited_once_with(0x7E, 14)
 
         with patch.object(panel, "query", AsyncMock(side_effect=panel.BusyError())) as query:
-            with self.assertRaises(panel.BusyError):
+            with self.assertRaisesRegex(server.ToolError, "ETHM_BUSY"):
                 await server.panel_info(include_module=True)
             query.assert_awaited_once_with(0x7E, 14)
 
@@ -204,7 +204,7 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             (server.get_output_power, 0x7B),
         ):
             with patch.object(panel, "query", AsyncMock(side_effect=TimeoutError)) as query:
-                with self.assertRaises(TimeoutError):
+                with self.assertRaisesRegex(server.ToolError, "ETHM_TIMEOUT"):
                     await read(1)
                 query.assert_awaited_once_with(command, 3, b"\x01")
 

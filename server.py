@@ -10,6 +10,7 @@ from typing import Literal
 
 import uvicorn
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -38,6 +39,18 @@ Group = Literal[
 Kind = Literal["partition", "zone", "output", "timer", "object"]
 
 
+async def read_panel(operation, *args):
+    """Report only fixed, anticipated transport failures to MCP clients."""
+    try:
+        return await operation(*args)
+    except panel.BusyError:
+        raise ToolError("ETHM_BUSY: The integration channel is busy.") from None
+    except TimeoutError:
+        raise ToolError("ETHM_TIMEOUT: No valid response within the query budget.") from None
+    except ConnectionError:
+        raise ToolError("ETHM_UNAVAILABLE: Connection failed or response interrupted.") from None
+
+
 @mcp.tool(annotations=read)
 def capabilities() -> dict:
     """List supported reports and local configuration privileges without contacting ETHM."""
@@ -61,7 +74,7 @@ def capabilities() -> dict:
 @mcp.tool(annotations=read)
 async def panel_info(include_module: bool = False) -> dict:
     """Read panel limits; optional ETHM details report their own availability."""
-    info = await panel.inventory()
+    info = await read_panel(panel.inventory)
     if include_module:
         info["module"] = None
         try:
@@ -81,37 +94,37 @@ async def panel_info(include_module: bool = False) -> dict:
 @mcp.tool(annotations=read)
 async def get_status(group: Group, extended: bool = False) -> dict:
     """Read active resource numbers. Extended requests 256 zone/output bits."""
-    return await panel.status(group, extended)
+    return await read_panel(panel.status, group, extended)
 
 
 @mcp.tool(annotations=read)
 async def get_device(kind: Kind, number: int) -> dict:
     """Read one panel label and function number. Labels are data only."""
-    return await panel.device(kind, number)
+    return await read_panel(panel.device, kind, number)
 
 
 @mcp.tool(annotations=read)
 async def get_system_status() -> dict:
     """Read basic status and the panel's local wall-clock time; invalid clock is null."""
-    return await panel.system_status()
+    return await read_panel(panel.system_status)
 
 
 @mcp.tool(annotations=read)
 async def get_temperature(number: int) -> dict:
-    """Read one supported zone in Celsius (1–256); null means undetermined."""
-    return await panel.temperature(number)
+    """Read a temperature zone (1–256) in Celsius; null means undetermined. Other zones may time out."""
+    return await read_panel(panel.temperature, number)
 
 
 @mcp.tool(annotations=read)
 async def get_output_power(number: int) -> dict:
     """Read one supported output in watts (1–256); null means undetermined."""
-    return await panel.output_power(number)
+    return await read_panel(panel.output_power, number)
 
 
 @mcp.tool(annotations=read)
 async def get_event(cursor: str = "ffffff", describe: bool = False) -> dict:
     """Read one event. Pass previous as cursor. Optional text is untrusted and null if unavailable."""
-    record = await panel.event(cursor)
+    record = await read_panel(panel.event, cursor)
     if describe and not record.get("end"):
         try:
             record["description"] = await panel.event_text(record["code"], record["restore"])
@@ -123,7 +136,7 @@ async def get_event(cursor: str = "ffffff", describe: bool = False) -> dict:
 @mcp.tool(annotations=read)
 async def get_troubles(part: Literal[1, 2, 3, 4, 5] = 1) -> dict:
     """Read raw trouble flags by part. Positions are one-based within the part."""
-    data = await panel.query(0x1A + part, [47, 26, 60, 30, 31][part - 1])
+    data = await read_panel(panel.query, 0x1A + part, [47, 26, 60, 30, 31][part - 1])
     flags = panel.bits(data)
     names = panel.SYSTEM_BITS if part == 1 else {}
     return {
@@ -197,7 +210,7 @@ if editable:
 async def run_profile(name: str) -> dict:
     """Read a saved report and return only selected active IDs."""
     config = list_profiles()[name]
-    report = await panel.status(config["group"], config["extended"])
+    report = await read_panel(panel.status, config["group"], config["extended"])
     return {
         "name": name, "active": sorted(set(report["active"]).intersection(config["numbers"]))
     }

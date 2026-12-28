@@ -157,15 +157,20 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(payload[key], expected)
 
     async def check_errors(self, portal, connect):
-        for failure in (
-            connection(b"Busy"),
-            connection(panel.frame(bytes([239, 2]))),
-            connection(b""),
-            OSError("panel.invalid"),
-            TimeoutError(),
+        for request, failure, expected in (
+            (STATUS, connection(b"Busy"), "ETHM_BUSY"),
+            (STATUS, connection(panel.frame(bytes([239, 2]))), "Error executing tool get_status"),
+            (STATUS, connection(b""), "ETHM_UNAVAILABLE"),
+            (STATUS, OSError("panel.invalid"), "ETHM_UNAVAILABLE"),
+            (STATUS, TimeoutError("panel.invalid"), "ETHM_TIMEOUT"),
+            ({"name": "get_temperature", "arguments": {"number": 1}},
+             TimeoutError("panel.invalid"), "ETHM_TIMEOUT"),
         ):
-            connect.side_effect = [failure]
-            result = await rpc(portal, "tools/call", STATUS)
-            self.assertTrue(result["isError"])
-            self.assertIsNone(result.get("structuredContent"))
-            self.assertNotIn("panel.invalid", str(result))
+            with self.subTest(expected=expected):
+                connect.side_effect = [failure]
+                result = await rpc(portal, "tools/call", request)
+                self.assertTrue(result["isError"])
+                self.assertIsNone(result.get("structuredContent"))
+                self.assertIn(expected, str(result["content"]))
+                self.assertNotIn("panel.invalid", str(result))
+                self.assertNotIn("ETHM result 0x02", str(result))
