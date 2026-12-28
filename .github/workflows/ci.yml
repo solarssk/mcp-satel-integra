@@ -63,7 +63,7 @@ jobs:
             SATEL_KEY_FILE=/synthetic/fixture coverage run -m pytest -v --junitxml=junit.xml
           fi
           test "$(git rev-parse HEAD)" = "$REVISION"
-          report_tree="$(git rev-parse HEAD^{tree})"
+          report_tree="$(git rev-parse 'HEAD^{tree}')"
           coverage xml
           coverage lcov -o coverage.lcov
           coverage report --show-missing --fail-under=100
@@ -289,7 +289,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$REVISION"
-          cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse HEAD^{tree})")
+          cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse 'HEAD^{tree}')")
           sha256sum coverage.xml coverage.lcov junit.xml > "$RUNNER_TEMP/coverage-reports.sha256"
           cmp coverage-reports.sha256 "$RUNNER_TEMP/coverage-reports.sha256"
       - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
@@ -370,7 +370,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$REVISION"
-          cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse HEAD^{tree})")
+          cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse 'HEAD^{tree}')")
           sha256sum coverage.xml coverage.lcov junit.xml > "$RUNNER_TEMP/coverage-reports.sha256"
           cmp coverage-reports.sha256 "$RUNNER_TEMP/coverage-reports.sha256"
       - name: Check SonarCloud configuration
