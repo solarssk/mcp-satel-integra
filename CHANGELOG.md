@@ -9,6 +9,8 @@ validation must be recorded before the stable release is published.
 
 - Read-only ETHM integration for panel inventory, zones, partitions, outputs,
   doors, device labels, event history and selected trouble flags.
+- Additional documented zone/partition report groups and historical trouble blocks 1–5.
+  Historical numeric CME codes are separated from fault flags.
 - Typed read-only RTC/basic status, compatible zone temperature and output power reports.
   Undetermined values are distinct from transport errors.
 - Explicit encrypted transport, secret-file configuration and extended-resource

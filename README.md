@@ -56,6 +56,8 @@ Verify the Integration setting and configured TCP port in DLOADX. Do not select 
 
 Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access within one MCP process only. No background polling, automatic retries or cached status. A failed mandatory read is unknown. If `panel_info(include_module=true)` finds a valid panel but optional module details are unavailable, it returns the panel information with `module: null` and a separate `module_status` (see [Protocol](PROTOCOL.md)). This does not establish support for extended resources.
 
+Discover report groups with `capabilities`. Read current faults using `get_troubles`; use `memory=true` to read historical faults without clearing them. Unsupported groups can return a tool error rather than an empty result.
+
 On a compatible lab panel, call get_system_status to read its local clock and basic flags, get_temperature for a supported zone, and get_output_power for a supported output. Explicit undetermined measurements return null. Do not infer sensor availability from a failed request.
 
 Use a single integration-channel owner if simultaneous clients are not supported. If another client owns the connection, leave direct MCP panel access disabled until the integration channel is available. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. See the [coexistence checklist](RELEASE.md#verify-coexistence).
