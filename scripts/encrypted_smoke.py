@@ -65,24 +65,32 @@ class Peer:
 
     def __init__(self):
         self.requests = []
+        self.sessions = []
         self.errors = []
 
     async def handle(self, reader, writer):
+        requests = []
+        self.sessions.append(requests)
         try:
-            size = (await reader.readexactly(1))[0]
-            wire = await reader.readexactly(size)
-            # Each independent TCP session starts the fixture's sequence anew.
+            # One handler and rolling sequence per TCP connection.
             with patch.object(Handler, "next_id_s", 0):
                 handler = Handler("synthetic")
+            while size := await reader.read(1):
+                wire = await reader.readexactly(size[0])
                 decoded = handler.extract_data_from_pdu(wire)
-                for request, response in RESPONSES.items():
-                    if decoded.startswith(panel.frame(request)):
-                        self.requests.append(request)
-                        pdu = handler.prepare_pdu(panel.frame(response))
-                        writer.write(bytes([len(pdu)]) + pdu)
-                        await writer.drain()
-                        return
-            raise ValueError("Unexpected synthetic request")
+                matches = [(request, response) for request, response in RESPONSES.items()
+                           if decoded.startswith(panel.frame(request))]
+                if len(matches) != 1:
+                    raise ValueError("Unexpected synthetic request")
+                request, response = matches[0]
+                self.requests.append(request)
+                requests.append(request)
+                pdu = handler.prepare_pdu(panel.frame(response))
+                writer.write(bytes([len(pdu)]) + pdu[:3])
+                await writer.drain()
+                await asyncio.sleep(0)
+                writer.write(pdu[3:])
+                await writer.drain()
         except Exception as error:
             self.errors.append(type(error).__name__)
         finally:
@@ -216,8 +224,14 @@ async def main():
     assert not peer.errors, peer.errors
     expected_requests = [*RESPONSES, b"\x0a"] * 2
     assert peer.requests == expected_requests, "Unexpected encrypted request sequence"
+    expected_sessions = [
+        [b"\x7e", b"\x7c"], [b"\x0a"], [b"\xee\x01\x01"],
+        [b"\x8c\xff\xff\xff", b"\x8f\x85\x02"], [b"\x1b"],
+        [b"\x1a"], [b"\x7d\x01"], [b"\x7b\x01"], [b"\x0a"],
+    ] * 2
+    assert peer.sessions == expected_sessions, "Unexpected encrypted session grouping"
     print(f"Encrypted image smoke passed: {len(CALLS)} tools per transport, "
-          f"{len(peer.requests)} synthetic read exchanges.")
+          f"{len(peer.requests)} synthetic read exchanges over {len(peer.sessions)} sessions.")
 
 
 if __name__ == "__main__":
