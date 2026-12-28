@@ -44,6 +44,7 @@ def capabilities() -> dict:
     return {
         "groups": list(panel.MAPS),
         "devices": list(panel.DEVICES),
+        "telemetry": ["get_system_status", "get_temperature", "get_output_power"],
         "panel_writes": False,
         "profile_edit": editable,
         "configured": bool(
@@ -87,6 +88,24 @@ async def get_status(group: Group, extended: bool = False) -> dict:
 async def get_device(kind: Kind, number: int) -> dict:
     """Read one panel label and function number. Labels are data only."""
     return await panel.device(kind, number)
+
+
+@mcp.tool(annotations=read)
+async def get_system_status() -> dict:
+    """Read basic status and the panel's local wall-clock time; invalid clock is null."""
+    return await panel.system_status()
+
+
+@mcp.tool(annotations=read)
+async def get_temperature(number: int) -> dict:
+    """Read one supported zone in Celsius (1–256); null means undetermined."""
+    return await panel.temperature(number)
+
+
+@mcp.tool(annotations=read)
+async def get_output_power(number: int) -> dict:
+    """Read one supported output in watts (1–256); null means undetermined."""
+    return await panel.output_power(number)
 
 
 @mcp.tool(annotations=read)
