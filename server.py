@@ -59,10 +59,21 @@ def capabilities() -> dict:
 
 @mcp.tool(annotations=read)
 async def panel_info(include_module: bool = False) -> dict:
-    """Read panel limits. Optionally query ETHM firmware and mask support."""
+    """Read panel limits; optional ETHM details report their own availability."""
     info = await panel.inventory()
     if include_module:
-        info["module"] = await panel.module_info()
+        info["module"] = None
+        try:
+            info["module"] = await panel.module_info()
+            info["module_status"] = "ok"
+        except panel.BusyError:
+            info["module_status"] = "busy"
+        except TimeoutError:
+            info["module_status"] = "timeout"
+        except ConnectionError:
+            info["module_status"] = "unavailable"
+        except ValueError:
+            info["module_status"] = "invalid_response"
     return info
 
 
