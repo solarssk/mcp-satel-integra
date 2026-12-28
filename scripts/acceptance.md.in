@@ -1,6 +1,6 @@
 # SATEL INTEGRA MCP · Staging checklist
 
-**Pending verification.** Keep completed copies private. A successful build alone does not establish hardware or gateway compatibility.
+**Pending verification.** On failure or interruption, go straight to [cleanup](@SOURCE@/GATEWAY.md#clean-up-staging). Keep completed copies private. A successful build alone does not establish hardware or gateway compatibility.
 
 | Candidate | Value |
 | --- | --- |
@@ -34,8 +34,12 @@ docker compose -f compose.yaml -f compose.release.yaml exec -T satel python - < 
 - [ ] Verify [gateway access](@SOURCE@/GATEWAY.md#staging-acceptance), including standard MCP, Code Mode and denied identities.
 - [ ] Verify [rotation and rollback](@SOURCE@/GATEWAY.md#staging-rotation-and-rollback). Confirm the old token fails and restore this exact candidate before the bench test.
 
-## 3. Record the decision
+## 3. Compare reads on the isolated bench
 
 - [ ] Complete the [isolated read-only comparison](@SOURCE@/RELEASE.md#compare-reads-on-the-bench). Keep optional functions without suitable hardware marked unverified. Never weaken existing encryption.
+
+## 4. Clean up and record the decision
+
+- [ ] Always [revoke temporary access and clean up](@SOURCE@/GATEWAY.md#clean-up-staging), including on failure or interruption. If the bench is unavailable, clean up now and leave hardware acceptance pending.
 - [ ] Record results and limitations privately against this index. Keep credentials, raw replies and installation details out of GitHub.
 - [ ] Review the [release criteria](@SOURCE@/RELEASE.md#prepare-a-draft-release). If the revision or index changed, repeat acceptance. This checklist does not trigger publication.

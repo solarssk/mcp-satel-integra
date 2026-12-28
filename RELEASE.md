@@ -45,7 +45,8 @@ release notes.
 
 ## Compare reads on the bench
 
-Use the same staging index after the [gateway checks](GATEWAY.md#staging-acceptance).
+Start after [rotation and rollback](GATEWAY.md#staging-rotation-and-rollback)
+with the original staging digest restored and panel access still disabled.
 Work on an isolated non-production bench with existing plaintext integration,
 one client at a time and no changes to the panel. Keep encryption enabled on
 any installation that uses it. Stop if the test would displace a live client.
@@ -53,15 +54,19 @@ any installation that uses it. Stop if the test would displace a live client.
 | Step | Read-only test | What to compare privately |
 | --- | --- | --- |
 | 1. Baseline | Use an approved reference client that opens a fresh connection for each request. Read panel inventory (7E), then module information (7C) on a separate connection. Disconnect it. | Record the outcome of each request separately. Keep the firmware, transport and panel unchanged throughout the comparison. |
-| 2. Single read | Call `panel_info` with `{"include_module":false}`. | Compare the inventory with the reference and the keypad. Check physical capacity separately from configured devices. |
-| 3. Sequential reads | Call `panel_info` with `{"include_module":true}`. This requests 7E then 7C in one session. | Compare the inventory and the optional [module result](PROTOCOL.md) with step 1. Record an unavailable optional result as unverified. |
-| 4. Basic status | Call `get_system_status` with `{}`, then `get_status` with `{"group":"armed_partitions"}`. | Compare the clock, system flags and armed partition IDs with contemporaneous keypad observations. Never change alarm state to create a test case. |
+| 2. Single read | After the reference client disconnects, set the verified bench `SATEL_HOST`, `SATEL_PORT`, `SATEL_MODE=isolated-plaintext` and an empty `SATEL_KEY_FILE`. Recreate the service with the same digest and release overlay. Call `panel_info` directly with `{"include_module":false}`. | Compare the inventory with the reference and the keypad. Check physical capacity separately from configured devices. |
+| 3. Sequential reads | Call `panel_info` directly with `{"include_module":true}`. This requests 7E then 7C in one session. | Compare the inventory and the optional [module result](PROTOCOL.md) with step 1. Record an unavailable optional result as unverified. |
+| 4. Basic status | Call `get_system_status` directly with `{}`, then `get_status` with `{"group":"armed_partitions"}`. | Compare the clock, system flags and armed partition IDs with contemporaneous keypad observations. Never change alarm state to create a test case. |
+| 5. Restricted portal | Temporarily grant the test group only `panel_info` and `get_status` in addition to `capabilities`. Refresh discovery, confirm excluded access remains denied and repeat the single inventory and armed partition calls through the portal. Keep `get_system_status` direct only. | Compare with the direct results and keypad. Account for state changes between calls. |
 
 Stop on Busy, a lost session or an unexpected mandatory result. Record the
 failed step without retrying automatically. Keep raw replies and installation
 details out of the issue. Note the tested revision, index, transport, outcomes
 and unsupported operations in the private record. The absence of optional
 temperature or power sensors does not block this comparison.
+
+**Always [clean up staging](GATEWAY.md#clean-up-staging)** after this
+comparison, including on failure or interruption.
 
 ## Verify coexistence
 

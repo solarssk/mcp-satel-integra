@@ -43,6 +43,24 @@ class DocumentationTests(unittest.TestCase):
                     if url.fragment:
                         self.assertIn(unquote(url.fragment), set(heading_ids(target.read_text(encoding="utf-8"))))
 
+    def test_staging_checklist(self):
+        template = (ROOT / "scripts/acceptance.md.in").read_text(encoding="utf-8")
+        steps = []
+        for line in template.splitlines():
+            for ref in references(line):
+                if not ref.startswith("@SOURCE@/"):
+                    continue
+                link = urlsplit(ref.removeprefix("@SOURCE@/"))
+                with self.subTest(link=ref):
+                    self.assertIn(link.fragment, set(heading_ids((ROOT / link.path).read_text(encoding="utf-8"))))
+                if line.startswith("- [ ]"):
+                    steps.append(link.fragment)
+        self.assertIn("GATEWAY.md#clean-up-staging", template.split("## 1.")[0])
+        self.assertEqual(steps, [
+            "staging-acceptance", "staging-rotation-and-rollback", "compare-reads-on-the-bench",
+            "clean-up-staging", "prepare-a-draft-release",
+        ])
+
     def test_language_selector(self):
         for english, polish in PAIRS:
             for current, other, language in ((english, polish, "English"), (polish, english, "Polski")):

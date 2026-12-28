@@ -67,45 +67,56 @@ establish hardware interoperability or accept a different digest.
 
 ## Staging acceptance
 
-The offline fixture does not exercise Cloudflare Access, Code Mode or a physical panel.
-Use a dedicated staging instance and test identities. Leave profile editing disabled.
-Use the verified staging image digest described in [RELEASE.md](RELEASE.md),
-not an independently rebuilt or floating image. Record only non-sensitive results.
+Use the verified [staging image](RELEASE.md#deploy-the-staging-candidate) and
+dedicated test identities. Keep panel access and profile editing disabled
+throughout this section and the rollback check. On failure or interruption,
+stop and go straight to [cleanup](#clean-up-staging).
 
-1. With panel access disabled, connect a server-side client directly over the private
-   network. Initialize MCP, list tools and call capabilities. Expect 27 read-only
-   tools and panel_writes=false. Call explain_code locally with domain=event
-   and code=401. Verify the two variants work with panel access disabled.
-2. Configure the gateway as described in [the private HTTP guide](docs/http.md). Restrict the portal
-   to the test group. Keep the upstream bearer credential on the gateway.
+1. Connect a server-side client directly over the private network. Initialize
+   MCP, list tools and call `capabilities`. Expect 27 read-only tools with
+   `configured=false`, `panel_writes=false` and `profile_edit=false`.
+   Call `explain_code` directly for event 401 and confirm both variants.
+2. Follow [the gateway connection step](docs/http.md#3-connect-and-test-the-gateway)
+   with the service already running. Restrict the portal to the test group
+   and expose only `capabilities`. Keep the upstream bearer credential on
+   the gateway.
 3. With an excluded identity, confirm denial before any upstream invocation.
-   With an allowed identity, discover capabilities through Code Mode and compare the
-   result with the direct call. Code Mode can present a different discovery interface.
-4. After the identity checks pass, and only on an isolated bench with an existing
-   verified plaintext configuration and no competing client, temporarily enable just
-   `panel_info` and `get_status` in addition to `capabilities` for the restricted
-   test group. Refresh discovery if needed. Compare sequential calls to
-   `panel_info` and `get_status` (armed_partitions) through both routes with
-   the keypad. Stop on Busy. Treat any failed read as unknown. Encrypted hardware
-   interoperability is a separate follow-up; never change existing encryption.
-5. Revoke the two temporary tool grants and remove test access even if the bench
-   test fails or is interrupted. Record the revision, deployed index digest, transport, firmware versions
-   and pass/fail outcomes in a private acceptance record. Keep installation
-   details, credentials, hostnames, raw payloads, alarm states and user
-   identities out of public issues and logs.
+   With an allowed identity, call `capabilities` through standard MCP and
+   Code Mode. Compare both results with the direct call. Code Mode can
+   present a different discovery interface.
+4. Proceed to [rotation and rollback](#staging-rotation-and-rollback) with
+   the same instance and panel access still disabled.
 
 ## Staging rotation and rollback
 
-With ETHM disabled, pause test gateway access and record the current verified
-index digest. Replace the mounted synthetic token, recreate the service and
-confirm the previous token is rejected. Update only the staging upstream
-credential and verify native synchronization and allowed Code Mode discovery.
-Keep access paused if either fails. Before resuming, verify excluded access is
-still denied.
+1. Pause ordinary traffic and restrict access to the staging testers. Record
+   the current verified index digest. Replace the mounted test token and
+   recreate the service with the same release overlay. Check that the old
+   token fails. Update only the staging upstream credential. Verify direct
+   discovery, native synchronization, authorized calls through standard MCP
+   and Code Mode, and denial for the excluded identity.
+2. Recreate the service with the preceding verified digest. Retain the
+   rotated token, keep ETHM and profile editing disabled, verify the running
+   digest and repeat the direct and portal checks.
+3. Restore the original candidate by digest. Repeat the checks, including
+   the denied identity. Keep the candidate running for the
+   [isolated comparison](RELEASE.md#compare-reads-on-the-bench).
 
-Recreate the same staging service using the preceding verified digest, keeping
-profile editing and ETHM disabled and retaining the rotated token. Check both
-direct and gateway discovery and verify the image digest. Restore the intended
-candidate and repeat the checks. Remove temporary staging credentials, grants,
-server and network resources when done. Do not treat either registry publication
-or a successful upstream sync alone as deployed acceptance.
+If a check fails, the session is interrupted or no bench is available,
+[clean up staging](#clean-up-staging) immediately. Record any unfinished
+checks as pending.
+
+## Clean up staging
+
+Always perform these steps at the end of the run, including after failure
+or interruption.
+
+1. Revoke temporary tool grants and test identities' access. Confirm that
+   test clients can no longer invoke the service.
+2. Stop the dedicated staging service and disconnect any reference client.
+   Remove temporary credentials, portal entries, services and networks
+   created for this test only. Preserve shared infrastructure and existing
+   panel settings. Verify the temporary resources are gone.
+3. Record the revision, index digest, transport, firmware and outcomes
+   privately. Keep credentials, hostnames, raw replies, alarm states and
+   user identities out of public issues and logs.
