@@ -133,3 +133,82 @@ class DeltaAndMeasurementTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(ValueError):
                     await server.get_measurements(zones=zones)
             wire.assert_not_awaited()
+
+
+class InvestigationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_zone_parents_read_once_and_optional_names(self):
+        zones = (slot(5, 6, 9, b"\x02"), slot(5, 7, 0, b"\x02"), slot(5, 8, 3, b"\x01"))
+        parents = (slot(16, 1, 0, b"\x03"), slot(16, 2, 1, b"\x03"))
+        with session(model(), *zones, *parents) as wire:
+            data = await server.get_zone_map([6, 7, 8])
+            self.assertEqual([x["object"] for x in data["zones"]], [3, 3, 3])
+            self.assertEqual([x["partition"] for x in data["zones"]], [2, 2, 1])
+            self.assertEqual(data["object_ids"], [3])
+            self.assertNotIn("fixture", str(data))
+            self.assertEqual(wire.await_count, 6)
+        with session(model(), *zones, *parents, slot(15, 3)) as wire:
+            data = await server.get_zone_map([6, 7, 8], include_names=True)
+            self.assertEqual(data["object_details"][0]["name"], "fixture")
+            wire.assert_awaited_with(0xEE, 19, b"\x0f\x03")
+        with session(model(72), module(1), slot(5, 0, 7, b"\x02"), *parents[1:]) as wire:
+            self.assertEqual((await server.get_zone_map([256]))["zones"][0]["number"], 256)
+            self.assertEqual(wire.await_args_list[2], call(0xEE, 20, b"\x05\x00"))
+
+    async def test_invalid_assignments_and_capacity_abort_the_report(self):
+        with session() as wire:
+            for ids in ([], [1, 1], list(range(1, 10)), [0], [257]):
+                with self.assertRaises(ValueError):
+                    await server.get_zone_map(ids)
+            wire.assert_not_awaited()
+        with session(model(0), slot(5, 10, 4, b"\x05")) as wire, self.assertRaises(ValueError):
+            await server.get_zone_map([10])
+        self.assertEqual(wire.await_count, 2)
+        with session(model(0), mask(25)) as wire, self.assertRaises(ValueError):
+            await server.get_status_report(["alarms", "bypassed"])
+        self.assertEqual(wire.await_count, 2)
+        with session(model(0), slot(5, 2, 7, b"\x03"), TimeoutError()) as wire:
+            with self.assertRaisesRegex(server.ToolError, "ETHM_TIMEOUT"):
+                await server.get_zone_map([2])
+            self.assertEqual(wire.await_count, 3)
+
+    async def test_distinct_alarm_resources_and_optional_memory(self):
+        groups = insights.ALARM_GROUPS + insights.ALARM_MEMORY
+        state = {"alarms": [3, 4], "tamper_alarms": [3], "partition_fire_alarms": [3],
+                 "tamper_memory": [4, 6], "partition_alarm_memory": [4]}
+        frames = [mask(*state.get(group, []), size=panel.MAPS[group][1]) for group in groups]
+        with session(model(), *frames) as wire:
+            report = await server.get_alarm_report(True)
+            self.assertEqual(report["current"]["zone"]["numbers"], [3, 4])
+            self.assertEqual(report["current"]["partition"]["numbers"], [3])
+            self.assertEqual(report["memory"]["zone"]["numbers"], [4, 6])
+            self.assertEqual(report["memory"]["partition"]["numbers"], [4])
+            self.assertEqual(report["current"]["zone"]["by_group"]["tamper_alarms"]["active"], [3])
+            self.assertEqual(wire.await_count, len(groups) + 1)
+        with session(model(), *frames) as wire:
+            self.assertIsNone((await server.get_alarm_report())["memory"])
+            self.assertEqual(wire.await_count, len(insights.ALARM_GROUPS) + 1)
+
+    async def test_grouped_faults_separate_decoding_and_reserved_bits(self):
+        current = [mask(2, 4, 328, size=47), bytes(26), bytes([42] * 15) + bytes(45)]
+        saved = [bytes(47), bytes(35) + b"\x00\x01\xff\xff", mask(15, 16, 121, size=60)]
+        with session(*current, *saved) as wire:
+            report = await server.get_fault_report([1, 2, 3], True)
+            self.assertEqual(report["current"]["indicators"], 3)
+            one, _, three = report["current"]["blocks"]
+            self.assertEqual(one["fields"][0]["indices"], [2, 4])
+            self.assertEqual(one["fields"][1]["label"], "Awaria zasilania AC centrali")
+            self.assertEqual(three["jam_levels"], [42] * 15)
+            self.assertEqual(three["fields"], [])
+            _, two, three = report["memory"]["blocks"]
+            self.assertEqual(two["codes"], {"sim_cme_error": 1, "sim_cme_error_memory": None})
+            self.assertEqual(three["fields"][0], {"label": None, "bits": [15, 16], "indices": []})
+            self.assertEqual(three["fields"][1]["indices"], [1])
+            self.assertEqual(wire.await_count, 6)
+        with session(*(bytes(n) for n in panel.TROUBLE_SIZES)) as wire:
+            self.assertIsNone((await server.get_fault_report())["memory"])
+            self.assertEqual(wire.await_count, 5)
+        with session() as wire:
+            for parts in ([], [0], [6], [1, 1], [1, 2, 3, 4, 5, 1]):
+                with self.assertRaises(ValueError):
+                    await server.get_fault_report(parts)
+            wire.assert_not_awaited()

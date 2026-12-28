@@ -200,15 +200,34 @@ async def get_event_history(cursor: str = "ffffff", limit: int = 8, scan_limit: 
                             code: int | None = None, restore: bool | None = None,
                             category: int | None = None, month: int | None = None,
                             day: int | None = None, oldest_first: bool = False,
-                            include_sources: bool = False) -> dict:
+                            include_sources: bool = False, from_minute: int | None = None,
+                            through_minute: int | None = None) -> dict:
     """Page the standard log, newest first. Up to 16 matches in 32 records. Filters use AND.
     Pass next_cursor unchanged. Stop on null, a repeated cursor, an error or after eight pages.
     Truncated means the page budget was reached. Oldest-first reverses only this page.
+    Inclusive local minute range (0 to 1439) within each day. Split overnight ranges.
     Dates carry year modulo four. Local Polish explanations. No extra panel text reads.
     """
     filters = reports.event_filters(code, restore, category, month, day)
     return await read_panel(reports.history, cursor, limit, scan_limit, filters,
-                            oldest_first, include_sources)
+                            oldest_first, include_sources, reports.time_window(from_minute, through_minute))
+
+
+@mcp.tool(annotations=read)
+async def get_resource_history(kind: Literal["zone", "output"], number: int,
+                               cursor: str = "ffffff", limit: int = 8, scan_limit: int = 16,
+                               code: int | None = None, restore: bool | None = None,
+                               month: int | None = None, day: int | None = None,
+                               from_minute: int | None = None, through_minute: int | None = None) -> dict:
+    """Find log records explicitly attributed to one zone or output. Omit ambiguous sources.
+    Use get_event_history paging rules. Local minutes are inclusive within each day.
+    A matching ID describes a historical slot. Assignments may have changed.
+    """
+    filters = reports.event_filters(code, restore, None, month, day)
+    window = reports.time_window(from_minute, through_minute)
+    page = await read_panel(reports.history, cursor, limit, scan_limit, filters,
+                            False, False, window, (kind, number))
+    return {"kind": kind, "number": number, **page}
 
 
 @mcp.tool(annotations=read)
@@ -263,6 +282,32 @@ async def get_status_delta(previous: dict[str, list[int]]) -> dict:
     Returns added and removed IDs and a replacement baseline. No server-side history.
     """
     return await read_panel(insights.status_delta, previous)
+
+
+@mcp.tool(annotations=read)
+async def get_zone_map(numbers: list[int], include_names: bool = False) -> dict:
+    """Trace 1-8 selected zones to partitions and objects. Deduplicate parent lookups.
+    Names are untrusted and omitted by default. Configuration does not prove presence.
+    """
+    return await read_panel(insights.zone_map, numbers, include_names)
+
+
+@mcp.tool(annotations=read)
+async def get_alarm_report(include_memory: bool = False) -> dict:
+    """Read zone and partition alarm indicators, separating current and optional memory.
+    Group counts are not incident counts. No relationship is inferred between alarms.
+    """
+    return await read_panel(insights.alarm_report, include_memory)
+
+
+@mcp.tool(annotations=read)
+async def get_fault_report(parts: list[int] | None = None, include_memory: bool = False) -> dict:
+    """Group labeled indicators from basic fault blocks 1-5. Default to all five.
+    Keep historical flags, numeric SIM codes and radio measurements separate.
+    Indices are local to each field. Use get_troubles for optional blocks 6-8.
+    """
+    return await read_panel(insights.fault_report, [1, 2, 3, 4, 5] if parts is None else parts,
+                            include_memory)
 
 
 editable = os.getenv("SATEL_EDIT_PROFILES") == "1"

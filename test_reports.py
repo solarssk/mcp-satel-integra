@@ -300,3 +300,54 @@ class ExtraTroubleTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(result["meaning"]["items"][-1]["label"])
                 else:
                     self.assertNotIn("meaning", result)
+
+
+class HistoryFilterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_source_domain_and_bank_are_both_required(self):
+        for kind, number, event, matched in (
+            ("zone", 3, record(130), 1),
+            ("zone", 3, record(130, extension=1), 0),
+            ("zone", 3, record(130, extension=2), 0),
+            ("zone", 131, record(130, extension=1), 1),
+            ("zone", 3, record(130, source=131), 0),
+            ("zone", 3, record(401), 0),
+            ("zone", 3, record(58, True), 0),
+            ("zone", 3, record(130, source=0), 0),
+            ("zone", 3, record(95), 0),
+            ("output", 3, record(95), 1),
+            ("output", 3, record(130), 0),
+            ("output", 256, record(96, source=128, extension=1), 1),
+        ):
+            with self.subTest(kind=kind, number=number, event=event), session(model(72), event) as wire:
+                page = await server.get_resource_history(kind, number, scan_limit=1)
+                self.assertEqual(page["matched"], matched)
+                self.assertEqual(page["next_cursor"], "ffffff.010203")
+                self.assertNotIn("source", json.dumps(page))
+                self.assertEqual(wire.await_args_list, [call(0x7E, 14), call(0x8C, 14, b"\xff\xff\xff")])
+        with session(model(0)) as wire, self.assertRaises(ValueError):
+            await server.get_resource_history("zone", 25)
+        wire.assert_awaited_once()
+
+    async def test_local_time_and_counts_by_variant(self):
+        a = record(130, minutes=765)
+        b = record(130, True, minutes=764)[:8] + bytes.fromhex("020304010203")
+        c = record(130, minutes=763)[:8] + bytes.fromhex("030405020304")
+        with session(a, b, c):
+            data = await server.get_event_history(from_minute=763, through_minute=765, scan_limit=3)
+            self.assertEqual([(v["restore"], v["count"]) for v in data["by_variant"]],
+                             [(False, 2), (True, 1)])
+        with session(model(), a, b, c):
+            data = await server.get_resource_history("zone", 3, from_minute=764, through_minute=764,
+                                                     month=5, scan_limit=3)
+            self.assertEqual([x["minutes"] for x in data["items"]], [764])
+        with session(record(130, minutes=1440)):
+            self.assertEqual((await server.get_event_history(from_minute=0, scan_limit=1))["matched"], 0)
+        with session(record(130, minutes=0)):
+            self.assertEqual((await server.get_event_history(through_minute=0, limit=1))["matched"], 1)
+        with session() as wire:
+            for low, high in ((50, 49), (None, 1440), (-1, None)):
+                with self.assertRaises(ValueError):
+                    await server.get_event_history(from_minute=low, through_minute=high)
+            with self.assertRaises(ValueError):
+                await server.get_resource_history("output", 0)
+            wire.assert_not_awaited()

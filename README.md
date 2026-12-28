@@ -112,6 +112,10 @@ A null lookup has no verified mapping in the selected reference. See the
 | `get_active_devices` | `{"group":"outputs","details":true}` | Resolve only active slots, including output function and configured duration |
 | `get_measurements` | `{"zones":[6],"outputs":[3]}` | Temperatures and power for known compatible resources only |
 | `get_status_delta` | `{"previous":{"outputs":[3],"alarms":[]}}` | Added and removed IDs since an explicit baseline from this panel |
+| `get_zone_map` | `{"numbers":[3,7]}` | Assignments from each selected zone through its partition to its object |
+| `get_alarm_report` | `{"include_memory":true}` | Separate zone and partition alarm indicators, current and stored |
+| `get_resource_history` | `{"kind":"zone","number":3,"from_minute":480,"through_minute":539}` | Standard log records explicitly attributed to zone 3 between 08:00 and 08:59 on each date |
+| `get_fault_report` | `{"parts":[1,3],"include_memory":true}` | Labeled indicators grouped by field, separated from numeric readings |
 | `get_changed_reports` | `{}` | Shared pending-data hints for commands 00–27 |
 
 Read one inventory page or history page at a time. Use `next_start` or
@@ -156,9 +160,9 @@ See [gateway verification](GATEWAY.md) for the offline test and staging checklis
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
-The image smoke test checks all 23 read-only tools, report schema parity, historical
+The image smoke test checks all 27 read-only tools, report schema parity, historical
 trouble discovery, disabled panel/profile writes, and HTTP authorization/Host/Origin checks.
-Both native images also execute all 23 tools over plaintext and encrypted loopback-only synthetic
+Both native images also execute all 27 tools over plaintext and encrypted loopback-only synthetic
 ETHM peers through STDIO and authenticated HTTP, validating decoded results, local report
 filtering, transport parity and the exact read-request sequence.
 The base image is pinned to a multi-platform digest and tracked by Dependabot.

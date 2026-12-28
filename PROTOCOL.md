@@ -234,3 +234,27 @@ Use an isolated test installation. Verify the selected existing plaintext integr
 - [Home Assistant integration](https://www.home-assistant.io/integrations/satel_integra/) and [Python library](https://pypi.org/project/satel-integra/)
 - [MCP transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
 - [Cloudflare portal Code Mode](https://developers.cloudflare.com/changelog/post/2026-03-26-mcp-portal-code-mode/) and [service tokens](https://developers.cloudflare.com/changelog/post/2026-06-26-mcp-portal-service-tokens/)
+
+### Related resources and event selection
+
+- `get_zone_map` checks the model (7E), module mask support when needed (7C),
+  then reads EE/5 for each selected zone and EE/16 once per distinct assigned
+  partition. It checks each partition against this model before following it.
+  With names enabled, it also reads EE/15 once per distinct object. A bad echo,
+  impossible assignment or interrupted read aborts the whole operation.
+- `get_alarm_report` reads 02, 03, 13, 14, 27 and 2B. The optional memory
+  selection adds 04, 05, 15 and 16. The same number in two domains has no
+  implied relationship. All multi-group reports reject set bits above model
+  limits before returning their results.
+- `get_resource_history` checks model limits (7E) and shares the standard 8C
+  pagination and cycle checks. Use only explicit zone contexts 1/4 and output
+  contexts 12/13 from Appendices 1–3. Accept source IDs 1–128 with extension zero
+  or, on a confirmed 256 Plus, extension one for the upper bank. Exclude ambiguous
+  ABAX entries, bus devices, user IDs and other extensions. Match historical
+  slot numbers independently of current labels. The minute interval is inclusive
+  and applies within each day. Invalid times cannot match a specified interval.
+  Counts by code and R cover the returned page only.
+- `get_fault_report` reads selected basic blocks in order (1B–1F), optionally
+  followed by their historical counterparts (20–24). Group labels within one
+  block and one scope only. Preserve each bit position including unknowns.
+  Numeric jamming levels and SIM codes are never counted as flag positions.

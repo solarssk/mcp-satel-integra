@@ -35,8 +35,14 @@ other remote access to the origin. Do not publish an internet-facing port or
 relax the backend's Host, Origin or bearer checks.
 
 Synchronize the server before attaching it to a portal. Expect status
-`ready` and 23 read-only tools with profile editing disabled. In the
-restricted staging portal, expose only `capabilities` first. Refresh or
+`ready` and 27 read-only tools with profile editing disabled. In the
+restricted staging portal, expose only `capabilities` first. For a static
+Bearer upstream, set `on_behalf=false` on its portal entry. Set
+`default_disabled=true` and explicitly enable just that one tool. Check
+the Access policies for both the portal and its MCP server destination.
+Use a fresh session after policy changes. Count the upstream tools separately
+from the portal management tools. Confirm that a permitted identity can invoke
+the operation and an excluded identity cannot initialize a session. Refresh or
 reconnect the MCP client if its existing session does not discover newly
 authorized tools. A successful upstream synchronization is not evidence
 that the current client's Code Mode invocation or excluded-identity test
@@ -47,7 +53,7 @@ See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) and
 earlier deployed acceptance. A hardware-disabled eight-tool candidate passed
 native synchronization, independent standard MCP and Code Mode calls,
 excluded-identity denial and credential rotation. Two distinct verified
-candidate digests also passed rollback and restoration. The current 23-tool
+candidate digests also passed rollback and restoration. The current 27-tool
 candidate must repeat these checks before release. Earlier acceptance does not
 establish hardware interoperability or accept a different digest.
 
@@ -59,7 +65,7 @@ Use the verified staging image digest described in [RELEASE.md](RELEASE.md),
 not an independently rebuilt or floating image. Record only non-sensitive results.
 
 1. With panel access disabled, connect a server-side client directly over the private
-   network. Initialize MCP, list tools and call capabilities. Expect 23 read-only
+   network. Initialize MCP, list tools and call capabilities. Expect 27 read-only
    tools and panel_writes=false. Call explain_code locally with domain=event
    and code=401. Verify the two variants work with panel access disabled.
 2. Configure the gateway as described in [the README](README.md). Restrict the portal

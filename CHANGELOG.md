@@ -8,6 +8,10 @@ must be recorded before stable publication. Encrypted hardware remains experimen
 
 ### ✨ Added
 
+- Trace zone assignments, read current and stored alarm indicators separately,
+  group basic faults and narrow the event log to a specific zone or output.
+  Filter by local minutes and count distinct event variants on each page.
+- Check reported IDs against model limits before returning multi-group reports.
 - Resolve active device functions, combine each selected resource with its
   current and historical indicators, compare status baselines and read
   known sensor measurements in bounded batches.

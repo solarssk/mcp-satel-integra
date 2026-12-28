@@ -13,6 +13,7 @@ for live acceptance criteria, assignees and completion status.
 | Busy frames, fragmentation and timeouts | [#2](https://github.com/solarssk/mcp-satel-integra/issues/2) |
 | Polish explanations and assignments | [#50](https://github.com/solarssk/mcp-satel-integra/issues/50) |
 | Inventory, partition settings, history, status and diagnostics | [#52](https://github.com/solarssk/mcp-satel-integra/issues/52) |
+| Zone assignments, alarm indications, resource history and grouped faults | [#54](https://github.com/solarssk/mcp-satel-integra/issues/54) |
 | Panel and module capabilities | [#3](https://github.com/solarssk/mcp-satel-integra/issues/3) |
 | Trouble flags and event descriptions | [#4](https://github.com/solarssk/mcp-satel-integra/issues/4) |
 | Report profiles and configuration limits | [#5](https://github.com/solarssk/mcp-satel-integra/issues/5) |
