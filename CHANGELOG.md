@@ -8,6 +8,15 @@ must be recorded before stable publication. Encrypted hardware remains experimen
 
 ### ✨ Added
 
+- Resolve active device functions, combine each selected resource with its
+  current and historical indicators, compare status baselines and read
+  known sensor measurements in bounded batches.
+
+- Seven report tools for inventory, partition options, filtered event history,
+  status selection, diagnostics, changed-data indicators and offline Polish search.
+- Capability checks and typed current and stored trouble reports for blocks 6–8.
+- Polish [operator guide](RAPORTY.md) with synthetic examples.
+
 - Offline Polish code lookup and opt-in reading explanations for inventory,
   events, devices, status groups, system flags and trouble blocks.
 - Single-resource reads for bus devices, zone and partition assignments and output duration.

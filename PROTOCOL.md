@@ -15,7 +15,7 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 | get_output_power | 7B | Watts from one compatible output, 0xFFFF is undetermined |
 | get_device | EE | One label and function. Also accepts expander and keypad bus IDs. ID 256 encodes as zero only for zones and outputs |
 | explain_code | local | Look up a single numeric code by domain without using a panel session |
-| get_troubles | 1B–1F, 20–24 | Current or historical blocks 1–5 according to `memory`. Part 1 names selected system faults; unmapped bit positions remain explicit. Historical block 2 separates its numeric CME codes from bitmap flags |
+| get_troubles | 1B–1F, 20–24, 2C–31 | Current or historical blocks 1–8 according to `memory`. Part 1 names selected system faults; unmapped bit positions remain explicit. Historical block 2 separates its numeric CME codes from bitmap flags |
 | get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. The optional lookup uses the same connection when requested. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
 
@@ -23,7 +23,7 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 
 The existing group names retain their meanings. Discover the supported report names via `capabilities`; this includes additional zone faults, partition modes and alarm history. Commands 28–2B are firmware-dependent and may reply with a delay. A tool error is unknown, not an empty bitmap. Command 09 is deliberately not duplicated because its arming semantics depend on panel firmware.
 
-`get_troubles(part=1, memory=false)` retains current-fault behavior. Select `memory=true` to read historical faults without clearing them. Parts 2 and 5 have different historical block lengths. Bit numbering is local to the selected block, not a zone ID. For historical part 2, `sim_cme_error` and `sim_cme_error_memory` are numeric BCD codes (zero or nonapplicable, null if invalid); their bytes are excluded from `set_bits`. Parts 6–8 are not exposed because additional module capabilities need hardware verification.
+`get_troubles(part=1, memory=false)` retains current-fault behavior. Select `memory=true` to read historical faults without clearing them. Parts 2 and 5 have different historical block lengths. Bit numbering is local to the selected block, not a zone ID. For historical part 2, `sim_cme_error` and `sim_cme_error_memory` are numeric BCD codes (zero or nonapplicable, null if invalid); their bytes are excluded from `set_bits`. For blocks 6–8 see [optional fault blocks](#optional-fault-blocks).
 
 ## Explanation sources and limits
 
@@ -72,6 +72,83 @@ starts with 15 numeric jamming levels, returned separately as `jam_levels`.
 Historical part 3 uses a different header, with reserved bits left unnamed.
 Current part 5 concerns remotes, historical part 5 concerns zones. A single
 block cannot establish the health of the whole system.
+
+## Bounded reports
+
+References are to part 1 of the [integration description dated 2023-02-22](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf).
+Every procedure uses one serialized session and the shared nine-second budget, including queue time. No automatic reconnect, fallback, polling or persisted cursor. A mandatory failure aborts the report. Keep individual reads available for devices that lack optional commands.
+
+| Read | Commands | Bounds and interpretation |
+| --- | --- | --- |
+| Inventory | 7E where applicable, 7C for upper bank, EE | 1–8 slots per call. Default 4. Use a start ID or distinct explicit numbers, never both. Respect the model's limit. EE/3 uses 129–192 for expanders and 193–210 for keypad bus devices. Slot echo and assignments must match. A blank, named or default slot cannot establish physical presence. |
+| Partition settings | 7E and EE/18 or EE/19, pp. 19–20 | 24 or 28 data bytes after the command. Validate the returned type, number and object assignment. Option bits follow the two bytes immediately after the object number. The two type-1 flags appear only for that type. Keep both bytes for future extensions. |
+| Standard history | 8C, p. 12, appendices 1–3 | Start at ffffff. Return at most 16 matches from at most 32 non-empty records. Default 8 matches from 16 records. End uses Z. Require E on a non-empty event. Verify each echoed key and reject repeated cursors, a return to the start marker or a switch to the Grade log. |
+| Selected status | 7E, 7C if required, selected status commands | 1–32 distinct groups. On a 256-zone panel automatically require module support for 32-byte zone/output masks. A narrow-only selection needs no module query. |
+| Diagnostics | 7E, 1A, status groups, 1B–1F, optional 20–24 | Read all 32 status groups. Include only groups with active IDs. Read blocks 1–5 in each requested scope. The part 3 jamming measurements do not count as fault positions. Use get_troubles for the details. |
+| Changes | 7F, pp. 5–6 | Width 5 sends no arguments. Widths 6 and 7 send one or two zero bytes after a 7C capability check. Preserve unknown positions. No mode-setting variant is reachable. |
+
+For EE/18 and EE/19 the high two bits of the big-endian deferral word represent
+inactive (0), set (1), running (2), or an undocumented state (3). Return the lower
+14 bits as seconds. Only the running state denotes a countdown. EE/19 returns
+one additional 32-bit mask shared by timers and dependent partitions. Return
+one-based set positions without inferring the relationship. EE/19 requires
+compatible firmware. Choosing EE/18 deliberately omits the mask.
+
+History applies exact code, restore, category, month and day filters together.
+The cursor always moves towards older records, including after a page with no
+matches. The opaque continuation carries the bounded list of consumed keys,
+grouped by page, and the next wire key. Pass it unchanged. The server rejects
+repeated keys across pages without persisting installation data. Stop on a
+null or repeated cursor, error or eight pages. At the budget boundary
+`truncated=true` with `end=false` distinguishes a cut-off from an observed
+end record. The order switch reverses matches within one page. Category counts
+cover returned matches only. Pages omit raw source and partition octets.
+Optional source decoding uses the local catalog. The year remains modulo four.
+Panel strings are never requested while paging.
+
+### Correlating readings
+
+`get_resource_report` checks the panel model, reads each applicable group once,
+then reads only the selected EE slots in caller order. Choose one through eight
+distinct IDs of one kind. The memory list covers 04, 05, 15, 16 and 29. Other
+reports are kept separate. An empty list means no indication in the listed
+groups at the instants sampled. EE/5, EE/16 or EE/17 details remain opt-in.
+
+`get_active_devices` reads one selected status group, then resolves at most
+eight matching slots. Membership is recalculated per page. Continue from the
+absolute ID in `next_start` until null. Stop on errors. Access-control doors
+(18 and 19) have a separate numbering domain with no supported EE lookup.
+These return IDs only. Neither join implies physical presence or a simultaneous
+sample. Names remain opt-in and untrusted.
+
+`get_status_report` includes a compact `baseline` of each requested group,
+including empty lists. Pass that mapping to `get_status_delta(previous=...)`
+on the same panel. It validates IDs, obtains fresh reports and returns sorted
+set differences by group, plus a replacement baseline. The caller owns the
+baseline. No timestamps, hardware identifiers or history are stored. Comparing
+two endpoints cannot detect intervening transitions.
+
+`get_measurements` uses only explicitly selected 7D and 7B reads (part 1,
+p. 4). At most four measurement points, unique per kind. IDs above 128 require
+a 256 Plus and extended masks. Null means the panel supplied FFFF. On a
+transport failure discard the batch. The shared deadline still applies.
+
+### Optional fault blocks
+
+See 0x7C and 0x2C–0x31, pp. 3–4 and 8–10. These are explicit reads outside the basic diagnostic report.
+
+| Block | Current / stored | Decoding |
+| --- | --- | --- |
+| 6 | 2C / 2E, 45 bytes each | Three upper radio banks of 120 flags. Report one-based positions within each field. |
+| 7 | 2D, 47 bytes / 2F, 48 bytes | Current report contains live and remembered technical-zone flags for zones 129–256 followed by 15 numeric jamming levels. Stored report covers long violations, missing violations and tamper. |
+| 8 | 30 / 31, 64 bytes each | Eight INT-GSM address records. Preserve address and original flag positions. Decode the two BCD SIM errors per address separately. Invalid BCD yields null. Reserved flags have no label. |
+
+For 6 and 7 require model 256 Plus and extended masks. For 8 require bit 1
+of the module feature byte, independent of extended masks. A capability check
+only authorizes the attempt. A negative flag or an interrupted read cannot
+produce an empty success. The pending-data map is shared by clients. Reading
+the corresponding command can consume its indication. No change bit establishes
+an alarm, its time, or the absence of an alarm.
 
 ## Optional module information
 

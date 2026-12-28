@@ -8,7 +8,7 @@ RUN apk upgrade --no-cache \
     && python -m pip uninstall -y pip \
     && rm -rf /usr/local/lib/python3.14/ensurepip \
     && mkdir /data && chown 10001:10001 /data
-COPY panel.py server.py catalog.py meanings.py ./
+COPY panel.py server.py catalog.py meanings.py reports.py insights.py ./
 USER 10001:10001
 ENV SATEL_DB=/data/profiles.sqlite PYTHONDONTWRITEBYTECODE=1
 ENTRYPOINT ["python","server.py"]

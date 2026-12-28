@@ -35,7 +35,7 @@ other remote access to the origin. Do not publish an internet-facing port or
 relax the backend's Host, Origin or bearer checks.
 
 Synchronize the server before attaching it to a portal. Expect status
-`ready` and twelve read-only tools with profile editing disabled. In the
+`ready` and 23 read-only tools with profile editing disabled. In the
 restricted staging portal, expose only `capabilities` first. Refresh or
 reconnect the MCP client if its existing session does not discover newly
 authorized tools. A successful upstream synchronization is not evidence
@@ -47,7 +47,7 @@ See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) and
 earlier deployed acceptance. A hardware-disabled eight-tool candidate passed
 native synchronization, independent standard MCP and Code Mode calls,
 excluded-identity denial and credential rotation. Two distinct verified
-candidate digests also passed rollback and restoration. The current twelve-tool
+candidate digests also passed rollback and restoration. The current 23-tool
 candidate must repeat these checks before release. Earlier acceptance does not
 establish hardware interoperability or accept a different digest.
 
@@ -59,7 +59,7 @@ Use the verified staging image digest described in [RELEASE.md](RELEASE.md),
 not an independently rebuilt or floating image. Record only non-sensitive results.
 
 1. With panel access disabled, connect a server-side client directly over the private
-   network. Initialize MCP, list tools and call capabilities. Expect twelve read-only
+   network. Initialize MCP, list tools and call capabilities. Expect 23 read-only
    tools and panel_writes=false. Call explain_code locally with domain=event
    and code=401. Verify the two variants work with panel access disabled.
 2. Configure the gateway as described in [the README](README.md). Restrict the portal

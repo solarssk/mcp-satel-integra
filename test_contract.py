@@ -191,7 +191,7 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_trouble_history_lengths(self):
         with mock_query(AsyncMock()) as query:
-            for invalid in (0, 6):
+            for invalid in (0, 9):
                 with self.assertRaisesRegex(ValueError, "Invalid trouble block"):
                     await panel.troubles(invalid)
             query.assert_not_awaited()

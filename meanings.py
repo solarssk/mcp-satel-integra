@@ -217,3 +217,39 @@ def troubles(report, data):
                   if not has_levels or bit > 120],
         "jam_levels": list(data[:15]) if has_levels else None,
     }
+
+
+# INT-RS Plus 2.21, part 1, pp. 8–10. Zero-based module addresses, one-based bit positions.
+RADIO_FIELDS = (
+    "Słaba bateria urządzenia radiowego",
+    "Utrata łączności z urządzeniem radiowym",
+    "Utrata łączności z wyjściem radiowym",
+)
+TECHNICAL_FIELDS = ("Awaria wejścia technicznego", "Pamięć awarii wejścia technicznego")
+ZONE_MEMORY_FIELDS = ("Długie naruszenie wejścia", "Brak naruszeń wejścia", "Sabotaż wejścia")
+GSM_FIELDS = (
+    *(f"Brak łączności ze stacją {station} przez {channel}"
+      for channel in ("ETHM", "GPRS SIM1", "GPRS SIM2", "SMS SIM1", "SMS SIM2")
+      for station in (1, 2)),
+    "Niepoprawny PIN SIM1", "Niepoprawny PIN SIM2",
+    "Nieudana rejestracja SIM1", "Nieudana rejestracja SIM2",
+    "Niski stan konta SIM1", "Niski stan konta SIM2",
+    "Błąd wysyłania SMS przez SIM1", "Błąd wysyłania SMS przez SIM2",
+    "Zagłuszanie GSM", "Błąd sumy kontrolnej ustawień",
+    "Brak modułu INT-GSM", "Wymiana modułu INT-GSM",
+    "Połączenie GSM z serwerem SATEL", "Połączenie GSM z serwerem poczty",
+    "Połączenie GSM z serwerem czasu",
+)
+
+
+def additional_fault(part, memory, bit):
+    if part == 8:
+        address, offset = divmod(bit - 1, 64)
+        label = GSM_FIELDS[offset] if offset < len(GSM_FIELDS) else None
+        return {"bit": bit, "address": address, "label": label}
+    if part == 6:
+        field, slot = divmod(bit - 1, 120)
+        return {"bit": bit, "index": slot + 1, "label": RADIO_FIELDS[field]}
+    field, slot = divmod(bit - 1, 128)
+    fields = ZONE_MEMORY_FIELDS if memory else TECHNICAL_FIELDS
+    return {"bit": bit, "zone": slot + 129, "label": fields[field]}
