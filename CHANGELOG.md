@@ -8,6 +8,9 @@ must be recorded before stable publication. Encrypted hardware remains experimen
 
 ### ✨ Added
 
+- [English](README.md) and [Polish](README.pl.md) setup guides, offline and HTTP examples,
+  client configurations and a reference for all 27 read-only tools.
+
 - Trace zone assignments, read current and stored alarm indicators separately,
   group basic faults and narrow the event log to a specific zone or output.
   Filter by local minutes and count distinct event variants on each page.
@@ -72,4 +75,4 @@ must be recorded before stable publication. Encrypted hardware remains experimen
   isolated bench using the existing integration settings. Never disable encryption
   to use this server. Keep the existing ETHM client's access available.
 - Use the published image digest and the private gateway configuration. See
-  [README](README.md) for setup, credential rotation and rollback.
+  [HTTP guide](docs/http.md) for setup and credential rotation and [Contributing](CONTRIBUTING.md) for rollback.

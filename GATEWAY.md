@@ -68,7 +68,7 @@ not an independently rebuilt or floating image. Record only non-sensitive result
    network. Initialize MCP, list tools and call capabilities. Expect 27 read-only
    tools and panel_writes=false. Call explain_code locally with domain=event
    and code=401. Verify the two variants work with panel access disabled.
-2. Configure the gateway as described in [the README](README.md). Restrict the portal
+2. Configure the gateway as described in [the private HTTP guide](docs/http.md). Restrict the portal
    to the test group. Keep the upstream bearer credential on the gateway.
 3. With an excluded identity, confirm denial before any upstream invocation.
    With an allowed identity, discover capabilities through Code Mode and compare the
