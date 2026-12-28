@@ -121,10 +121,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             (panel.frame(b"\xef\x02"), "invalid_response"),
         ):
             with self.subTest(expected=expected):
-                connect.side_effect = [
-                    connection(version), connection(wire),
-                    connection(version), connection(wire),
-                ]
+                before = connect.await_count
+                connect.side_effect = [connection(version + wire), connection(version + wire)]
                 local = await rpc(direct, "tools/call", request)
                 remote = await rpc(portal, "tools/call", request)
                 self.assertEqual(local, remote)
@@ -135,6 +133,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(payload["firmware"], "999")
                 self.assertIsNone(payload["module"])
                 self.assertEqual(payload["module_status"], expected)
+                self.assertEqual(connect.await_count - before, 2)
 
     async def check_telemetry(self, direct, portal, connect):
         for name, arguments, wire, key, expected in (
