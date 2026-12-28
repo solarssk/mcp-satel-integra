@@ -259,7 +259,7 @@ async def inventory_with_module():
             info = decode_inventory(await request(0x7E, 14))
             info["module"] = decode_module(await request(0x7C, 12))
             info["module_status"] = "ok"
-    except (BusyError, TimeoutError, ConnectionError, ValueError) as error:
+    except (TimeoutError, ConnectionError, ValueError) as error:
         if info is None:
             raise
         info["module"] = None
