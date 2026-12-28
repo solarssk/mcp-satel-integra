@@ -75,8 +75,11 @@ jobs:
           path: sbom.json
           if-no-files-found: error
       - name: Summarize HIGH and CRITICAL findings
+        shell: bash
         run: |
+          set -euo pipefail
           jq -e '(.components | length) > 0' sbom.json
+          jq -e '(.vulnerabilities // []) | type == "array"' sbom.json
           jq -r '.vulnerabilities[]? | select(any(.ratings[]?; .severity == "high" or .severity == "critical")) |
             [.id, (.affects | map(.ref) | join(","))] | @tsv' sbom.json | sort -u > findings.txt
           if test -s findings.txt; then
