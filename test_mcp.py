@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import socket
@@ -182,7 +183,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 ):
                     result = await client.call_tool(name, arguments)
                     self.assertFalse(result.is_error)
-                    self.assertEqual(result.structured_content[field], value)
+                    payload = result.structured_content or json.loads(result.content[0].text)
+                    self.assertEqual(payload[field], value)
         self.assertEqual(requests, list(replies))
 
     async def test_http(self):
