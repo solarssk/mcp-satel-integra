@@ -15,8 +15,8 @@ ETHM interoperability and physical compatibility remain unverified.
 | Area | Validated in CI | Remaining verification |
 | --- | --- | --- |
 | Python and containers | Python 3.14; native linux/amd64 and linux/arm64; prior staging host smoke | Exact release candidate deployment verification |
-| ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames and failures | Model, firmware, encrypted channel, regional encoding |
-| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
+| ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames, failures and encrypted TCP reads from both native images | Model, firmware, encrypted channel, regional encoding |
+| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; all eleven read-only tools exercised end-to-end through both encrypted image transports; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
 | Simultaneous ETHM clients | Serialized queries within one process; two independent encrypted STDIO clients against a synthetic single-owner TCP peer, including Busy and recovery | Coexistence and recovery on an isolated bench |
 | RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported clock status, temperature sensors and power-measuring outputs |
 | Status and trouble history | Synthetic report groups, extended masks, historical block lengths and BCD values | Verify supported commands and read-only outcomes against known bench observations |
