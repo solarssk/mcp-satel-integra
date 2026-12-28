@@ -1,8 +1,9 @@
 """Small bounded client for the documented integration channel."""
 
 import asyncio
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime
+from functools import partial
 import os
 from pathlib import Path
 
@@ -174,13 +175,22 @@ async def encrypted_reply(reader, handler):
     return decoded
 
 
-async def query(command, size, args=b""):
+@asynccontextmanager
+async def query_session():
+    """Serialize a short sequence of reads under one connection and deadline."""
     handler = session()
     host = os.environ["SATEL_HOST"]
     port = int(os.environ["SATEL_PORT"])
     try:
         async with asyncio.timeout(9), lock:
-            return await exchange(host, port, handler, command, size, args)
+            reader, writer = await asyncio.open_connection(host, port, limit=2048)
+            try:
+                yield partial(exchange, reader, writer, handler)
+            finally:
+                writer.close()
+                with suppress(OSError):
+                    async with asyncio.timeout(1):
+                        await writer.wait_closed()
     except TimeoutError:
         raise TimeoutError("ETHM did not respond within the query budget") from None
     except BusyError:
@@ -189,22 +199,21 @@ async def query(command, size, args=b""):
         raise ConnectionError("ETHM unavailable or response interrupted") from None
 
 
-async def exchange(host, port, handler, command, size, args):
-    reader, writer = await asyncio.open_connection(host, port, limit=2048)
-    try:
-        request = frame(bytes([command]) + args)
-        if handler:
-            packet = handler.prepare_pdu(request)
-            request = bytes([len(packet)]) + packet
-        writer.write(request)
-        await writer.drain()
-        if handler:
-            reader = await encrypted_reply(reader, handler)
-        return await receive(reader, command, size)
-    finally:
-        writer.close()
-        with suppress(OSError):
-            await writer.wait_closed()
+async def query(command, size, args=b""):
+    async with query_session() as request:
+        return await request(command, size, args)
+
+
+async def exchange(reader, writer, handler, command, size, args=b""):
+    request = frame(bytes([command]) + args)
+    if handler:
+        packet = handler.prepare_pdu(request)
+        request = bytes([len(packet)]) + packet
+    writer.write(request)
+    await writer.drain()
+    if handler:
+        reader = await encrypted_reply(reader, handler)
+    return await receive(reader, command, size)
 
 
 def bits(data):
@@ -218,8 +227,7 @@ LIMITS = {
 }
 
 
-async def inventory():
-    data = await query(0x7E, 14)
+def decode_inventory(data):
     width, partitions = LIMITS.get(data[0], (None, None))
     return {
         "model_code": data[0],
@@ -233,8 +241,11 @@ async def inventory():
     }
 
 
-async def module_info():
-    data = await query(0x7C, 12)
+async def inventory():
+    return decode_inventory(await query(0x7E, 14))
+
+
+def decode_module(data):
     return {
         "firmware": data[:3].decode("ascii"),
         "build_date": data[3:11].decode("ascii"),
@@ -242,20 +253,43 @@ async def module_info():
     }
 
 
-async def require_extended():
-    if (await inventory())["max_zones"] != 256:
-        raise ValueError("Panel does not advertise 256 resources")
-    if not (await module_info())["extended_masks"]:
-        raise ValueError("Module does not advertise 32-byte masks")
+async def inventory_with_module():
+    info = None
+    try:
+        async with query_session() as request:
+            info = decode_inventory(await request(0x7E, 14))
+            info["module"] = decode_module(await request(0x7C, 12))
+            info["module_status"] = "ok"
+    except (BusyError, TimeoutError, ConnectionError, ValueError) as error:
+        if info is None:
+            raise
+        info["module"] = None
+        if isinstance(error, BusyError):
+            info["module_status"] = "busy"
+        elif isinstance(error, TimeoutError):
+            info["module_status"] = "timeout"
+        elif isinstance(error, ConnectionError):
+            info["module_status"] = "unavailable"
+        else:
+            info["module_status"] = "invalid_response"
+    return info
+
+
+async def extended_query(command, size, args):
+    async with query_session() as request:
+        if decode_inventory(await request(0x7E, 14))["max_zones"] != 256:
+            raise ValueError("Panel does not advertise 256 resources")
+        if not decode_module(await request(0x7C, 12))["extended_masks"]:
+            raise ValueError("Module does not advertise 32-byte masks")
+        return await request(command, size, args)
 
 
 async def status(group, extended=False):
     cmd, size = MAPS[group]
     if extended and size != 16:
         raise ValueError("Extended mode applies to zones and outputs only")
-    if extended:
-        await require_extended()
-    data = await query(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
+    read = extended_query if extended else query
+    data = await read(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
     return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
 
@@ -263,10 +297,9 @@ async def device(kind, number):
     code, maximum = DEVICES[kind]
     if not 1 <= number <= maximum:
         raise ValueError("Invalid device number")
-    if number > 128:
-        await require_extended()
+    read = extended_query if number > 128 else query
     key = bytes([code, number % 256])
-    data = await query(0xEE, 19, key)
+    data = await read(0xEE, 19, key)
     if data[:2] != key:
         raise ValueError("Wrong device returned")
     return {
@@ -301,10 +334,9 @@ async def system_status():
 async def _measurement(command, number):
     if not 1 <= number <= 256:
         raise ValueError("Invalid resource number")
-    if number > 128:
-        await require_extended()
+    read = extended_query if number > 128 else query
     key = number % 256
-    data = await query(command, 3, bytes([key]))
+    data = await read(command, 3, bytes([key]))
     if data[0] != key:
         raise ValueError("Wrong measurement resource returned")
     value = int.from_bytes(data[1:], "big")
@@ -321,13 +353,18 @@ async def output_power(number):
     return {"output": number, "watts": None if raw is None else raw / 10}
 
 
-async def event(cursor):
+async def event(cursor, describe=False):
     if len(cursor) != 6 or not all(c in "0123456789abcdefABCDEF" for c in cursor):
         raise ValueError("Expected six hexadecimal digits")
     key = bytes.fromhex(cursor)
     if key == b"\x00\xff\xff":
         raise ValueError("Only standard log supported")
-    d = await query(0x8C, 14, key)
+    if describe:
+        return await described_event(key)
+    return decode_event(await query(0x8C, 14, key), key)
+
+
+def decode_event(d, key):
     if d[11:] != key:
         raise ValueError("Wrong event returned")
     if not d[0] & 32:
@@ -346,9 +383,26 @@ async def event(cursor):
     }
 
 
-async def event_text(code, restore):
+async def described_event(key):
+    record = None
+    try:
+        async with query_session() as request:
+            record = decode_event(await request(0x8C, 14, key), key)
+            if not record.get("end"):
+                record["description"] = await event_text(
+                    record["code"], record["restore"], request
+                )
+    except (ValueError, OSError, LookupError, RuntimeError):
+        if record is None or record.get("end"):
+            raise
+        record["description"] = None
+    return record
+
+
+async def event_text(code, restore, request=None):
     key = (0x8000 | (int(restore) << 10) | code).to_bytes(2, "big")
-    data = await query(0x8F, 51, key)
+    read = query if request is None else request
+    data = await read(0x8F, 51, key)
     if data[:2] != key:
         raise ValueError("Wrong event description returned")
     return data[5:].decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace").rstrip(" \0")
