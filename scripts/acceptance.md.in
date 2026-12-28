@@ -1,0 +1,45 @@
+# SATEL INTEGRA MCP · Staging checklist
+
+**Pending verification.** On failure or interruption, go straight to [cleanup](@SOURCE@/GATEWAY.md#clean-up-staging). Keep completed copies private. A successful build alone does not establish hardware or gateway compatibility.
+
+| Candidate | Value |
+| --- | --- |
+| Source | [@REVISION@](@COMMIT@) |
+| Evidence | [CI run and attempt](@RUN@) |
+| Multi-platform index | `@INDEX@` |
+
+## 1. Verify the download
+
+- [ ] Download `staging-evidence` from the linked run. In a clean extraction run `sha256sum --check --strict SHA256SUMS` before editing any file. Check both SBOMs, `image-digests.txt` and this checklist.
+- [ ] Compare the index with the run summary and the multi-platform line in `image-digests.txt`. Verify the commit of a clean checkout with `git rev-parse HEAD`. Stop on any difference. Keep the previous verified image available for rollback.
+
+## 2. Start without a panel
+
+Use a dedicated staging host and project. Follow [network and token setup](@SOURCE@/docs/http.md#1-prepare-the-network-and-token) **only through step 1**. From the checked-out repository root, use a fresh shell with no local overrides.
+
+```sh
+export SATEL_IMAGE='@PIN@'
+export SATEL_HOST= SATEL_PORT= SATEL_MODE= SATEL_KEY_FILE=
+docker compose -f compose.yaml -f compose.release.yaml config --quiet
+docker compose -f compose.yaml -f compose.release.yaml up -d --no-build
+```
+
+Once the service is ready, run the built-in HTTP check.
+
+```sh
+docker compose -f compose.yaml -f compose.release.yaml exec -T satel python - < examples/check_http.py
+```
+
+- [ ] Confirm the running image matches the pinned revision and digest. Require `unauthenticated=401`, `tools=27`, `groups=32`, `configured=false`, `panel_writes=false` and `profile_edit=false`. Stop on any mismatch.
+- [ ] Verify [gateway access](@SOURCE@/GATEWAY.md#staging-acceptance), including standard MCP, Code Mode and denied identities.
+- [ ] Verify [rotation and rollback](@SOURCE@/GATEWAY.md#staging-rotation-and-rollback). Confirm the old token fails and restore this exact candidate before the bench test.
+
+## 3. Compare reads on the isolated bench
+
+- [ ] Complete the [isolated read-only comparison](@SOURCE@/RELEASE.md#compare-reads-on-the-bench). Keep optional functions without suitable hardware marked unverified. Never weaken existing encryption.
+
+## 4. Clean up and record the decision
+
+- [ ] Always [revoke temporary access and clean up](@SOURCE@/GATEWAY.md#clean-up-staging), including on failure or interruption. If the bench is unavailable, clean up now and leave hardware acceptance pending.
+- [ ] Record results and limitations privately against this index. Keep credentials, raw replies and installation details out of GitHub.
+- [ ] Review the [release criteria](@SOURCE@/RELEASE.md#prepare-a-draft-release). If the revision or index changed, repeat acceptance. This checklist does not trigger publication.
