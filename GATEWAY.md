@@ -67,7 +67,7 @@ not an independently rebuilt or floating image. Record only non-sensitive result
    `panel_info` and `get_status` (armed_partitions) through both routes with
    the keypad. Stop on Busy. Treat any failed read as unknown.
 5. Revoke the two temporary tool grants and remove test access even if the bench
-   test fails or is interrupted. Record the revision, transport, firmware versions
+   test fails or is interrupted. Record the revision, deployed index digest, transport, firmware versions
    and pass/fail outcomes in the acceptance record. Keep credentials, hostnames,
    raw payloads, alarm states and user identities out of public issues and logs.
 

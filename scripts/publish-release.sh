@@ -11,6 +11,7 @@ mode="${2:-release}"
 case "$mode" in
   release)
     [[ "${GITHUB_EVENT_NAME:?}" == workflow_dispatch ]]
+    [[ "${ACCEPTED_INDEX:?bench-accepted staging index required}" =~ ^sha256:[0-9a-f]{64}$ ]]
     tag="v$(cat VERSION)"
     [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
     ;;
@@ -47,11 +48,22 @@ if docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1; then
 fi
 
 refs=()
+if [[ "$mode" == release ]]; then
+  # Read the accepted index by digest, never a mutable staging tag.
+  docker buildx imagetools inspect --raw "$image@$ACCEPTED_INDEX" > "$out/accepted-index.json"
+  jq -e '(.manifests | length) == 2' "$out/accepted-index.json"
+fi
 for arch in amd64 arm64; do
-  ref="$image:run-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}-$arch"
-  docker tag "mcp-satel-integra:candidate-$arch" "$ref"
-  docker push --platform "linux/$arch" "$ref" | tee "$out/push-$arch.log"
-  digest="$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size: [0-9]+[[:space:]]*$/\1/p' "$out/push-$arch.log")"
+  if [[ "$mode" == release ]]; then
+    digest="$(jq -er --arg arch "$arch" '
+      [.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch)] |
+      if length == 1 then .[0].digest else error("Expected one platform") end' "$out/accepted-index.json")"
+  else
+    ref="$image:run-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}-$arch"
+    docker tag "mcp-satel-integra:candidate-$arch" "$ref"
+    docker push --platform "linux/$arch" "$ref" | tee "$out/push-$arch.log"
+    digest="$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size: [0-9]+[[:space:]]*$/\1/p' "$out/push-$arch.log")"
+  fi
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
   config="$(cat "$root/candidate-$arch/config.digest")"
   # The registry manifest must reference the same image configuration scanned by CI.
@@ -62,9 +74,17 @@ for arch in amd64 arm64; do
   cp "$root/candidate-$arch/sbom.json" "$out/sbom-$arch.json"
 done
 
-docker buildx imagetools create --tag "$image:$tag" "${refs[@]}"
+if [[ "$mode" == release ]]; then
+  # Copy the accepted index verbatim; rebuilding an index can change its digest.
+  docker buildx imagetools create --tag "$image:$tag" "$image@$ACCEPTED_INDEX"
+else
+  docker buildx imagetools create --tag "$image:$tag" "${refs[@]}"
+fi
 index="$(docker buildx imagetools inspect "$image:$tag" | awk '/^Digest:/ { print $2 }')"
 [[ "$index" =~ ^sha256:[0-9a-f]{64}$ ]]
+if [[ "$mode" == release ]]; then
+  [[ "$index" == "$ACCEPTED_INDEX" ]]
+fi
 docker buildx imagetools inspect --raw "$image@$index" |
   jq -e --arg amd "${refs[0]#*@}" --arg arm "${refs[1]#*@}" '
     (.manifests | length) == 2 and

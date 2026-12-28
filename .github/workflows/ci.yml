@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Publish verified container images and create a draft GitHub Release
+        description: Promote the bench-accepted staging image and create a draft GitHub Release
         type: boolean
         default: false
+      accepted_index:
+        description: Bench-accepted staging index digest (sha256:...)
+        type: string
+        required: false
   push:
     branches: [main]
   schedule:
@@ -98,11 +102,33 @@ jobs:
           - {arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - name: Pull accepted staging image
+        if: github.repository == 'solarssk/mcp-satel-integra' && github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
+        env:
+          ACCEPTED_INDEX: ${{ inputs.accepted_index }}
+          ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTED_INDEX" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="ghcr.io/$GITHUB_REPOSITORY@$ACCEPTED_INDEX"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull --platform "linux/$ARCH" "$image"
+          docker tag "$image" mcp-satel-integra:ci
+          docker image inspect --platform "linux/$ARCH" mcp-satel-integra:ci |
+            jq -e --arg arch "$ARCH" --arg rev "$GITHUB_SHA" '
+              .[0] | .Architecture == $arch and .Os == "linux" and
+              .Config.Labels["org.opencontainers.image.revision"] == $rev'
       - name: Build candidate
+        if: ${{ !(github.repository == 'solarssk/mcp-satel-integra' && github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main') }}
         run: |
           docker build \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
@@ -143,7 +169,7 @@ jobs:
           mkdir candidate
           image="mcp-satel-integra:candidate-$ARCH"
           docker tag mcp-satel-integra:ci "$image"
-          docker save -o candidate/image.tar "$image"
+          docker save --platform "linux/$ARCH" -o candidate/image.tar "$image"
           bash scripts/candidate-config.sh candidate/image.tar "$ARCH" > candidate/config.digest
           cp sbom.json candidate/sbom.json
           cd candidate
@@ -269,6 +295,7 @@ jobs:
 
   codecov:
     name: Codecov
+    if: github.repository == 'solarssk/mcp-satel-integra'
     runs-on: ubuntu-latest
     needs: test
     permissions:
@@ -354,7 +381,7 @@ jobs:
     name: Sonar
     runs-on: ubuntu-latest
     needs: test
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    if: github.repository == 'solarssk/mcp-satel-integra' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -443,14 +470,17 @@ jobs:
     steps:
       - env:
           RESULTS: ${{ toJSON(needs) }}
+          UPSTREAM: ${{ github.repository == 'solarssk/mcp-satel-integra' }}
           EXTERNAL: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]') }}
         run: |
           jq -e 'to_entries | all(.value.result == "success" or
-            (.key == "sonar" and .value.result == "skipped" and env.EXTERNAL == "true"))' <<< "$RESULTS"
+            (.value.result == "skipped" and (
+              (.key == "sonar" and env.EXTERNAL == "true") or
+              ((.key == "sonar" or .key == "codecov") and env.UPSTREAM == "false"))))' <<< "$RESULTS"
 
   staging:
     name: Publish staging candidate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.repository == 'solarssk/mcp-satel-integra' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: required-ci
     permissions:
@@ -481,7 +511,7 @@ jobs:
 
   publish:
     name: Publish release
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
+    if: github.repository == 'solarssk/mcp-satel-integra' && github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: required-ci
     permissions:
@@ -495,7 +525,8 @@ jobs:
         with:
           pattern: candidate-*
           path: candidates
-      - name: Publish verified images and draft release
+      - name: Promote accepted image index and draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          ACCEPTED_INDEX: ${{ inputs.accepted_index }}
         run: bash scripts/publish-release.sh candidates

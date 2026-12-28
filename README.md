@@ -95,6 +95,7 @@ The base image is pinned to a multi-platform digest and tracked by Dependabot.
 HIGH and CRITICAL ratings block CI. Both tested images are archived with their SBOMs and checksums.
 A successful main push publishes only an immutable staging candidate and its digest/SBOM evidence.
 Use such candidates exclusively in the isolated staging procedure in [RELEASE.md](RELEASE.md).
+Stable publication requires the accepted index digest and fresh checks; it promotes the same image without rebuilding.
 Stable publication remains a separate, explicit main-branch CI run.
 To reproduce the smoke tests on a Linux Docker host:
 
