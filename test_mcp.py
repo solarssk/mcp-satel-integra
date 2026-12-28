@@ -331,11 +331,15 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             "run", "--rm", "-i", "--network", "none", "--read-only",
             "--pull=never", "mcp-satel-integra:local",
         ])
-        for name in ("claude_desktop_config.json", "copilot-mcp-config.json"):
-            config = json.loads((examples / name).read_text(encoding="utf-8"))
-            entry = config["mcpServers"]["satel"]
-            self.assertEqual(entry.pop("type", "stdio"), "stdio")
-            self.assertEqual(entry, command)
+        stdio = {"type": "stdio", **command}
+        for name, key, expected in (
+            ("claude_desktop_config.json", "mcpServers", command),
+            ("copilot-mcp-config.json", "mcpServers", stdio),
+            ("vscode/mcp.json", "servers", stdio),
+        ):
+            with self.subTest(config=name):
+                config = json.loads((examples / name).read_text(encoding="utf-8"))
+                self.assertEqual(config, {key: {"satel": expected}})
 
     def test_readme_demo(self):
         demo = subprocess.run(

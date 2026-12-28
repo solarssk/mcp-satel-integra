@@ -1,0 +1,18 @@
+{
+  "servers": {
+    "satel": {
+      "type": "stdio",
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "-i",
+        "--network",
+        "none",
+        "--read-only",
+        "--pull=never",
+        "mcp-satel-integra:local"
+      ]
+    }
+  }
+}

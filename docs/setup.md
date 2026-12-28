@@ -29,9 +29,16 @@ Start a new session and check for `satel`. [Codex MCP settings](https://develope
 
 Open **Edit Config** in the developer settings. Merge the `satel` key into `mcpServers` in `claude_desktop_config.json`. For an empty file use the [complete JSON](../examples/claude_desktop_config.json). Save valid JSON, fully quit and restart the app. [Client instructions](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
-### GitHub Copilot in VS Code
+### VS Code and GitHub Copilot
 
-Use **MCP: Add Server** from the command palette and select the Copilot user configuration. Copy `mcpServers.satel` from the [Copilot example](../examples/copilot-mcp-config.json) into `mcp-config.json`. Refresh the session and check for the server in the tools list. If the editor shows another file format, check the [configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). Keep private configuration out of the project repository.
+Pick **one** format based on the file used by your session. The two formats have different root keys.
+
+| Destination | How to add the server |
+| --- | --- |
+| VS Code profile `mcp.json` or workspace `.vscode/mcp.json` | For editor-managed configuration, open **MCP: Open User Configuration** for the profile. Merge `satel` into `servers` and keep `"type":"stdio"`. [VS Code example](../examples/vscode/mcp.json) |
+| `~/.copilot/mcp-config.json` | For Copilot CLI or the **Copilot Global** user configuration in VS Code, merge `satel` into `mcpServers`. [Copilot example](../examples/copilot-mcp-config.json) |
+
+Prefer the native Copilot configuration for new Copilot sessions where offered. Keep private settings outside project repositories. Refresh the session and check for the server in the tool list. [VS Code formats](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
 
 ### Check the client
 
@@ -97,7 +104,7 @@ Running `server.py` by itself can look like a hang. The process is waiting for M
 }
 ```
 
-For Codex, replace `args` under `[mcp_servers.satel]`. For Copilot, keep `"type":"stdio"`. With Python set `SATEL_HOST`, `SATEL_PORT` and `SATEL_MODE` in `env`. Leave `SATEL_KEY_FILE` empty in this mode. Restart the process.
+For Codex, replace `args` under `[mcp_servers.satel]`. For VS Code and Copilot, keep `"type":"stdio"`. With Python set `SATEL_HOST`, `SATEL_PORT` and `SATEL_MODE` in `env`. Leave `SATEL_KEY_FILE` empty in this mode. Restart the process.
 
 ### Verify and disconnect
 

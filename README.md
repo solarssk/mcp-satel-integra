@@ -37,7 +37,7 @@ profile_edit=false
 
 ## Ask your first question
 
-1. Choose [Codex](examples/codex.toml), [Claude Desktop](examples/claude_desktop_config.json) or [GitHub Copilot in VS Code](examples/copilot-mcp-config.json). Follow the [setup guide](docs/setup.md) to add the `satel` entry alongside your existing servers.
+1. Choose [Codex](examples/codex.toml), [Claude Desktop](examples/claude_desktop_config.json) or [VS Code and GitHub Copilot](docs/setup.md#vs-code-and-github-copilot). Follow the [setup guide](docs/setup.md) to add the `satel` entry alongside your existing servers.
 2. Restart the client or refresh its tools. Select `satel` in a new conversation and ask the following question.
 
 > Use SATEL to explain both variants of event 401 offline. Translate the labels into English. Can you tell from the code alone whether the partition is armed now?

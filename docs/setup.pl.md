@@ -29,9 +29,16 @@ W nowej sesji sprawdź obecność serwera `satel`. [Dokumentacja MCP w Codexie](
 
 W ustawieniach deweloperskich otwórz **Edit Config**. W pliku `claude_desktop_config.json` dodaj element `satel` do istniejącego obiektu `mcpServers`. Jeśli plik jest pusty, wklej [cały przykład](../examples/claude_desktop_config.json). Zapisz poprawny JSON i całkowicie zamknij aplikację, po czym otwórz ją ponownie. [Instrukcja klienta](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
-### GitHub Copilot w VS Code
+### VS Code i GitHub Copilot
 
-W palecie poleceń wybierz **MCP: Add Server** i konfigurację użytkownika Copilot. Do `mcp-config.json` przenieś wpis `mcpServers.satel` z [przykładu dla Copilota](../examples/copilot-mcp-config.json). Odśwież sesję i sprawdź serwer w narzędziach. Jeżeli edytor pokazuje inną strukturę pliku, sprawdź [format używanego klienta](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). Prywatną konfigurację trzymaj poza repozytorium projektu.
+Wybierz **jeden** format na podstawie pliku, z którego korzysta Twoja sesja. Nie przenoś całego pliku między tymi dwoma formatami.
+
+| Plik docelowy | Jak dodać serwer |
+| --- | --- |
+| `mcp.json` w profilu VS Code lub `.vscode/mcp.json` w projekcie | Dla konfiguracji zarządzanej przez edytor otwórz **MCP: Open User Configuration**. Dodaj `satel` w obiekcie `servers` i zachowaj `"type":"stdio"`. [Przykład VS Code](../examples/vscode/mcp.json) |
+| `~/.copilot/mcp-config.json` | Dla Copilot CLI lub konfiguracji użytkownika **Copilot Global** w VS Code dodaj `satel` w obiekcie `mcpServers`. [Przykład Copilota](../examples/copilot-mcp-config.json) |
+
+W nowych sesjach Copilota wybierz jego własny format, jeśli jest dostępny. Zachowaj prywatne ustawienia poza repozytorium projektu. Odśwież sesję i sprawdź obecność serwera. [Formaty VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
 
 ### Sprawdzenie klienta
 
@@ -97,7 +104,7 @@ Uruchomienie samego `server.py` może wyglądać jak zawieszenie. Proces czeka n
 }
 ```
 
-W Codexie zastąp listę `args` w sekcji `[mcp_servers.satel]`. Dla Copilota zachowaj `"type":"stdio"`. Przy uruchomieniu w Pythonie ustaw trzy zmienne `SATEL_HOST`, `SATEL_PORT` i `SATEL_MODE` w `env`. Dla tego trybu `SATEL_KEY_FILE` musi pozostać puste. Po zmianie uruchom proces ponownie.
+W Codexie zastąp listę `args` w sekcji `[mcp_servers.satel]`. Dla VS Code i Copilota zachowaj `"type":"stdio"`. Przy uruchomieniu w Pythonie ustaw trzy zmienne `SATEL_HOST`, `SATEL_PORT` i `SATEL_MODE` w `env`. Dla tego trybu `SATEL_KEY_FILE` musi pozostać puste. Po zmianie uruchom proces ponownie.
 
 ### Potwierdź odczyt i zakończ próbę
 

@@ -37,7 +37,7 @@ profile_edit=false
 
 ## Jak zadać pytanie w aplikacji
 
-1. Wybierz [Codex](examples/codex.toml), [Claude Desktop](examples/claude_desktop_config.json) albo [GitHub Copilot w VS Code](examples/copilot-mcp-config.json). [Instrukcja krok po kroku](docs/setup.pl.md) pokazuje, gdzie dodać wpis `satel`. Zachowaj pozostałe serwery.
+1. Wybierz [Codex](examples/codex.toml), [Claude Desktop](examples/claude_desktop_config.json) albo [VS Code i GitHub Copilot](docs/setup.pl.md#vs-code-i-github-copilot). [Instrukcja krok po kroku](docs/setup.pl.md) pokazuje, gdzie dodać wpis `satel`. Zachowaj pozostałe serwery.
 2. Uruchom ponownie klienta lub odśwież jego narzędzia. W nowej rozmowie wybierz serwer `satel` i wpisz poniższe pytanie.
 
 > Użyj SATEL. Wyjaśnij oba warianty zdarzenia 401 bez łączenia się z centralą. Czy z samego kodu wiadomo, czy strefa teraz czuwa?
