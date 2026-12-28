@@ -25,7 +25,7 @@ Resource selections are filters. They never restrict access to get_status.
 
 | Area | Documented capability | Implementation gate |
 |---|---|---|
-| Read inventory | 7C module version, EE extended assignments | Verify module capability bits, regional encoding and firmware |
+| Read inventory | EE extended assignments | Verify module capability bits, regional encoding and firmware |
 | Clock | 8E sets panel date and time | Read RTC first, preview drift and time zone, verify after write |
 | Users | E0–E3 identity, users and locks. E4–E7 lock changes, removal, creation and modification | Dedicated least-privilege panel account, encrypted transport, user-specific authorization and read-back |
 | Credentials | E8–EA credentials and codes | Keep secrets outside prompts, tool arguments, logs and tool results |
