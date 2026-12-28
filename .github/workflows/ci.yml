@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.14"
@@ -33,24 +34,7 @@ jobs:
       - name: Test wire protocol and MCP transports
         run: |
           SATEL_KEY_FILE=/synthetic/fixture coverage run -m pytest -v --junitxml=junit.xml
-          coverage xml
-          coverage lcov -o coverage.lcov
           coverage report --show-missing --fail-under=100
-          {
-            echo '### Python coverage (coverage.py)'
-            echo '~~~'
-            coverage report --show-missing
-            echo '~~~'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: python-reports
-          if-no-files-found: error
-          overwrite: true
-          path: |
-            coverage.xml
-            coverage.lcov
-            junit.xml
       - run: docker compose config --quiet
       - run: docker compose -f compose.yaml -f compose.encrypted.yaml config --quiet
       - name: Check Compose transport settings
@@ -66,6 +50,44 @@ jobs:
             jq -e '.services.satel.environment | .SATEL_MODE == "encrypted" and .SATEL_KEY_FILE == "/run/secrets/ethm_key"'
           docker compose -f compose.yaml -f compose.release.yaml -f compose.encrypted.yaml config --format json |
             jq -e '.services.satel | .image == "ghcr.io/solarssk/mcp-satel-integra:fixture" and .build == null and (.ports // [] | length == 0) and .environment.SATEL_MODE == "encrypted"'
+      - name: Export coverage for the exact report revision
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          # Keep the merge-result tests above. Measure the exact PR head separately.
+          if [[ "$(git rev-parse HEAD)" != "$REVISION" ]]; then
+            git checkout --detach "$REVISION"
+            python -m pip install -r requirements.txt
+            coverage erase
+            SATEL_KEY_FILE=/synthetic/fixture coverage run -m pytest -v --junitxml=junit.xml
+          fi
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          report_tree="$(git rev-parse HEAD^{tree})"
+          coverage xml
+          coverage lcov -o coverage.lcov
+          coverage report --show-missing --fail-under=100
+          printf '%s\n' "$REVISION" "$report_tree" > coverage-revision.txt
+          sha256sum coverage.xml coverage.lcov junit.xml > coverage-reports.sha256
+          {
+            echo '### Python coverage (coverage.py)'
+            echo "Revision: $REVISION"
+            echo '~~~'
+            coverage report --show-missing
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-reports
+          if-no-files-found: error
+          overwrite: true
+          path: |
+            coverage.xml
+            coverage.lcov
+            junit.xml
+            coverage-revision.txt
+            coverage-reports.sha256
+
   image:
     name: Container (${{ matrix.arch }})
     strategy:
@@ -256,9 +278,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-reports
+      - name: Verify the report revision and checksums
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse HEAD^{tree})")
+          sha256sum coverage.xml coverage.lcov junit.xml > "$RUNNER_TEMP/coverage-reports.sha256"
+          cmp coverage-reports.sha256 "$RUNNER_TEMP/coverage-reports.sha256"
       - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         env:
           USE_OIDC: ${{ secrets.CODECOV_TOKEN == '' }}
@@ -302,6 +335,7 @@ jobs:
                 jq -e --arg rev "$REVISION" '.commitid == $rev and .totals.coverage != null' "$report" >/dev/null; then
               jq '.totals' "$report"
               jq -e '(.totals.coverage | tonumber) == 100' "$report"
+              echo 'Codecov processed the exact revision at 100%.' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           done
@@ -314,6 +348,7 @@ jobs:
             fi
           fi
           echo "::warning::Codecov accepted the upload but has no processed totals for $REVISION."
+          echo "Codecov coverage is unconfirmed for $REVISION (upload accepted; processing pending). See issue #26." >> "$GITHUB_STEP_SUMMARY"
 
   sonar:
     name: Sonar
@@ -325,9 +360,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-reports
+      - name: Verify the report revision and checksums
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse HEAD^{tree})")
+          sha256sum coverage.xml coverage.lcov junit.xml > "$RUNNER_TEMP/coverage-reports.sha256"
+          cmp coverage-reports.sha256 "$RUNNER_TEMP/coverage-reports.sha256"
       - name: Check SonarCloud configuration
         env:
           HAS_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
