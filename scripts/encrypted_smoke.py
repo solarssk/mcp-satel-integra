@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import secrets
 import sqlite3
-import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
