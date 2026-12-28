@@ -39,21 +39,41 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(decoder.feed(byte))
         self.assertEqual(decoder.feed(wire[-1]), bytes([254, 254]))
 
+    async def test_inventory(self):
+        for model, count in [(0, 24), (3, 128), (72, 256), (255, None)]:
+            data = bytes([model]) + b"12320230101" + bytes([1, 255])
+            with patch.object(panel, "query", AsyncMock(side_effect=[data, b"20520250101\x01"])):
+                info = await server.panel_info(include_module=True)
+                self.assertEqual(info["max_zones"], count)
+                self.assertEqual(info["module"]["firmware"], "205")
+                self.assertTrue(info["module"]["extended_masks"])
+
+    async def test_extended_rejected(self):
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(14))) as query:
+            with self.assertRaisesRegex(ValueError, "Panel"):
+                await panel.status("outputs", True)
+            query.assert_awaited_once_with(0x7E, 14)
+        with patch.object(panel, "query", AsyncMock(side_effect=[bytes([72]) + bytes(13), bytes(12)])):
+            with self.assertRaisesRegex(ValueError, "Module"):
+                await panel.device("zone", 256)
+
     async def test_extended_status(self):
-        with patch.object(panel, "query", AsyncMock(return_value=bytes(31) + b"\x80")) as query:
+        with patch.object(panel, "query", AsyncMock(side_effect=[bytes([72]) + bytes(13), bytes(11) + b"\x01", bytes(31) + b"\x80"])) as query:
             report = await server.get_status("outputs", True)
             self.assertEqual(report["active"], [256])
-            query.assert_awaited_once_with(0x17, 32, b"\x00")
+            query.assert_awaited_with(0x17, 32, b"\x00")
         with self.assertRaisesRegex(ValueError, "Extended"):
             await server.get_status("doors", True)
 
     async def test_device_address(self):
         data = bytes([1, 0, 7]) + "Łazienka".encode("cp1250").ljust(16)
         with patch.dict(os.environ, SATEL_ENCODING="cp1250"), patch.object(
-            panel, "query", AsyncMock(return_value=data)
+            panel, "query", AsyncMock(side_effect=[
+                bytes([72]) + bytes(13), bytes(11) + b"\x01", data, data
+            ])
         ) as query:
             result = await server.get_device("zone", 256)
-            query.assert_awaited_once_with(0xEE, 19, bytes([1, 0]))
+            query.assert_awaited_with(0xEE, 19, bytes([1, 0]))
             self.assertEqual(result["name"], "Łazienka")
             with self.assertRaisesRegex(ValueError, "Wrong device"):
                 await server.get_device("zone", 2)

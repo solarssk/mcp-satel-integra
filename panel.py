@@ -155,10 +155,50 @@ def bits(data):
     return [i + 1 for i in range(len(data) * 8) if data[i // 8] & (1 << (i % 8))]
 
 
+# Type code -> physical resource limits (zones/outputs, partitions).
+LIMITS = {
+    0: (24, 4), 1: (32, 16), 2: (64, 32), 3: (128, 32), 4: (128, 32),
+    66: (64, 32), 67: (128, 32), 72: (256, 32), 132: (128, 32),
+}
+
+
+async def inventory():
+    data = await query(0x7E, 14)
+    width, partitions = LIMITS.get(data[0], (None, None))
+    return {
+        "model_code": data[0],
+        "firmware": data[1:4].decode("ascii"),
+        "build_date": data[4:12].decode("ascii"),
+        "language": data[12],
+        "saved": data[13] == 255,
+        "max_zones": width,
+        "max_outputs": width,
+        "max_partitions": partitions,
+    }
+
+
+async def module_info():
+    data = await query(0x7C, 12)
+    return {
+        "firmware": data[:3].decode("ascii"),
+        "build_date": data[3:11].decode("ascii"),
+        "extended_masks": bool(data[11] & 1),
+    }
+
+
+async def require_extended():
+    if (await inventory())["max_zones"] != 256:
+        raise ValueError("Panel does not advertise 256 resources")
+    if not (await module_info())["extended_masks"]:
+        raise ValueError("Module does not advertise 32-byte masks")
+
+
 async def status(group, extended=False):
     cmd, size = MAPS[group]
     if extended and size != 16:
         raise ValueError("Extended mode applies to zones and outputs only")
+    if extended:
+        await require_extended()
     data = await query(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
     return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
@@ -167,6 +207,8 @@ async def device(kind, number):
     code, maximum = DEVICES[kind]
     if not 1 <= number <= maximum:
         raise ValueError("Invalid device number")
+    if number > 128:
+        await require_extended()
     key = bytes([code, number % 256])
     data = await query(0xEE, 19, key)
     if data[:2] != key:
