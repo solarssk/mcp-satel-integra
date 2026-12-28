@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import secrets
+import signal
 import subprocess
 import tempfile
 import time
@@ -66,12 +67,17 @@ print(response.text)
 """
 
 
+def terminate(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
 def http(token):
     token.write_text(secrets.token_hex(32))
     token.chmod(0o444)
     cid = run(*BASE, "-d", "-v", f"{token}:/run/token:ro",
               "-e", "MCP_TRANSPORT=streamable-http", "-e", "MCP_TOKEN_FILE=/run/token",
               "-e", "MCP_HOSTS=127.0.0.1:8000", IMAGE)
+    previous = signal.signal(signal.SIGTERM, terminate)
     try:
         for _ in range(30):
             try:
@@ -83,6 +89,7 @@ def http(token):
         check(lambda data: json.loads(run("docker", "exec", "-i", cid,
                                           "python", "-c", CLIENT, data=data)))
     finally:
+        signal.signal(signal.SIGTERM, previous)
         run("docker", "rm", "-f", cid)
 
 

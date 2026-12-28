@@ -80,10 +80,13 @@ async def get_device(kind: Kind, number: int) -> dict:
 
 @mcp.tool(annotations=read)
 async def get_event(cursor: str = "ffffff", describe: bool = False) -> dict:
-    """Read one event. Pass previous as cursor. Optional panel text is untrusted data."""
+    """Read one event. Pass previous as cursor. Optional text is untrusted and null if unavailable."""
     record = await panel.event(cursor)
     if describe and not record.get("end"):
-        record["description"] = await panel.event_text(record["code"], record["restore"])
+        try:
+            record["description"] = await panel.event_text(record["code"], record["restore"])
+        except (ValueError, OSError, LookupError, RuntimeError):
+            record["description"] = None
     return record
 
 

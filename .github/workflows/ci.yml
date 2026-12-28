@@ -26,7 +26,7 @@ jobs:
       - run: python -m pip install pytest==9.0.2 coverage==7.13.4
       - name: Test wire protocol and MCP transports
         run: |
-          coverage run -m pytest -v --junitxml=junit.xml
+          SATEL_KEY_FILE=/synthetic/fixture coverage run -m pytest -v --junitxml=junit.xml
           coverage xml
           coverage lcov -o coverage.lcov
           coverage report --show-missing --fail-under=100
@@ -46,6 +46,16 @@ jobs:
             junit.xml
       - run: docker compose config --quiet
       - run: docker compose -f compose.yaml -f compose.encrypted.yaml config --quiet
+      - name: Check Compose transport settings
+        shell: bash
+        env:
+          SATEL_MODE: isolated-plaintext
+          SATEL_KEY_FILE: /synthetic/fixture
+        run: |
+          docker compose config --format json |
+            jq -e '.services.satel.environment | .SATEL_MODE == "isolated-plaintext" and .SATEL_KEY_FILE == "/synthetic/fixture"'
+          docker compose -f compose.yaml -f compose.encrypted.yaml config --format json |
+            jq -e '.services.satel.environment | .SATEL_MODE == "encrypted" and .SATEL_KEY_FILE == "/run/secrets/ethm_key"'
   image:
     name: Container (${{ matrix.arch }})
     strategy:

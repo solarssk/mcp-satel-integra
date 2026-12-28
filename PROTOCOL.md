@@ -10,7 +10,7 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 | get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support before each such operation. Capacity does not equal configured count |
 | get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
 | get_troubles | 1B–1F | Raw set bits from five blocks. Part 1 also names selected supply, battery, clock and memory faults. Unmapped bits remain explicit |
-| get_event | 8C, optionally 8F | Use describe=true for panel-localized text. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
+| get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
 
 ## Profile storage

@@ -62,7 +62,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             with (
                 patch.dict(
                     os.environ,
-                    SATEL_MODE="isolated-plaintext",
+                    SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
                     SATEL_HOST="panel.invalid",
                     SATEL_PORT="7094",
                 ),

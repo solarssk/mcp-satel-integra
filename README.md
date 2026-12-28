@@ -103,6 +103,8 @@ other integration client. Keep encryption enabled.
 
 Before upgrading, stop the service and back up the profiles volume privately.
 For rollback, rebuild the last verified checkout with the same Compose overlays,
-restore the matching profile backup if required and verify capabilities. Avoid
-down -v. If the panel connection is busy, stop this service, let the existing
+restore the matching profile backup if required and verify capabilities.
+Before restoring traffic to a panel-backed service, call panel_info through the
+authenticated gateway and confirm the expected panel responds. If that fails,
+keep traffic paused and check the key mount and ETHM connection. Avoid down -v. If the panel connection is busy, stop this service, let the existing
 client reconnect and compare its status with the keypad before trying again.

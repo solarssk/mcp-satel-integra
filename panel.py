@@ -1,6 +1,7 @@
 """Small bounded client for the documented integration channel."""
 
 import asyncio
+from contextlib import suppress
 import os
 from pathlib import Path
 
@@ -176,7 +177,8 @@ async def exchange(host, port, handler, command, size, args):
         return await receive(reader, command, size)
     finally:
         writer.close()
-        await writer.wait_closed()
+        with suppress(OSError):
+            await writer.wait_closed()
 
 
 def bits(data):
