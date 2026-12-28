@@ -19,6 +19,32 @@ headers, and authenticates separately to the upstream. The ETHM connection is mo
 | Synthetic armed partitions | Both routes report IDs 1 and 10 |
 | Busy, result frame, interrupted reply, offline or timeout | MCP tool error without a status payload or private endpoint |
 
+## Cloudflare private-origin preflight
+
+Cloudflare MCP Portal supports a separate upstream Bearer credential. Register
+the Streamable HTTP endpoint with that credential, independently of portal
+user authentication. Use an authenticated TLS origin for normal deployments.
+For a private tunnel, select an origin address reachable from every eligible
+tunnel connector; a Docker bridge address reachable on only one host is not
+a reliable multi-connector origin. Scope the Gateway network allow rule to
+the MCP Portal on-ramp and the exact private destination and port, then deny
+other remote access to the origin. Do not publish an internet-facing port or
+relax the backend's Host, Origin or bearer checks.
+
+Synchronize the server before attaching it to a portal. Expect status
+`ready` and eight read-only tools with profile editing disabled. In the
+restricted staging portal, expose only `capabilities` first. Refresh or
+reconnect the MCP client if its existing session does not discover newly
+authorized tools. A successful upstream synchronization is not evidence
+that the current client's Code Mode invocation or excluded-identity test
+has passed.
+
+See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) for
+deployment evidence. A hardware-disabled instance successfully synchronized
+all eight tools using the native Cloudflare Bearer configuration and scoped
+private routing. The initial Docker-bridge origin timed out; this later
+success does not independently establish a single cause of the timeout.
+
 ## Staging acceptance
 
 The offline fixture does not exercise Cloudflare Access, Code Mode or a physical panel.
