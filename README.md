@@ -91,6 +91,7 @@ See [gateway verification](GATEWAY.md) for the offline test and staging checklis
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
+The base image is pinned to a multi-platform digest and tracked by Dependabot.
 HIGH and CRITICAL ratings block CI. Both tested images are archived with their SBOMs and checksums.
 Publication is a separate, explicit main-branch CI run described in [RELEASE.md](RELEASE.md).
 To reproduce the smoke tests on a Linux Docker host:
