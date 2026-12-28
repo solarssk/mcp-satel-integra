@@ -6,7 +6,14 @@ from datetime import datetime
 import os
 from pathlib import Path
 
+from satel_integra.const import (
+    FRAME_END,
+    FRAME_SPECIAL_BYTES,
+    FRAME_SPECIAL_BYTES_REPLACEMENT,
+    FRAME_START,
+)
 from satel_integra.encryption import EncryptedCommunicationHandler
+from satel_integra.utils import checksum
 
 MAPS = {
     "violations": (0x00, 16),
@@ -53,16 +60,14 @@ lock = asyncio.Lock()
 
 
 def crc(data):
-    value = 0x147A
-    for byte in data:
-        value = (((value << 1) | (value >> 15)) & 65535) ^ 65535
-        value = (value + (value >> 8) + byte) & 65535
-    return value.to_bytes(2, "big")
+    return checksum(data).to_bytes(2, "big")
 
 
 def frame(data):
-    body = (data + crc(data)).replace(b"\xfe", b"\xfe\xf0")
-    return b"\xfe\xfe" + body + b"\xfe\r"
+    body = (data + crc(data)).replace(
+        FRAME_SPECIAL_BYTES, FRAME_SPECIAL_BYTES_REPLACEMENT
+    )
+    return FRAME_START + body + FRAME_END
 
 
 def matching_response(body, command, size):
