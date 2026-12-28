@@ -68,7 +68,9 @@ Use `explain_code` without any ETHM connection. For example, send
 `{"domain":"event","code":401}`. The two entries distinguish disarming
 (`restore=false`) from arming (`restore=true`). Pass the exact flag to select
 one. The other domains are `zone`, `output`, `partition`, `expander`, `keypad`,
-`model` and `language`. The latter returns the SATEL version identifier.
+`model`, `language` (SATEL version identifier) and `result` (numeric EF response).
+For instance, `{"domain":"result","code":255}` explains an acknowledgement
+without contacting the panel or assuming the operation completed.
 
 For a human-facing report, set `explain=true`. The response adds a local Polish
 `meaning` alongside the original values. No additional panel requests are made.

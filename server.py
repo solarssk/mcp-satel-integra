@@ -63,7 +63,7 @@ Group = Literal[
     "partition_warning_alarms",
 ]
 Kind = Literal["partition", "zone", "output", "timer", "object", "expander", "keypad"]
-Domain = Literal["event", "zone", "output", "partition", "expander", "keypad", "model", "language"]
+Domain = Literal["event", "zone", "output", "partition", "expander", "keypad", "model", "language", "result"]
 
 
 async def read_panel(operation, *args):

@@ -27,22 +27,25 @@ The existing group names retain their meanings. Discover the supported report na
 
 ## Explanation sources and limits
 
-The local catalog targets **INTEGRA 1.21**, with separate domains and original
+The local catalog uses **INTEGRA 1.21** as a baseline, with separate domains and original
 Polish summaries. The reference revision is a decoding baseline, not a claim
 that every module implements every command. See the SATEL
 [integration specification (2023-02-22)](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf),
 [INTEGRA programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_p_pl_ab51eec3.pdf) and
-[INTEGRA Plus programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_plus_p_pl_a102ece7.pdf).
+[INTEGRA Plus programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_plus_p_pl_a102ece7.pdf). The later
+[Plus 1.25 manual, 03/26, §5.3.5 and §6.2](https://www.satel.pl/api/download/manuals/12916)
+([reference copy](https://www.scribd.com/document/1100272049/INTEGRA-64-Plus-INTEGRA-128-Plus-INTEGRA-256-Plus-programming-PL-12916-pdf)) adds output 123.
 
 | Domain | Source | Decoding rule |
 | --- | --- | --- |
 | Inventory | 7E, Appendix 5 | 9 panel codes and 32 country/language version identifiers. UN is universal. |
 | Status | Part 1, commands 00–08, 0A–19 and 25–2B | All 32 exposed reports. Count is the number of set IDs. Alarm memory describes the past. |
 | System | 1A | The trouble indicator and the trouble memory option are independent flags. Grade 2/3 is an option, not certification. |
-| Device | EE, both programming manuals §4.3.5 and §5.2 | 98 zone reactions (0–97) and 123 output functions (0–122). Functions 121 and 122 are documented for Plus. Zero is meaningful in both domains. |
+| Device | EE, both programming manuals §4.3.5 and §5.2 | 98 zone reactions (0–97) and 124 output functions (0–123). Functions 121 and 122 are documented for Plus, and 123 for Plus 1.25. Zero is meaningful in both domains. |
 | Partition | EE options and programming §4.2.3 | Only type 1 is explicitly numbered in these option definitions. Other type IDs remain raw. Timer and object function bytes have no assigned local label. |
 | Bus | EE type 3 | Use protocol device IDs 129–192 for expanders, 193–210 for keypad bus devices. The dictionaries have 28 and 12 types respectively. IDs include virtual keypads. Model-specific availability is not inferred. |
 | Events | 8C, 8F and Appendices 1–3 | 383 documented (code, R) pairs over 258 numbers, 8 classes and 19 description kinds. Missing pairs yield null. |
+| Result | EF, page 20 | Offline only. 0xFF acknowledges receipt. Only 0x00 reports success. 0x80–0x8F share the documented general error. |
 | Faults | Part 1, pages 7–10, commands 1B–24 | Use block, history selection and bit position together. Device-dependent flags list alternatives. |
 
 On `get_device`, `details=true` selects **one** alternate EE request. Type 5

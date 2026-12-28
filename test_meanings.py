@@ -24,7 +24,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(set(catalog.MODELS), set(panel.LIMITS))
         self.assertEqual(set(catalog.LANGUAGES), set(range(31)) | {255})
         self.assertEqual(set(catalog.ZONES), set(range(98)))
-        self.assertEqual(set(catalog.OUTPUTS), set(range(123)))
+        self.assertEqual(set(catalog.OUTPUTS), set(range(124)))
         self.assertEqual(set(catalog.EXPANDERS), set(range(1, 29)))
         self.assertEqual(set(catalog.KEYPADS), {*range(1, 7), 8, 10, 12, 14, 15, 16})
         self.assertEqual(set(catalog.GROUPS), set(panel.MAPS))
@@ -32,7 +32,7 @@ class CatalogueTests(unittest.TestCase):
             for code, label in mapping.items():
                 self.assertTrue(label.strip())
                 self.assertEqual(server.explain_code(domain, code)["label"], label)
-        for domain, code in (("zone", 98), ("output", 123), ("keypad", 7), ("model", 255)):
+        for domain, code in (("zone", 98), ("output", 124), ("keypad", 7), ("model", 255)):
             self.assertIsNone(server.explain_code(domain, code)["label"])
         for domain, code, flag in (("event", -1, None), ("event", 1024, True),
                                    ("zone", 0, False), ("output", 256, None)):
@@ -53,6 +53,12 @@ class CatalogueTests(unittest.TestCase):
                 self.assertEqual(item["context_code"], kind)
                 self.assertEqual(item["context"], catalog.CONTEXTS[kind])
                 self.assertEqual(item["restore"], flag)
+
+    def test_result_acknowledgement_is_not_success(self):
+        self.assertIn("do przetworzenia", server.explain_code("result", 255)["label"])
+        self.assertIn("poprawnie", server.explain_code("result", 0)["label"])
+        self.assertEqual(len(catalog.RESULTS), 28)
+        self.assertIsNone(server.explain_code("result", 0x90)["label"])
 
     def test_restore_changes_meaning_by_code(self):
         for code, first, second in (
@@ -82,6 +88,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(meanings.source(12, 128, 1)["number_if_256_plus"], 256)
         self.assertIsNone(meanings.source(1, 128, 2)["number"])
         self.assertEqual(meanings.source(11, 2, 0)["bus"], "DT2")
+        self.assertEqual(meanings.source(11, 130, 0)["address"], 1)
         self.assertEqual(meanings.source(15, 4, 0)["number"], 4)
         for kind in (30, 31, 32, None):
             self.assertIsNone(meanings.source(kind, 10, 0))
@@ -110,6 +117,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server.explain_code("keypad", 5)["label"], "ETHM-1")
         self.assertIn("wejścia", server.explain_code("zone", 0)["label"])
         self.assertIn("nieużywane", server.explain_code("output", 0)["label"])
+        self.assertIn("Plus 1.25", server.explain_code("output", 123)["label"])
 
     async def test_reject_out_of_range_devices_and_bad_responses(self):
         with mock_query(AsyncMock()) as query:

@@ -12,6 +12,7 @@ FUNCTIONS = {
     "partition": {1: "Strefa z blokadą czasową"},
     "model": catalog.MODELS,
     "language": catalog.LANGUAGES,
+    "result": catalog.RESULTS,
 }
 KINDS = {
     "zone": "Wejście", "output": "Wyjście", "partition": "Strefa",
@@ -100,6 +101,8 @@ def source(kind, number, extension):
     if kind in (1, 4, 12, 13):
         return resource_source(kind, number, extension)
     if kind == 11:
+        if 129 <= number <= 192:
+            return {"role": "Ekspander", "address": number - 129}
         return {"role": "Magistrala", "bus": {0: "DTM", 1: "DT1", 2: "DT2"}.get(number)}
     if kind == 15:
         return {"role": "Timer", "number": number}

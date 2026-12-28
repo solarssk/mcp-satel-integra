@@ -1,4 +1,4 @@
-"""Polish explanations for the documented INTEGRA 1.21 codes. See PROTOCOL.md."""
+"""Polish explanations for versioned INTEGRA codes. See PROTOCOL.md."""
 
 # Integration protocol 2023-02-22, command 7E and Appendix 5 (country/version codes).
 MODELS = {
@@ -16,15 +16,15 @@ LANGUAGES = {
 
 # INTEGRA and INTEGRA Plus programming manuals, 11/22, sections 4.3.5 and 5.2.
 ZONES = {
-    0: "Droga wejścia i wyjścia z opóźnieniem",
+    0: "Droga wejścia i wyjścia. Rozpoczyna czas na wejście lub rejestruje wyjście podczas odliczania.",
     1: "Rozpoczyna odliczanie czasu na wejście",
-    2: "Opóźniona reakcja z sygnalizacją odliczania",
-    3: "Wewnętrzne wejście z warunkowym opóźnieniem",
+    2: "Opóźniona reakcja z opcjonalną sygnalizacją odliczania",
+    3: "Wejście wewnętrzne. Bez aktywnego opóźnienia reaguje natychmiast.",
     4: "Ochrona obwodu także podczas czasu na wyjście",
     5: "Natychmiastowa reakcja po naruszeniu",
     6: "Rejestruje opuszczenie strefy w czasie na wyjście",
-    7: "Reakcja cicha lub głośna zależnie od czuwania",
-    8: "Ochrona zewnętrzna z weryfikacją",
+    7: "Poza czuwaniem sygnalizacja w manipulatorze i na wybranych wyjściach. W czuwaniu reakcja natychmiastowa.",
+    8: "Ochrona zewnętrzna. Przy ustawionym czasie obserwacji alarm wywołuje drugie naruszenie w tym czasie.",
     9: "Całodobowa kontrola sabotażu",
     10: "Całodobowa ochrona przed wibracjami",
     11: "Całodobowa ochrona bankomatu",
@@ -101,7 +101,7 @@ ZONES = {
     82: "Przełączanie czuwania",
     83: "Kasowanie alarmu",
     84: "Rejestracja obchodu wartownika",
-    85: "Warunkowa droga wejścia i wyjścia",
+    85: "Droga wejścia i wyjścia. Jeśli system nie zarejestruje wyjścia, reakcja będzie natychmiastowa.",
     86: "Droga wejścia i wyjścia z zakończeniem czasu na wyjście",
     87: "Wyjście kończące odliczanie przy powrocie do normy",
     88: "Całodobowa ochrona włamaniowa",
@@ -240,6 +240,8 @@ OUTPUTS = {
     120: "Termostat sterujący według temperatury",
     121: "Czasowa sygnalizacja maskowania czujki 3EOL (Plus)",
     122: "Wskaźnik maskowania czujki 3EOL (Plus)",
+    # INTEGRA Plus programming manual 03/26, section 6.2.
+    123: "Sterowanie zamkiem przez moduł kontroli dostępu (Plus 1.25)",
 }
 
 # Command EE. The same type byte has different meanings on each bus.
@@ -293,6 +295,23 @@ GROUPS = {
     "partition_warning_alarms": ("partition", "Strefy z alarmem ostrzegawczym"),
 }
 
+# Command EF. An acknowledgement alone does not confirm completion.
+RESULTS = {
+    0x00: "Operacja zakończona poprawnie",
+    0x01: "Nie rozpoznano hasła użytkownika",
+    0x02: "Brak uprawnień",
+    0x03: "Wybrany użytkownik nie istnieje",
+    0x04: "Wybrany użytkownik już istnieje",
+    0x05: "Hasło błędne lub już używane",
+    0x06: "Hasło telefoniczne jest już używane",
+    0x07: "Podano dotychczasowe hasło",
+    0x08: "Inny błąd",
+    0x11: "Nie można włączyć czuwania w zwykłym trybie. Dostępny tryb wymuszony.",
+    0x12: "Nie można włączyć czuwania",
+    **dict.fromkeys(range(0x80, 0x90), "Pozostałe błędy z grupy 0x8x"),
+    0xFF: "Przyjęto polecenie do przetworzenia. Brak potwierdzenia wykonania.",
+}
+
 # Command 8C and Appendix 2. Context fields are overloaded by description kind.
 CATEGORIES = (
     "Alarmy wejść i sabotaże", "Alarmy stref i ekspanderów",
@@ -322,12 +341,22 @@ CONTEXTS = {
     32: "Strefa i wejście lub wyjście ABAX",
 }
 
+# Shared event messages have distinct source contexts in different records.
+VOICE_STOPPED = "Przerwano powiadamianie głosowe"
+CODE_CHANGED = "Zmiana hasła użytkownika"
+CODE_BREAK_ATTEMPT = "Próba złamania hasła"
+CODE_BROKEN = "Złamano hasło użytkownika"
+GUARD_ROUND = "Odnotowano obchód wartownika"
+USER_ACCESS = "Dostęp użytkownika"
+USER_EXIT = "Wyjście użytkownika"
+EXIT_TIMER_STARTED = "Rozpoczęto odliczanie czasu na wyjście"
+
 # Appendix 1. (10-bit event number, R) -> (long description kind, Polish explanation).
 EVENTS = {
-    (1, False): (6, "Przerwano powiadamianie głosowe"),
-    (2, False): (3, "Zmiana hasła użytkownika"),
-    (2, True): (3, "Zmiana hasła użytkownika"),
-    (3, False): (6, "Zmiana hasła użytkownika"),
+    (1, False): (6, VOICE_STOPPED),
+    (2, False): (3, CODE_CHANGED),
+    (2, True): (3, CODE_CHANGED),
+    (3, False): (6, CODE_CHANGED),
     (4, False): (6, "Blokada wejść"),
     (5, False): (6, "Reset wejść"),
     (6, False): (6, "Zmieniono opcje"),
@@ -339,8 +368,8 @@ EVENTS = {
     (11, False): (6, "Zmieniono dane użytkownika"),
     (12, False): (6, "Usuwanie użytkownika"),
     (13, False): (6, "Usunięto użytkownika"),
-    (14, False): (6, "Próba złamania hasła"),
-    (15, False): (6, "Złamano hasło użytkownika"),
+    (14, False): (6, CODE_BREAK_ATTEMPT),
+    (15, False): (6, CODE_BROKEN),
     (16, False): (6, "Dodawanie administratora"),
     (17, False): (6, "Edycja administratora"),
     (18, False): (6, "Usuwanie administratora"),
@@ -352,10 +381,10 @@ EVENTS = {
     (23, False): (6, "Test połączenia ze stacją 2A"),
     (24, False): (6, "Test połączenia ze stacją 2B"),
     (26, False): (2, "Zezwolono na dostęp do bankomatu"),
-    (27, False): (3, "Próba złamania hasła"),
-    (27, True): (3, "Próba złamania hasła"),
-    (28, False): (3, "Złamano hasło użytkownika"),
-    (28, True): (3, "Złamano hasło użytkownika"),
+    (27, False): (3, CODE_BREAK_ATTEMPT),
+    (27, True): (3, CODE_BREAK_ATTEMPT),
+    (28, False): (3, CODE_BROKEN),
+    (28, True): (3, CODE_BROKEN),
     (29, False): (7, "Automatycznie usunięto użytkownika czasowego"),
     (30, False): (0, "Automatycznie zablokowano dostęp serwisu"),
     (31, False): (0, "Zaktualizowano oprogramowanie centrali"),
@@ -364,13 +393,13 @@ EVENTS = {
     (34, False): (0, "Uruchomiono STARTER z użyciem zworki RESET"),
     (36, False): (7, "Usunięto pojedynczego użytkownika"),
     (37, False): (2, "Podano pierwsze hasło"),
-    (38, False): (3, "Przerwano powiadamianie głosowe"),
-    (38, True): (3, "Przerwano powiadamianie głosowe"),
+    (38, False): (3, VOICE_STOPPED),
+    (38, True): (3, VOICE_STOPPED),
     (39, False): (1, "Czujki wibracyjne przeszły test"),
     (40, False): (6, "Zmieniono prefiks"),
     (41, False): (0, "Przejście na czas letni"),
     (42, False): (0, "Przejście na czas zimowy"),
-    (43, False): (6, "Odnotowano obchód wartownika"),
+    (43, False): (6, GUARD_ROUND),
     (44, False): (5, "Minął czas ważności pierwszego hasła"),
     (45, False): (2, "Anulowano pierwsze hasło"),
     (46, False): (7, "Rozpoczęto sterowanie przez telefon"),
@@ -396,16 +425,16 @@ EVENTS = {
     (60, False): (30, "Rozpoczęto sesję HTTP przez GSM"),
     (60, True): (30, "Zakończono sesję HTTP przez GSM"),
     (61, False): (30, "Nie udało się rozpocząć sesji HTTP przez GSM"),
-    (62, False): (6, "Dostęp użytkownika"),
-    (63, False): (6, "Wyjście użytkownika"),
+    (62, False): (6, USER_ACCESS),
+    (63, False): (6, USER_EXIT),
     (64, False): (4, "Czasowo zablokowano manipulator"),
     (65, False): (4, "Czasowo zablokowano czytnik"),
     (66, False): (1, "Włączono czuwanie bez wewnętrznych wejść"),
     (67, False): (1, "Włączono czuwanie bez wewnętrznych wejść i bez opóźnienia"),
     (68, False): (0, "Ustawiono zegar centrali"),
     (69, False): (6, "Skasowano pamięć awarii"),
-    (70, False): (6, "Użytkownik zalogował się"),
-    (71, False): (6, "Użytkownik wylogował się"),
+    (70, False): (6, "Logowanie użytkownika"),
+    (71, False): (6, "Wylogowanie użytkownika"),
     (72, False): (6, "Otwarto drzwi z manipulatora LCD"),
     (73, False): (13, "Otwarto drzwi"),
     (74, False): (6, "Przywrócono system"),
@@ -422,8 +451,8 @@ EVENTS = {
     (84, False): (1, "Alarm sabotażu czytnika zbliżeniowego"),
     (84, True): (1, "Czytnik zbliżeniowy wrócił do normy"),
     (85, False): (4, "Otwarcie drzwi bez uprawnień"),
-    (86, False): (3, "Wyjście użytkownika"),
-    (86, True): (3, "Wyjście użytkownika"),
+    (86, False): (3, USER_EXIT),
+    (86, True): (3, USER_EXIT),
     (87, False): (2, "Czasowa blokada strefy"),
     (88, False): (4, "Błąd modułu komunikacyjnego"),
     (88, True): (4, "Moduł komunikacyjny wrócił do normy"),
@@ -468,7 +497,7 @@ EVENTS = {
     (117, False): (1, "Alarm po wykryciu płomienia"),
     (117, True): (1, "Czujka płomienia wróciła do normy"),
     (120, False): (1, "Alarm napadowy z klawiatury"),
-    (121, False): (2, "Alarm wymuszony użyciem hasła pod przymusem"),
+    (121, False): (2, "Alarm działania pod przymusem"),
     (122, False): (1, "Cichy alarm napadowy"),
     (122, True): (1, "Wejście cichego napadu wróciło do normy"),
     (123, False): (1, "Głośny alarm napadowy"),
@@ -594,16 +623,16 @@ EVENTS = {
     (413, False): (0, "Nieudana próba zdalnego programowania"),
     (421, False): (3, "Odmowa dostępu"),
     (421, True): (3, "Odmowa dostępu"),
-    (422, False): (3, "Dostęp użytkownika"),
-    (422, True): (3, "Dostęp użytkownika"),
+    (422, False): (3, USER_ACCESS),
+    (422, True): (3, USER_ACCESS),
     (423, False): (1, "Alarm po otwarciu drzwi w czuwającej strefie"),
     (441, True): (2, "Włączono czuwanie bez wejść wewnętrznych"),
     (442, True): (1, "Wejście włączyło czuwanie bez wejść wewnętrznych"),
     (454, False): (2, "Nie udało się włączyć czuwania"),
     (458, False): (2, "Rozpoczęto odliczanie czasu aktywacji opóźnienia"),
     (461, False): (1, "Alarm po trzech błędnych hasłach"),
-    (462, False): (3, "Odnotowano obchód wartownika"),
-    (462, True): (3, "Odnotowano obchód wartownika"),
+    (462, False): (3, GUARD_ROUND),
+    (462, True): (3, GUARD_ROUND),
     (570, False): (1, "Zablokowano wejście"),
     (570, True): (1, "Odblokowano wejście"),
     (571, False): (1, "Zablokowano wejście pożarowe"),
@@ -655,7 +684,7 @@ EVENTS = {
     (983, False): (6, "Złamano hasło telefoniczne użytkownika"),
     (984, False): (1, "Sabotaż urządzenia ABAX po utracie łączności"),
     (984, True): (1, "Przywrócono łączność z urządzeniem ABAX po sabotażu"),
-    (985, False): (15, "Rozpoczęto odliczanie czasu na wyjście"),
+    (985, False): (15, EXIT_TIMER_STARTED),
     (986, False): (1, "Alarm ostrzegawczy"),
     (987, False): (2, "Skasowano alarm ostrzegawczy"),
     (988, False): (1, "Przerwano włączanie czuwania"),
@@ -686,8 +715,8 @@ EVENTS = {
     (1005, False): (6, "Rozpoczęto programowanie przez ETHM-1"),
     (1006, False): (4, "Test wykazał brak akumulatora lub za niskie napięcie"),
     (1006, True): (4, "Akumulator przeszedł test"),
-    (1007, False): (1, "Rozpoczęto odliczanie czasu na wyjście"),
-    (1008, False): (2, "Rozpoczęto odliczanie czasu na wyjście"),
+    (1007, False): (1, EXIT_TIMER_STARTED),
+    (1008, False): (2, EXIT_TIMER_STARTED),
     (1009, False): (14, "Rozpoczęto sterowanie przez SMS"),
     (1009, True): (14, "Zakończono sterowanie przez SMS"),
     (1010, False): (14, "Odebrano SMS bez polecenia sterującego"),
