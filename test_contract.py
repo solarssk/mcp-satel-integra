@@ -179,14 +179,11 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
 
 class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
     async def test_busy_and_result(self):
-        for response in (panel.receive, panel.encrypted_reply):
+        for response, args in [(panel.receive, (0, 0)), (panel.encrypted_reply, (None,))]:
             reader = asyncio.StreamReader()
             reader.feed_data(b"Busy")
             with self.assertRaisesRegex(ConnectionError, "busy"):
-                if response is panel.receive:
-                    await panel.receive(reader, 0, 0)
-                else:
-                    await panel.encrypted_reply(reader, None)
+                await response(reader, *args)
         reader = asyncio.StreamReader()
         reader.feed_data(panel.frame(b"\xef\x02"))
         with self.assertRaisesRegex(ValueError, "ETHM result 0x02"):
@@ -224,3 +221,9 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(report["unmapped_bits"], [1])
             self.assertEqual(report["set_bits"], [1, 327, 328])
             self.assertEqual((await server.get_troubles(2))["conditions"], [])
+
+    async def test_year_wrap(self):
+        for first, year in [(0xE0, 3), (0x20, 0)]:
+            data = bytes([first]) + bytes(10) + b"\xff\xff\xff"
+            with patch.object(panel, "query", AsyncMock(return_value=data)):
+                self.assertEqual((await server.get_event())["year_mod_4"], year)

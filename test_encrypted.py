@@ -76,3 +76,19 @@ class EncryptedTransportTests(unittest.IsolatedAsyncioTestCase):
         reader.feed_data(b"\x07")
         with self.assertRaisesRegex(ValueError, "packet size"):
             await panel.encrypted_reply(reader, panel.session())
+
+    async def test_other_key_no_plaintext_retry(self):
+        peer = panel.EncryptedCommunicationHandler("other")
+        answer = peer.prepare_pdu(panel.frame(bytes([10, 4, 0, 0, 0])))
+        reader = asyncio.StreamReader()
+        reader.feed_data(bytes([len(answer)]) + answer)
+        reader.feed_eof()
+        writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+        with (
+            patch.object(asyncio, "open_connection", AsyncMock(return_value=(reader, writer))) as connect,
+            self.assertRaises((ValueError, ConnectionError)),
+        ):
+            await panel.status("armed_partitions")
+        connect.assert_awaited_once()
+        writer.write.assert_called_once()
+        writer.wait_closed.assert_awaited_once()

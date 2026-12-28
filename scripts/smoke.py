@@ -14,7 +14,7 @@ INIT = {"protocolVersion": "2025-11-25", "capabilities": {},
 
 
 def run(*args, data=None):
-    return subprocess.run(args, input=data, capture_output=True, check=True,
+    return subprocess.run(args, input=data, stdout=subprocess.PIPE, check=True,
                           text=True, timeout=30).stdout.strip()
 
 
@@ -27,7 +27,10 @@ def check(call):
     tools = call(rpc("tools/list", {}, 2))["result"]["tools"]
     assert len(tools) == 8 and all(t["annotations"]["readOnlyHint"] for t in tools)
     reply = call(rpc("tools/call", {"name": "capabilities", "arguments": {}}, 3))
-    assert reply["result"]["structuredContent"]["panel_writes"] is False
+    result = reply["result"]
+    assert not result.get("isError")
+    payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+    assert payload["panel_writes"] is False
 
 
 def stdio():
@@ -73,7 +76,7 @@ def http(token):
         for _ in range(30):
             try:
                 run("docker", "exec", cid, "python", "-c",
-                    "import socket; socket.create_connection(('127.0.0.1',8000)).close()")
+                    "import socket, sys; sys.exit(bool(socket.socket().connect_ex(('127.0.0.1',8000))))")
                 break
             except subprocess.CalledProcessError:
                 time.sleep(0.5)
