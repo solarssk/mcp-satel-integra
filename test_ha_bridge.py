@@ -267,3 +267,18 @@ def test_timeout_retains_slot_until_native_read_finishes(bridge, monkeypatch):
         assert (await _call(handler, hass, "panel_info"))["status"] == "ok"
 
     asyncio.run(run())
+
+
+def test_previous_supported_library_has_no_clock_read(bridge, monkeypatch):
+    module, _ = bridge
+    monkeypatch.setattr(module, "version", lambda name: "1.7.1")
+
+    async def run():
+        controller = _controller()
+        hass = _hass(controller)
+        handler = await _setup(bridge, hass)
+        assert await _call(handler, hass, "clock") == {"status": "unsupported"}
+        controller.read_panel_time.assert_not_called()
+        assert (await _call(handler, hass, "panel_info"))["status"] == "ok"
+
+    asyncio.run(run())
