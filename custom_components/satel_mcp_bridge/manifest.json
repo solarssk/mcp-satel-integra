@@ -1,0 +1,13 @@
+{
+  "domain": "satel_mcp_bridge",
+  "name": "Satel MCP read bridge",
+  "version": "0.1.0",
+  "documentation": "https://github.com/solarssk/mcp-satel-integra/blob/main/HA_BRIDGE.md",
+  "dependencies": [
+    "websocket_api",
+    "satel_integra"
+  ],
+  "codeowners": [],
+  "integration_type": "service",
+  "iot_class": "local_polling"
+}
