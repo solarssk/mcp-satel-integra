@@ -86,6 +86,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 connect.assert_not_awaited()
                 await self.check_reads(direct, portal, connect)
                 await self.check_optional_module(direct, portal, connect)
+                await self.check_telemetry(direct, portal, connect)
                 await self.check_errors(portal, connect)
 
     async def check_denials(self, direct, portal, identity):
@@ -134,6 +135,26 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(payload["firmware"], "999")
                 self.assertIsNone(payload["module"])
                 self.assertEqual(payload["module_status"], expected)
+
+    async def check_telemetry(self, direct, portal, connect):
+        for name, arguments, wire, key, expected in (
+            ("get_system_status", {}, "1a20320229123456c0f0", "local_time", "2032-02-29T12:34:56"),
+            ("get_temperature", {"number": 1}, "7d01006e", "celsius", 0.0),
+            ("get_output_power", {"number": 1}, "7b01007b", "watts", 12.3),
+            ("get_temperature", {"number": 1}, "7d01ffff", "celsius", None),
+        ):
+            with self.subTest(name=name, wire=wire):
+                reply = panel.frame(bytes.fromhex(wire))
+                connect.side_effect = [connection(reply), connection(reply)]
+                request = {"name": name, "arguments": arguments}
+                local = await rpc(direct, "tools/call", request)
+                remote = await rpc(portal, "tools/call", request)
+                self.assertEqual(local, remote)
+                self.assertFalse(remote.get("isError"), remote)
+                payload = remote.get("structuredContent") or json.loads(
+                    remote["content"][0]["text"]
+                )
+                self.assertEqual(payload[key], expected)
 
     async def check_errors(self, portal, connect):
         for failure in (
