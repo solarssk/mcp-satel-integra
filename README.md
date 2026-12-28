@@ -60,7 +60,7 @@ Discover report groups with `capabilities`. Read current faults using `get_troub
 
 On a compatible lab panel, call get_system_status to read its local clock and basic flags, get_temperature for a supported zone, and get_output_power for a supported output. Explicit undetermined measurements return null. Do not infer sensor availability from a failed request.
 
-Use a single integration-channel owner if simultaneous clients are not supported. If another client owns the connection, leave direct MCP panel access disabled until the integration channel is available. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. See the [coexistence checklist](RELEASE.md#verify-coexistence).
+Use a single integration-channel owner if simultaneous clients are not supported. If another client owns the connection, leave direct MCP panel access disabled until the integration channel is available. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. CI exercises Busy and recovery with two independent encrypted MCP processes against a synthetic single-owner TCP peer; physical connection limits still require isolated bench testing. See the [coexistence checklist](RELEASE.md#verify-coexistence).
 
 ## Hub and remote clients
 

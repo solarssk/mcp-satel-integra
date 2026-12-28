@@ -25,13 +25,18 @@ if (docsUpdated === noDocsUpdate) {
 
 // DOCS_PATHS: the paths this repo considers "docs" for this check's purposes.
 // Adjust to match your own layout (docs/wiki/, SECURITY.md, README.md, ...).
-const DOCS_PATHS = ["docs/", "README.md", "PROTOCOL.md", "SECURITY.md", "ROADMAP.md", "CONTRIBUTING.md"];
+const DOCS_PATHS = [
+  "docs/", "README.md", "PROTOCOL.md", "SECURITY.md", "ROADMAP.md",
+  "CONTRIBUTING.md", "RELEASE.md", "GATEWAY.md", "CHANGELOG.md",
+];
 const changedFiles = execFileSync(
   "/usr/bin/git",
   ["diff", "--name-only", `${pullRequest.base.sha}...${pullRequest.head.sha}`],
   { encoding: "utf8" },
 ).split("\n").filter(Boolean);
-const docsChanged = changedFiles.some((file) => DOCS_PATHS.some((prefix) => file.startsWith(prefix)));
+const docsChanged = changedFiles.some((file) => DOCS_PATHS.some((path) =>
+  path.endsWith("/") ? file.startsWith(path) : file === path,
+));
 
 if (docsUpdated && !docsChanged) {
   console.error("'Docs updated' is selected but none of the declared doc paths actually changed.");
