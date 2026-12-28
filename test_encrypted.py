@@ -92,3 +92,26 @@ class EncryptedTransportTests(unittest.IsolatedAsyncioTestCase):
         connect.assert_awaited_once()
         writer.write.assert_called_once()
         writer.wait_closed.assert_awaited_once()
+
+    async def test_conflicting_transport_settings(self):
+        with patch.dict(os.environ, SATEL_MODE="isolated-plaintext"):
+            self.assertFalse(server.capabilities()["configured"])
+            with patch.object(asyncio, "open_connection") as connect:
+                with self.assertRaisesRegex(ValueError, "SATEL_KEY_FILE"):
+                    await panel.status("doors")
+                connect.assert_not_called()
+
+    async def test_network_failure_does_not_disclose_endpoint(self):
+        error = OSError(101, "Network unreachable at panel.invalid")
+        with patch.object(asyncio, "open_connection", side_effect=error):
+            with self.assertRaisesRegex(ConnectionError, "^ETHM unavailable or response interrupted$"):
+                await panel.status("doors")
+
+    async def test_busy_survives_network_error_translation(self):
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"Busy")
+        writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+        with patch.object(asyncio, "open_connection", AsyncMock(return_value=(reader, writer))):
+            with self.assertRaisesRegex(panel.BusyError, "busy"):
+                await panel.status("doors")
+        writer.wait_closed.assert_awaited_once()

@@ -91,6 +91,10 @@ class Decoder:
         return None
 
 
+class BusyError(ConnectionError):
+    """The module already has an active session."""
+
+
 async def receive(reader, command, size):
     decoder = Decoder(command, size)
     prefix = bytearray()
@@ -99,7 +103,7 @@ async def receive(reader, command, size):
         if index < 4:
             prefix.append(byte)
         if prefix == b"Busy":
-            raise ConnectionError("ETHM session busy")
+            raise BusyError("ETHM session busy")
         result = decoder.feed(byte)
         if result is not None:
             return result
@@ -109,6 +113,8 @@ async def receive(reader, command, size):
 def session():
     mode = os.getenv("SATEL_MODE")
     if mode == "isolated-plaintext":
+        if os.getenv("SATEL_KEY_FILE"):
+            raise ValueError("Remove SATEL_KEY_FILE or select encrypted mode")
         return None
     if mode != "encrypted":
         raise RuntimeError("Panel disabled. Select a transport explicitly.")
@@ -126,7 +132,7 @@ async def encrypted_reply(reader, handler):
     # Six session bytes and at least one seven-byte integration frame.
     prefix = await reader.readexactly(3) if length == ord("B") else b""
     if prefix == b"usy":
-        raise ConnectionError("ETHM session busy")
+        raise BusyError("ETHM session busy")
     if length < 13:
         raise ValueError("Invalid encrypted ETHM packet size")
     packet = prefix + await reader.readexactly(length - len(prefix))
@@ -150,7 +156,9 @@ async def query(command, size, args=b""):
             return await exchange(host, port, handler, command, size, args)
     except TimeoutError:
         raise TimeoutError("ETHM did not respond within the query budget") from None
-    except (asyncio.IncompleteReadError, ConnectionRefusedError, ConnectionResetError):
+    except BusyError:
+        raise
+    except (asyncio.IncompleteReadError, OSError):
         raise ConnectionError("ETHM unavailable or response interrupted") from None
 
 

@@ -52,7 +52,7 @@ a fresh session. The configured flag describes settings, not live connectivity.
 
 ## Connect a lab device
 
-Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
+Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Setting SATEL_KEY_FILE together with isolated-plaintext blocks the connection. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
 
 Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access. No background polling, automatic retries or cached status. A failed read is unknown. Avoid concurrent clients until model-specific limits and HA reconnect behavior have been verified on a bench.
 

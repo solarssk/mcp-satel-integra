@@ -50,7 +50,7 @@ def capabilities() -> dict:
             os.getenv("SATEL_HOST")
             and os.getenv("SATEL_PORT")
             and (
-                os.getenv("SATEL_MODE") == "isolated-plaintext"
+                (os.getenv("SATEL_MODE") == "isolated-plaintext" and not os.getenv("SATEL_KEY_FILE"))
                 or (os.getenv("SATEL_MODE") == "encrypted" and os.getenv("SATEL_KEY_FILE"))
             )
         ),
