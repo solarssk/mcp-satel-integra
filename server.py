@@ -94,21 +94,8 @@ def capabilities() -> dict:
 @mcp.tool(annotations=read)
 async def panel_info(include_module: bool = False) -> dict:
     """Read panel limits; optional ETHM details report their own availability."""
-    info = await read_panel(panel.inventory)
-    if include_module:
-        info["module"] = None
-        try:
-            info["module"] = await panel.module_info()
-            info["module_status"] = "ok"
-        except panel.BusyError:
-            info["module_status"] = "busy"
-        except TimeoutError:
-            info["module_status"] = "timeout"
-        except ConnectionError:
-            info["module_status"] = "unavailable"
-        except ValueError:
-            info["module_status"] = "invalid_response"
-    return info
+    operation = panel.inventory_with_module if include_module else panel.inventory
+    return await read_panel(operation)
 
 
 @mcp.tool(annotations=read)
@@ -144,13 +131,7 @@ async def get_output_power(number: int) -> dict:
 @mcp.tool(annotations=read)
 async def get_event(cursor: str = "ffffff", describe: bool = False) -> dict:
     """Read one event. Pass previous as cursor. Optional text is untrusted and null if unavailable."""
-    record = await read_panel(panel.event, cursor)
-    if describe and not record.get("end"):
-        try:
-            record["description"] = await panel.event_text(record["code"], record["restore"])
-        except (ValueError, OSError, LookupError, RuntimeError):
-            record["description"] = None
-    return record
+    return await read_panel(panel.event, cursor, describe)
 
 
 @mcp.tool(annotations=read)
