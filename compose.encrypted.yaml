@@ -1,0 +1,10 @@
+services:
+  satel:
+    environment:
+      SATEL_MODE: encrypted
+      SATEL_KEY_FILE: /run/secrets/ethm_key
+    secrets:
+      - ethm_key
+secrets:
+  ethm_key:
+    file: ./secrets/ethm_key

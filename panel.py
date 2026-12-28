@@ -2,6 +2,9 @@
 
 import asyncio
 import os
+from pathlib import Path
+
+from satel_integra.encryption import EncryptedCommunicationHandler
 
 MAPS = {
     "violations": (0x00, 16),
@@ -76,6 +79,8 @@ class Decoder:
             self.body.clear()
         elif self.synced and byte == 0x0D:
             self.synced = False
+            if matching_response(self.body, 0xEF, 1):
+                raise ValueError(f"ETHM result 0x{self.body[1]:02X} instead of requested data")
             if matching_response(self.body, self.command, self.size):
                 return bytes(self.body[1:-2])
         elif self.synced and byte == 0xF0:
@@ -88,37 +93,132 @@ class Decoder:
 
 async def receive(reader, command, size):
     decoder = Decoder(command, size)
-    for _ in range(1024):
-        result = decoder.feed((await reader.readexactly(1))[0])
+    prefix = bytearray()
+    for index in range(1024):
+        byte = (await reader.readexactly(1))[0]
+        if index < 4:
+            prefix.append(byte)
+        if prefix == b"Busy":
+            raise ConnectionError("ETHM session busy")
+        result = decoder.feed(byte)
         if result is not None:
             return result
     raise ValueError("No valid matching response")
 
 
+def session():
+    mode = os.getenv("SATEL_MODE")
+    if mode == "isolated-plaintext":
+        return None
+    if mode != "encrypted":
+        raise RuntimeError("Panel disabled. Select a transport explicitly.")
+    try:
+        key = Path(os.environ["SATEL_KEY_FILE"]).read_bytes().removesuffix(b"\n").removesuffix(b"\r")
+    except (OSError, KeyError):
+        raise RuntimeError("Cannot load ETHM integration key") from None
+    if not 1 <= len(key) <= 12 or not key.strip() or not all(32 <= x <= 126 for x in key):
+        raise ValueError("Invalid ETHM integration key file")
+    return EncryptedCommunicationHandler(key.decode("ascii"))
+
+
+async def encrypted_reply(reader, handler):
+    length = (await reader.readexactly(1))[0]
+    # Six session bytes and at least one seven-byte integration frame.
+    prefix = await reader.readexactly(3) if length == ord("B") else b""
+    if prefix == b"usy":
+        raise ConnectionError("ETHM session busy")
+    if length < 13:
+        raise ValueError("Invalid encrypted ETHM packet size")
+    packet = prefix + await reader.readexactly(length - len(prefix))
+    try:
+        data = handler.extract_data_from_pdu(packet)
+    except (ValueError, RuntimeError, IndexError):
+        # The upstream exception can include decoded data.
+        raise ValueError("Encrypted ETHM response rejected") from None
+    decoded = asyncio.StreamReader()
+    decoded.feed_data(data)
+    decoded.feed_eof()
+    return decoded
+
+
 async def query(command, size, args=b""):
-    if os.getenv("SATEL_MODE") != "isolated-plaintext":
-        raise RuntimeError("Panel disabled. Encrypted operation is not implemented.")
+    handler = session()
     host = os.environ["SATEL_HOST"]
     port = int(os.environ["SATEL_PORT"])
-    async with asyncio.timeout(9), lock:
-        reader, writer = await asyncio.open_connection(host, port, limit=2048)
-        try:
-            writer.write(frame(bytes([command]) + args))
-            await writer.drain()
-            return await receive(reader, command, size)
-        finally:
-            writer.close()
-            await writer.wait_closed()
+    try:
+        async with asyncio.timeout(9), lock:
+            return await exchange(host, port, handler, command, size, args)
+    except TimeoutError:
+        raise TimeoutError("ETHM did not respond within the query budget") from None
+    except (asyncio.IncompleteReadError, ConnectionRefusedError, ConnectionResetError):
+        raise ConnectionError("ETHM unavailable or response interrupted") from None
+
+
+async def exchange(host, port, handler, command, size, args):
+    reader, writer = await asyncio.open_connection(host, port, limit=2048)
+    try:
+        request = frame(bytes([command]) + args)
+        if handler:
+            packet = handler.prepare_pdu(request)
+            request = bytes([len(packet)]) + packet
+        writer.write(request)
+        await writer.drain()
+        if handler:
+            reader = await encrypted_reply(reader, handler)
+        return await receive(reader, command, size)
+    finally:
+        writer.close()
+        await writer.wait_closed()
 
 
 def bits(data):
     return [i + 1 for i in range(len(data) * 8) if data[i // 8] & (1 << (i % 8))]
 
 
+# Type code -> physical resource limits (zones/outputs, partitions).
+LIMITS = {
+    0: (24, 4), 1: (32, 16), 2: (64, 32), 3: (128, 32), 4: (128, 32),
+    66: (64, 32), 67: (128, 32), 72: (256, 32), 132: (128, 32),
+}
+
+
+async def inventory():
+    data = await query(0x7E, 14)
+    width, partitions = LIMITS.get(data[0], (None, None))
+    return {
+        "model_code": data[0],
+        "firmware": data[1:4].decode("ascii"),
+        "build_date": data[4:12].decode("ascii"),
+        "language": data[12],
+        "saved": data[13] == 255,
+        "max_zones": width,
+        "max_outputs": width,
+        "max_partitions": partitions,
+    }
+
+
+async def module_info():
+    data = await query(0x7C, 12)
+    return {
+        "firmware": data[:3].decode("ascii"),
+        "build_date": data[3:11].decode("ascii"),
+        "extended_masks": bool(data[11] & 1),
+    }
+
+
+async def require_extended():
+    if (await inventory())["max_zones"] != 256:
+        raise ValueError("Panel does not advertise 256 resources")
+    if not (await module_info())["extended_masks"]:
+        raise ValueError("Module does not advertise 32-byte masks")
+
+
 async def status(group, extended=False):
     cmd, size = MAPS[group]
     if extended and size != 16:
         raise ValueError("Extended mode applies to zones and outputs only")
+    if extended:
+        await require_extended()
     data = await query(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
     return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
@@ -127,6 +227,8 @@ async def device(kind, number):
     code, maximum = DEVICES[kind]
     if not 1 <= number <= maximum:
         raise ValueError("Invalid device number")
+    if number > 128:
+        await require_extended()
     key = bytes([code, number % 256])
     data = await query(0xEE, 19, key)
     if data[:2] != key:
@@ -164,3 +266,18 @@ async def event(cursor):
         "source": d[6],
         "previous": d[8:11].hex(),
     }
+
+
+async def event_text(code, restore):
+    key = (0x8000 | (int(restore) << 10) | code).to_bytes(2, "big")
+    data = await query(0x8F, 51, key)
+    if data[:2] != key:
+        raise ValueError("Wrong event description returned")
+    return data[5:].decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace").rstrip(" \0")
+
+
+SYSTEM_BITS = {
+    325: "keypad_supply", 326: "expander_supply", 327: "panel_battery",
+    328: "panel_ac", 332: "clock", 334: "battery_missing",
+    343: "ram", 344: "restart_memory",
+}

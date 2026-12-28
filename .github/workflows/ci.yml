@@ -45,8 +45,9 @@ jobs:
             coverage.lcov
             junit.xml
       - run: docker compose config --quiet
+      - run: docker compose -f compose.yaml -f compose.encrypted.yaml config --quiet
       - run: docker build -t mcp-satel-integra:ci .
-      - run: docker run --rm --network none --entrypoint python mcp-satel-integra:ci -c 'import server'
+      - run: docker run --rm --read-only --network none --entrypoint python mcp-satel-integra:ci -c 'import server'
   audit:
     runs-on: ubuntu-latest
     steps:
