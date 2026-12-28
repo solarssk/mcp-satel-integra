@@ -42,7 +42,7 @@ async def slot(request, kind, number, details, labels):
     return {**item, "meaning": meanings.device(item)}
 
 
-async def inventory(kind, start, limit, details, labels, numbers):
+def validate_selection(kind, start, limit, details, numbers):
     low = panel.DEVICE_MIN.get(kind, 1)
     high = panel.DEVICES[kind][1]
     bounded(limit, 1, PAGE_SIZE)
@@ -54,6 +54,11 @@ async def inventory(kind, start, limit, details, labels, numbers):
             bounded(number, low, high)
     if details and kind not in panel.DETAILS:
         raise ValueError("Details require a zone, partition or output")
+    return low, high, first
+
+
+async def inventory(kind, start, limit, details, labels, numbers):
+    low, high, first = validate_selection(kind, start, limit, details, numbers)
     async with panel.query_session() as request:
         if kind in LIMITS:
             high = (await identity(request))[LIMITS[kind]]
