@@ -9,22 +9,29 @@ credential rotation and digest rollback with the panel disabled. See issues
 [#7](https://github.com/solarssk/mcp-satel-integra/issues/7),
 [#8](https://github.com/solarssk/mcp-satel-integra/issues/8) and
 [#10](https://github.com/solarssk/mcp-satel-integra/issues/10).
-Repeat staging acceptance on the exact release candidate. Isolated encrypted
-ETHM interoperability and physical compatibility remain unverified.
+The release scope is read-only, explicitly selected plaintext ETHM on an already
+isolated network. The encrypted transport remains experimental; physical encrypted
+interoperability is deferred and is not a v0.1.0 release gate. Never disable existing
+panel encryption to use this server. Repeat staging acceptance on the exact release
+candidate. Compatibility is limited to the hardware and operations actually tested.
 
 | Area | Validated in CI | Remaining verification |
 | --- | --- | --- |
 | Python and containers | Python 3.14; native linux/amd64 and linux/arm64; prior staging host smoke | Exact release candidate deployment verification |
-| ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames, failures and encrypted TCP reads from both native images | Model, firmware, encrypted channel, regional encoding |
-| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; all eleven read-only tools exercised end-to-end through both encrypted image transports; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
-| Simultaneous ETHM clients | Serialized queries within one process; two independent encrypted STDIO clients against a synthetic single-owner TCP peer, including Busy and recovery | Coexistence and recovery on an isolated bench |
-| RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported clock status, temperature sensors and power-measuring outputs |
+| ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames, failures and both transport modes through both native images | Confirm read-only plaintext interoperability and decoding on the intended isolated hardware; encrypted hardware is deferred |
+| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; all eleven read-only tools exercised end-to-end through both MCP transports and both ETHM modes; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
+| Simultaneous ETHM clients | Serialized queries within one process; two independent encrypted STDIO clients against a synthetic single-owner TCP peer, including Busy and recovery | Conservative single-owner operation; simultaneous physical clients are not supported until separately verified |
+| RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported basic clock status; separately verify optional temperature and power hardware before claiming compatibility |
 | Status and trouble history | Synthetic report groups, extended masks, historical block lengths and BCD values | Verify supported commands and read-only outcomes against known bench observations |
 | Configuration | Named report profiles, read-only by default | Installer programming is outside the release |
 
 See [GATEWAY.md](GATEWAY.md) and [PROTOCOL.md](PROTOCOL.md) for the staging
-checks and supported protocol scope. Do not publish a stable release before
-recording the results. Keep actual panel data out of public release notes.
+checks and supported protocol scope. For v0.1.0, record successful basic plaintext
+read-only hardware responses, exact-image staging, gateway identity denial,
+credential rotation and rollback before publishing. Report optional functions
+as unverified when compatible hardware is unavailable; do not imply support for
+simultaneous clients or encrypted hardware. Keep actual panel data out of public
+release notes.
 
 ## Verify coexistence
 
@@ -34,8 +41,9 @@ first client's pending read is unaffected, and that the second client can read
 again after the first connection closes. This deliberately models a single-owner
 peer; it does not determine the connection limit of actual ETHM firmware.
 
-Use a non-production panel with the intended firmware and existing encrypted
-integration settings. Never change those settings for this test.
+Use a non-production panel with the intended firmware and existing integration
+settings. Never change those settings for this test. Physical simultaneous-client
+verification is a follow-up, not a prerequisite for the single-owner v0.1.0 scope.
 
 1. With only an independent integration client connected, confirm its normal read updates.
 2. With the test MCP instance as sole integration client, compare sequential
@@ -73,8 +81,9 @@ from that job and use the release Compose overlay, with no ETHM host, port,
 mode or key configured. Record the deployed digest. Verify direct and portal
 discovery, denied identities, the credential rotation and rollback checklist
 in GATEWAY.md, keeping the previous verified image digest available. Only
-enable an isolated bench panel when the identity checks pass. Never use a
-staging candidate on a production alarm.
+enable an isolated bench panel when the identity checks pass, using an
+already configured integration transport. Never use a staging candidate on a
+production alarm. Physical plaintext checks do not authorize any settings changes.
 
 ## Prepare a draft release
 
@@ -83,7 +92,7 @@ labeled release PR. The release candidate job checks the notes and reloads
 both exact image archives after the native tests and Trivy vulnerability gate.
 It also tests release orchestration against synthetic registry and GitHub responses.
 
-After the release PR is merged and bench and gateway checks have passed, run
+After the release PR is merged and the scoped plaintext hardware and gateway checks have passed, run
 the **CI** workflow manually on upstream **main** with **publish_release**
 selected and **accepted_index** set to the exact `sha256:<index-digest>`
 recorded in the bench and gateway acceptance results (not a tag or image URL).
