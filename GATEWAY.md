@@ -19,6 +19,32 @@ headers, and authenticates separately to the upstream. The ETHM connection is mo
 | Synthetic armed partitions | Both routes report IDs 1 and 10 |
 | Busy, result frame, interrupted reply, offline or timeout | MCP tool error without a status payload or private endpoint |
 
+## Cloudflare private-origin preflight
+
+Cloudflare MCP Portal supports a separate upstream Bearer credential. Register
+the Streamable HTTP endpoint with that credential, independently of portal
+user authentication. Use an authenticated TLS origin for normal deployments.
+For a private tunnel, select an origin address reachable from every eligible
+tunnel connector; a Docker bridge address reachable on only one host is not
+a reliable multi-connector origin. Scope the Gateway network allow rule to
+the MCP Portal on-ramp and the exact private destination and port, then deny
+other remote access to the origin. Do not publish an internet-facing port or
+relax the backend's Host, Origin or bearer checks.
+
+Synchronize the server before attaching it to a portal. Expect status
+`ready` and eight read-only tools with profile editing disabled. In the
+restricted staging portal, expose only `capabilities` first. Refresh or
+reconnect the MCP client if its existing session does not discover newly
+authorized tools. A successful upstream synchronization is not evidence
+that the current client's Code Mode invocation or excluded-identity test
+has passed.
+
+See [issue #7](https://github.com/solarssk/mcp-satel-integra/issues/7) for
+deployment evidence. A hardware-disabled instance successfully synchronized
+all eight tools using the native Cloudflare Bearer configuration and scoped
+private routing. The initial Docker-bridge origin timed out; this later
+success does not independently establish a single cause of the timeout.
+
 ## Staging acceptance
 
 The offline fixture does not exercise Cloudflare Access, Code Mode or a physical panel.
@@ -32,9 +58,13 @@ Use a dedicated staging instance and test identities. Leave profile editing disa
 3. With an excluded identity, confirm denial before any upstream invocation.
    With an allowed identity, discover capabilities through Code Mode and compare the
    result with the direct call. Code Mode can present a different discovery interface.
-4. Only on an isolated bench with a verified encrypted configuration and no competing
-   client, compare sequential panel_info and get_status (armed_partitions) calls
-   through both routes with the keypad. Stop on Busy. Treat any failed read as unknown.
-5. Remove test access. Record the revision, transport, firmware versions and pass/fail
-   outcomes in the acceptance record. Keep credentials, hostnames, raw payloads,
-   alarm states and user identities out of public issues and logs.
+4. After the identity checks pass, and only on an isolated bench with a verified
+   encrypted configuration and no competing client, temporarily enable just
+   `panel_info` and `get_status` in addition to `capabilities` for the restricted
+   test group. Refresh discovery if needed. Compare sequential calls to
+   `panel_info` and `get_status` (armed_partitions) through both routes with
+   the keypad. Stop on Busy. Treat any failed read as unknown.
+5. Revoke the two temporary tool grants and remove test access even if the bench
+   test fails or is interrupted. Record the revision, transport, firmware versions
+   and pass/fail outcomes in the acceptance record. Keep credentials, hostnames,
+   raw payloads, alarm states and user identities out of public issues and logs.

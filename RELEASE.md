@@ -3,8 +3,10 @@
 ## v0.1.0
 
 This is the first planned read-only release. The containers and MCP transports
-have synthetic test coverage. Actual ETHM and gateway interoperability is
-pending the staging checks below.
+have synthetic test coverage. Cloudflare upstream capability synchronization
+passed with the panel disabled. Actual ETHM communication, deployed Code Mode
+invocation and excluded-identity verification remain pending the staging
+checks below.
 
 | Area | Validated in CI | Remaining verification |
 | --- | --- | --- |
