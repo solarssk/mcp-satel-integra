@@ -2,3 +2,5 @@
 !requirements.txt
 !panel.py
 !server.py
+!catalog.py
+!meanings.py

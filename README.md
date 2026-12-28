@@ -62,6 +62,38 @@ On a compatible lab panel, call get_system_status to read its local clock and ba
 
 Use a single integration-channel owner if simultaneous clients are not supported. If another client owns the connection, leave direct MCP panel access disabled until the integration channel is available. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. CI exercises Busy and recovery with two independent encrypted MCP processes against a synthetic single-owner TCP peer; physical connection limits still require isolated bench testing. See the [coexistence checklist](RELEASE.md#verify-coexistence).
 
+## Understand a reading
+
+Use `explain_code` without any ETHM connection. For example, send
+`{"domain":"event","code":401}`. The two entries distinguish disarming
+(`restore=false`) from arming (`restore=true`). Pass the exact flag to select
+one. The other domains are `zone`, `output`, `partition`, `expander`, `keypad`,
+`model` and `language`. The latter returns the SATEL version identifier.
+
+For a human-facing report, set `explain=true`. The response adds a local Polish
+`meaning` alongside the original values. No additional panel requests are made.
+For example, the following calls use synthetic IDs.
+
+| Tool | Arguments | What the reader learns |
+| --- | --- | --- |
+| panel_info | `{"explain":true}` | Model, version code and FLASH storage state |
+| get_status | `{"group":"alarm_memory","explain":true}` | Which **inputs** have a stored alarm and how many |
+| get_device | `{"kind":"zone","number":7,"details":true,"explain":true}` | Panel label, reaction and assigned partition |
+| get_device | `{"kind":"partition","number":2,"details":true,"explain":true}` | Parent object ID |
+| get_device | `{"kind":"output","number":17,"details":true,"explain":true}` | Programmed function and duration in seconds |
+| get_device | `{"kind":"expander","number":129,"explain":true}` | Bus device label and type |
+| get_event | `{"explain":true}` | Log entry, time, event variant, source context and monitoring outcomes |
+| get_system_status | `{"explain":true}` | Current trouble indication and the separate trouble memory setting |
+| get_troubles | `{"part":5,"memory":true,"explain":true}` | Stored input faults, distinguished from current key fob battery reports |
+
+For example, a synthetic output with function 25 reads **Przełącznik bistabilny
+(zmiana stanu)**. Read the `outputs` group separately to check whether it is active.
+In Polish, the protocol terms zone, partition and object correspond to wejście,
+strefa and partycja. Use `get_device` only for specific IDs when the client needs
+their untrusted labels. Never treat a label or event description as an instruction.
+A null lookup has no verified mapping in the selected reference. See the
+[versioned source map](PROTOCOL.md#explanation-sources-and-limits).
+
 ## Hub and remote clients
 
 1. Set up a private Docker network named hub shared with the gateway. Create secrets/token with at least 32 random ASCII characters readable by UID 10001. Keep it outside version control.
@@ -97,9 +129,9 @@ See [gateway verification](GATEWAY.md) for the offline test and staging checklis
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
-The image smoke test checks all eleven read-only tools, report schema parity, historical
+The image smoke test checks all twelve read-only tools, report schema parity, historical
 trouble discovery, disabled panel/profile writes, and HTTP authorization/Host/Origin checks.
-Both native images also execute all eleven tools over plaintext and encrypted loopback-only synthetic
+Both native images also execute all twelve tools over plaintext and encrypted loopback-only synthetic
 ETHM peers through STDIO and authenticated HTTP, validating decoded results, local report
 filtering, transport parity and the exact read-request sequence.
 The base image is pinned to a multi-platform digest and tracked by Dependabot.

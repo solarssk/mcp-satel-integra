@@ -24,7 +24,7 @@ RESPONSES = {
     b"\x7e": b"\x7e\x03" + b"12320230101" + b"\x00\xff",
     b"\x7c": b"\x7c" + b"20520250101\x01",
     b"\x0a": b"\x0a\x01\x02\x00\x00",
-    b"\xee\x01\x01": b"\xee\x01\x01\x07" + b"Demo sensor".ljust(16),
+    b"\xee\x05\x01": b"\xee\x05\x01\x07" + b"Demo sensor".ljust(16) + b"\x02",
     b"\x8c\xff\xff\xff": b"\x8c" + bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff"),
     b"\x8f\x85\x02": b"\x8f\x85\x02" + bytes(3) + b"Demo event".ljust(46),
     b"\x1b": b"\x1b" + bytes(47),
@@ -34,12 +34,13 @@ RESPONSES = {
 }
 CALLS = {
     "capabilities": {},
-    "panel_info": {"include_module": True},
-    "get_status": {"group": "armed_partitions"},
-    "get_device": {"kind": "zone", "number": 1},
-    "get_event": {"cursor": "ffffff", "describe": True},
-    "get_troubles": {"part": 1, "memory": False},
-    "get_system_status": {},
+    "explain_code": {"domain": "output", "code": 25},
+    "panel_info": {"include_module": True, "explain": True},
+    "get_status": {"group": "armed_partitions", "explain": True},
+    "get_device": {"kind": "zone", "number": 1, "details": True, "explain": True},
+    "get_event": {"cursor": "ffffff", "describe": True, "explain": True},
+    "get_troubles": {"part": 1, "memory": False, "explain": True},
+    "get_system_status": {"explain": True},
     "get_temperature": {"number": 1},
     "get_output_power": {"number": 1},
     "list_profiles": {},
@@ -48,9 +49,10 @@ CALLS = {
 PROFILE = {"group": "armed_partitions", "numbers": [1], "extended": False}
 EXPECTED = {
     "capabilities": {"configured": True, "panel_writes": False, "profile_edit": False},
+    "explain_code": {"label": "Przełącznik bistabilny (zmiana stanu)"},
     "panel_info": {"max_zones": 128, "module_status": "ok"},
     "get_status": {"active": [1, 10], "bit_capacity": 32},
-    "get_device": {"name": "Demo sensor", "function": 7},
+    "get_device": {"name": "Demo sensor", "function": 7, "partition": 2},
     "get_event": {"code": 258, "description": "Demo event"},
     "get_troubles": {"conditions": [], "set_bits": []},
     "get_system_status": {"clock_valid": True, "local_time": "2032-02-29T12:34:56"},
@@ -147,6 +149,13 @@ async def exercise(call):
         payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
         assert all(payload.get(key) == value for key, value in EXPECTED[name].items()), name
         payloads[name] = payload
+    assert payloads["get_device"]["meaning"]["resource"] == "Wejście"
+    assert payloads["get_status"]["meaning"]["label"] == "Czuwające strefy"
+    assert payloads["get_event"]["meaning"]["time"] == "08:32"
+    assert payloads["get_event"]["meaning"]["label"] is None
+    assert payloads["panel_info"]["meaning"]["model"] == "INTEGRA 128"
+    assert payloads["get_troubles"]["meaning"]["items"] == []
+    assert payloads["get_system_status"]["meaning"]["troubles"] == "Brak sygnalizacji awarii"
     return payloads
 
 
@@ -252,7 +261,7 @@ async def main(mode):
     expected_requests = [*RESPONSES, b"\x0a"] * 2
     assert peer.requests == expected_requests, "Unexpected ETHM request sequence"
     expected_sessions = [
-        [b"\x7e", b"\x7c"], [b"\x0a"], [b"\xee\x01\x01"],
+        [b"\x7e", b"\x7c"], [b"\x0a"], [b"\xee\x05\x01"],
         [b"\x8c\xff\xff\xff", b"\x8f\x85\x02"], [b"\x1b"],
         [b"\x1a"], [b"\x7d\x01"], [b"\x7b\x01"], [b"\x0a"],
     ] * 2

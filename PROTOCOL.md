@@ -13,7 +13,8 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 | get_system_status | 1A | Local wall-clock time encoded in BCD and basic status flags; invalid clock is null, not an inferred date |
 | get_temperature | 7D | Celsius from one compatible zone, 0xFFFF is undetermined. A non-temperature zone may return no reply |
 | get_output_power | 7B | Watts from one compatible output, 0xFFFF is undetermined |
-| get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
+| get_device | EE | One label and function. Also accepts expander and keypad bus IDs. ID 256 encodes as zero only for zones and outputs |
+| explain_code | local | Look up a single numeric code by domain without using a panel session |
 | get_troubles | 1B–1F, 20–24 | Current or historical blocks 1–5 according to `memory`. Part 1 names selected system faults; unmapped bit positions remain explicit. Historical block 2 separates its numeric CME codes from bitmap flags |
 | get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. The optional lookup uses the same connection when requested. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
@@ -23,6 +24,51 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 The existing group names retain their meanings. Discover the supported report names via `capabilities`; this includes additional zone faults, partition modes and alarm history. Commands 28–2B are firmware-dependent and may reply with a delay. A tool error is unknown, not an empty bitmap. Command 09 is deliberately not duplicated because its arming semantics depend on panel firmware.
 
 `get_troubles(part=1, memory=false)` retains current-fault behavior. Select `memory=true` to read historical faults without clearing them. Parts 2 and 5 have different historical block lengths. Bit numbering is local to the selected block, not a zone ID. For historical part 2, `sim_cme_error` and `sim_cme_error_memory` are numeric BCD codes (zero or nonapplicable, null if invalid); their bytes are excluded from `set_bits`. Parts 6–8 are not exposed because additional module capabilities need hardware verification.
+
+## Explanation sources and limits
+
+The local catalog targets **INTEGRA 1.21**, with separate domains and original
+Polish summaries. The reference revision is a decoding baseline, not a claim
+that every module implements every command. See the SATEL
+[integration specification (2023-02-22)](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf),
+[INTEGRA programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_p_pl_ab51eec3.pdf) and
+[INTEGRA Plus programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_plus_p_pl_a102ece7.pdf).
+
+| Domain | Source | Decoding rule |
+| --- | --- | --- |
+| Inventory | 7E, Appendix 5 | 9 panel codes and 32 country/language version identifiers. UN is universal. |
+| Status | Part 1, commands 00–08, 0A–19 and 25–2B | All 32 exposed reports. Count is the number of set IDs. Alarm memory describes the past. |
+| System | 1A | The trouble indicator and the trouble memory option are independent flags. Grade 2/3 is an option, not certification. |
+| Device | EE, both programming manuals §4.3.5 and §5.2 | 98 zone reactions (0–97) and 123 output functions (0–122). Functions 121 and 122 are documented for Plus. Zero is meaningful in both domains. |
+| Partition | EE options and programming §4.2.3 | Only type 1 is explicitly numbered in these option definitions. Other type IDs remain raw. Timer and object function bytes have no assigned local label. |
+| Bus | EE type 3 | Use protocol device IDs 129–192 for expanders, 193–210 for keypad bus devices. The dictionaries have 28 and 12 types respectively. IDs include virtual keypads. Model-specific availability is not inferred. |
+| Events | 8C, 8F and Appendices 1–3 | 383 documented (code, R) pairs over 258 numbers, 8 classes and 19 description kinds. Missing pairs yield null. |
+| Faults | Part 1, pages 7–10, commands 1B–24 | Use block, history selection and bit position together. Device-dependent flags list alternatives. |
+
+On `get_device`, `details=true` selects **one** alternate EE request. Type 5
+returns the zone's partition (1–32), type 16 the partition's object (1–8) and
+type 17 the output duration (big-endian tenths of a second, converted to seconds).
+Names remain exactly 16 wire bytes. A response with a mismatched echo, size or
+invalid assignment cannot produce a relationship. Firmware may reject optional
+types. No automatic fallback or label scan is performed.
+
+On `get_event`, `explain` is local and independent of `describe` (8F).
+A valid record can retain a Polish explanation when the panel text times out.
+An unsupported pair has no inferred source. A source number can denote a user,
+a special actor, an interface or a resource. For a bank extension of 1, only
+`number_if_256_plus` is supplied until the caller verifies the model. The raw
+partition bits are context-dependent. IP records span two entries and the
+decoder does not assemble addresses. Time is local HH:MM and the full year
+cannot be recovered from a single entry. Monitoring reports the two status
+fields in the log, not a current guarantee of delivery.
+
+On `get_troubles`, the compact fields (including `unmapped_bits`) remain
+unchanged for compatibility. Use `meaning.items` for interpretation. An index
+counts from one within its own field, not a physical bus address. Current part 3
+starts with 15 numeric jamming levels, returned separately as `jam_levels`.
+Historical part 3 uses a different header, with reserved bits left unnamed.
+Current part 5 concerns remotes, historical part 5 concerns zones. A single
+block cannot establish the health of the whole system.
 
 ## Optional module information
 

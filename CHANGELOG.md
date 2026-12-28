@@ -8,6 +8,10 @@ must be recorded before stable publication. Encrypted hardware remains experimen
 
 ### ✨ Added
 
+- Offline Polish code lookup and opt-in reading explanations for inventory,
+  events, devices, status groups, system flags and trouble blocks.
+- Single-resource reads for bus devices, zone and partition assignments and output duration.
+
 - Read-only ETHM integration for panel inventory, zones, partitions, outputs,
   doors, device labels, event history and selected trouble flags.
 - Additional documented zone/partition report groups and historical trouble blocks 1–5.

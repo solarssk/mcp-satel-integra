@@ -7,6 +7,8 @@ from functools import partial
 import os
 from pathlib import Path
 
+import meanings
+
 from satel_integra.const import (
     FRAME_END,
     FRAME_SPECIAL_BYTES,
@@ -56,7 +58,11 @@ DEVICES = {
     "output": (4, 256),
     "timer": (6, 64),
     "object": (15, 8),
+    "expander": (3, 192),
+    "keypad": (3, 210),
 }
+DEVICE_MIN = {"expander": 129, "keypad": 193}
+DETAILS = {"zone": (5, 20), "partition": (16, 20), "output": (17, 21)}
 lock = asyncio.Lock()
 
 
@@ -292,20 +298,34 @@ async def status(group, extended=False):
     return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
 
-async def device(kind, number):
+def device_details(kind, data):
+    if kind == "output":
+        return {"duration_seconds": int.from_bytes(data[19:], "big") / 10}
+    field, limit = ("partition", 32) if kind == "zone" else ("object", 8)
+    if not 1 <= data[19] <= limit:
+        raise ValueError("Invalid resource assignment")
+    return {field: data[19]}
+
+
+async def device(kind, number, details=False):
     code, maximum = DEVICES[kind]
-    if not 1 <= number <= maximum:
+    if not DEVICE_MIN.get(kind, 1) <= number <= maximum:
         raise ValueError("Invalid device number")
-    read = extended_query if number > 128 else query
+    if details and kind not in DETAILS:
+        raise ValueError("Details require a zone, partition or output")
+    code, size = DETAILS[kind] if details else (code, 19)
+    # EE bus IDs above 128 are not extended zone/output numbers.
+    read = extended_query if number > 128 and kind not in DEVICE_MIN else query
     key = bytes([code, number % 256])
-    data = await read(0xEE, 19, key)
+    data = await read(0xEE, size, key)
     if data[:2] != key:
         raise ValueError("Wrong device returned")
     return {
         "kind": kind,
         "number": number,
         "function": data[2],
-        "name": data[3:]
+        **(device_details(kind, data) if details else {}),
+        "name": data[3:19]
         .decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace")
         .rstrip(" \0"),
     }
@@ -352,23 +372,23 @@ async def output_power(number):
     return {"output": number, "watts": None if raw is None else raw / 10}
 
 
-async def event(cursor, describe=False):
+async def event(cursor, describe=False, explain=False):
     if len(cursor) != 6 or not all(c in "0123456789abcdefABCDEF" for c in cursor):
         raise ValueError("Expected six hexadecimal digits")
     key = bytes.fromhex(cursor)
     if key == b"\x00\xff\xff":
         raise ValueError("Only standard log supported")
     if describe:
-        return await described_event(key)
-    return decode_event(await query(0x8C, 14, key), key)
+        return await described_event(key, explain)
+    return decode_event(await query(0x8C, 14, key), key, explain)
 
 
-def decode_event(d, key):
+def decode_event(d, key, explain=False):
     if d[11:] != key:
         raise ValueError("Wrong event returned")
     if not d[0] & 32:
         return {"end": True}
-    return {
+    report = {
         "year_mod_4": d[0] >> 6,
         "month": d[2] >> 4,
         "day": d[1] & 31,
@@ -380,13 +400,18 @@ def decode_event(d, key):
         "source": d[6],
         "previous": d[8:11].hex(),
     }
+    if explain:
+        if not d[0] & 16:
+            raise ValueError("Event slot has no event present")
+        report["meaning"] = meanings.event(report, d)
+    return report
 
 
-async def described_event(key):
+async def described_event(key, explain=False):
     record = None
     try:
         async with query_session() as request:
-            record = decode_event(await request(0x8C, 14, key), key)
+            record = decode_event(await request(0x8C, 14, key), key, explain)
             if not record.get("end"):
                 record["description"] = await event_text(
                     record["code"], record["restore"], request
@@ -424,7 +449,7 @@ def bcd_code(data):
     return int(value) if value.isdecimal() else None
 
 
-async def troubles(part, memory=False):
+async def troubles(part, memory=False, explain=False):
     if not 1 <= part <= 5:
         raise ValueError("Invalid trouble block")
     sizes = TROUBLE_MEMORY_SIZES if memory else TROUBLE_SIZES
@@ -440,7 +465,7 @@ async def troubles(part, memory=False):
         data = data[:-4]
     flags = bits(data)
     names = SYSTEM_BITS if part == 1 else {}
-    return {
+    report = {
         "part": part,
         "memory": memory,
         "set_bits": flags,
@@ -448,3 +473,6 @@ async def troubles(part, memory=False):
         "unmapped_bits": [i for i in flags if i not in names],
         **numeric_codes,
     }
+    if explain:
+        report["meaning"] = meanings.troubles(report, data)
+    return report
