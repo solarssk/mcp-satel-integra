@@ -84,6 +84,8 @@ for trusted branches. Configure SONAR_TOKEN in Actions secrets and enable
 CI-based analysis in the recmedia organization. Fork and Dependabot jobs
 run local checks without access to the Sonar secret.
 
+See [gateway verification](GATEWAY.md) for the offline test and staging checklist.
+
 ## Container verification and rollback
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID

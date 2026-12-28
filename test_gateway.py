@@ -1,0 +1,122 @@
+"""Offline gateway contract. All identities and ETHM replies are synthetic."""
+
+import asyncio
+import os
+import secrets
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+import httpx
+
+import panel
+import server
+
+
+PATH = "/mcp"
+STATUS = {"name": "get_status", "arguments": {"group": "armed_partitions"}}
+ACCEPT = "application/json, text/event-stream"
+VERSION = "2025-11-25"
+
+
+def gateway(upstream, identity):
+    """Model the trusted proxy with a separate credential and an explicit header list."""
+    async def forward(request):
+        if request.headers.get("authorization") != identity:
+            return httpx.Response(403)
+        headers = {key: request.headers[key] for key in
+                   ("accept", "content-type", "mcp-protocol-version") if key in request.headers}
+        return await upstream.post(request.url.path, content=request.content, headers=headers)
+
+    return httpx.MockTransport(forward)
+
+
+async def rpc(client, method, params):
+    response = await client.post(
+        PATH, json=dict(jsonrpc="2.0", id=1, method=method, params=params)
+    )
+    response.raise_for_status()
+    return response.json()["result"]
+
+
+async def discover(client):
+    result = await rpc(client, "initialize", dict(
+        protocolVersion=VERSION, capabilities={}, clientInfo=dict(name="offline", version="1")
+    ))
+    client.headers["MCP-Protocol-Version"] = result["protocolVersion"]
+    initialized = await client.post(
+        PATH, json=dict(jsonrpc="2.0", method="notifications/initialized")
+    )
+    initialized.raise_for_status()
+    return (await rpc(client, "tools/list", {}))["tools"]
+
+
+def connection(wire):
+    reader = asyncio.StreamReader()
+    reader.feed_data(wire)
+    reader.feed_eof()
+    return reader, Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+
+
+class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_access_and_reads(self):
+        token = secrets.token_hex(32)
+        identity = "Bearer " + secrets.token_hex(32)
+        app = server.http_app(token, ["satel:8000"])
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://satel:8000",
+                headers={"Authorization": "Bearer " + token, "Accept": ACCEPT},
+            ) as direct,
+            httpx.AsyncClient(
+                transport=gateway(direct, identity), base_url="https://portal.invalid",
+                headers={"Accept": ACCEPT},
+            ) as portal,
+        ):
+            with (
+                patch.dict(os.environ, SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
+                           SATEL_HOST="panel.invalid", SATEL_PORT="7094"),
+                patch.object(asyncio, "open_connection", new_callable=AsyncMock) as connect,
+            ):
+                await self.check_denials(direct, portal, identity)
+                connect.assert_not_awaited()
+                portal.headers["Authorization"] = identity
+                self.assertEqual(await discover(direct), await discover(portal))
+                connect.assert_not_awaited()
+                await self.check_reads(direct, portal, connect)
+                await self.check_errors(portal, connect)
+
+    async def check_denials(self, direct, portal, identity):
+        call = dict(jsonrpc="2.0", id=1, method="tools/call", params=STATUS)
+        for client, headers, expected in (
+            (portal, {}, 403),
+            (portal, {"Authorization": "Bearer restricted"}, 403),
+            (direct, {"Authorization": identity}, 401),
+            (direct, {"Origin": "https://portal.invalid"}, 403),
+            (direct, {"Host": "unexpected.invalid"}, 421),
+        ):
+            response = await client.post(PATH, json=call, headers=headers)
+            self.assertEqual(response.status_code, expected)
+
+    async def check_reads(self, direct, portal, connect):
+        reply = panel.frame(bytes([10, 1, 2, 0, 0]))
+        connect.side_effect = [connection(reply), connection(reply)]
+        local = await rpc(direct, "tools/call", STATUS)
+        remote = await rpc(portal, "tools/call", STATUS)
+        self.assertEqual(local, remote)
+        self.assertEqual(remote["structuredContent"]["active"], [1, 10])
+        self.assertEqual(connect.await_count, 2)
+
+    async def check_errors(self, portal, connect):
+        for failure in (
+            connection(b"Busy"),
+            connection(panel.frame(bytes([239, 2]))),
+            connection(b""),
+            OSError("panel.invalid"),
+            TimeoutError(),
+        ):
+            connect.side_effect = [failure]
+            result = await rpc(portal, "tools/call", STATUS)
+            self.assertTrue(result["isError"])
+            self.assertIsNone(result.get("structuredContent"))
+            self.assertNotIn("panel.invalid", str(result))
