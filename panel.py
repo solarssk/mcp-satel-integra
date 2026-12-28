@@ -115,7 +115,8 @@ def session():
 
 async def encrypted_reply(reader, handler):
     length = (await reader.readexactly(1))[0]
-    if not length or length % 16:
+    # Six session bytes and at least one seven-byte integration frame.
+    if length < 13:
         raise ValueError("Invalid encrypted ETHM packet size")
     packet = await reader.readexactly(length)
     try:
