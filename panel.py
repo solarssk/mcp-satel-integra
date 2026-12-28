@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import suppress
+from datetime import datetime
 import os
 from pathlib import Path
 
@@ -251,6 +252,48 @@ async def device(kind, number):
         .decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace")
         .rstrip(" \0"),
     }
+
+
+async def system_status():
+    data = await query(0x1A, 9)
+    try:
+        # Seven BCD bytes represent local wall-clock time, not UTC.
+        local_time = datetime.strptime(data[:7].hex(), "%Y%m%d%H%M%S").isoformat()
+    except ValueError:
+        local_time = None
+    return {
+        "local_time": local_time,
+        "clock_valid": local_time is not None,
+        "service_mode": bool(data[7] & 0x80),
+        "troubles": bool(data[7] & 0x40),
+        "acu_100_present": bool(data[8] & 0x80),
+        "int_rx_present": bool(data[8] & 0x40),
+        "troubles_memory": bool(data[8] & 0x20),
+        "grade_2_or_3": bool(data[8] & 0x10),
+    }
+
+
+async def _measurement(command, number):
+    if not 1 <= number <= 256:
+        raise ValueError("Invalid resource number")
+    if number > 128:
+        await require_extended()
+    key = number % 256
+    data = await query(command, 3, bytes([key]))
+    if data[0] != key:
+        raise ValueError("Wrong measurement resource returned")
+    value = int.from_bytes(data[1:], "big")
+    return None if value == 0xFFFF else value
+
+
+async def temperature(number):
+    raw = await _measurement(0x7D, number)
+    return {"zone": number, "celsius": None if raw is None else raw / 2 - 55}
+
+
+async def output_power(number):
+    raw = await _measurement(0x7B, number)
+    return {"output": number, "watts": None if raw is None else raw / 10}
 
 
 async def event(cursor):
