@@ -189,8 +189,7 @@ async def query_session():
             finally:
                 writer.close()
                 with suppress(OSError):
-                    async with asyncio.timeout(1):
-                        await writer.wait_closed()
+                    await asyncio.wait_for(writer.wait_closed(), timeout=1)
     except TimeoutError:
         raise TimeoutError("ETHM did not respond within the query budget") from None
     except BusyError:
