@@ -123,29 +123,63 @@ def history_row(event, sources):
     return {**row, "meaning": context}
 
 
+MAX_PAGES = 8
+
+
+def history_keys(cursor):
+    # The final component is the next key. Earlier components are the keys
+    # consumed on each prior page. No history is persisted by the server.
+    if len(cursor) > MAX_PAGES * (SCAN_SIZE * 6 + 1):
+        raise ValueError("Oversized history cursor")
+    *pages, current = cursor.split(".")
+    if len(pages) >= MAX_PAGES:
+        raise ValueError("Too many history pages")
+    seen: set[bytes] = set()
+    for page in pages:
+        if not 6 <= len(page) <= 6 * SCAN_SIZE or len(page) % 6:
+            raise ValueError("Invalid history cursor")
+        for i in range(0, len(page), 6):
+            seen.add(next_key(page[i:i + 6], seen))
+    return next_key(current, seen), seen, len(pages) + 1
+
+
+def next_key(value, seen):
+    key = panel.standard_cursor(value)
+    if key in seen or (seen and key == b"\xff\xff\xff"):
+        raise ValueError("Event cursor did not advance")
+    return key
+
+
+def continuation(cursor, keys, key, page):
+    if key is None or page == MAX_PAGES:
+        return None
+    prefix = cursor[:-6]
+    return prefix + b"".join(keys).hex() + "." + key.hex()
+
+
 async def history(cursor, limit, scan_limit, filters, oldest_first, sources):
     bounded(limit, 1, HISTORY_SIZE)
     bounded(scan_limit, 1, SCAN_SIZE)
-    key = panel.standard_cursor(cursor)
+    key, seen, page = history_keys(cursor)
     rows: list[dict] = []
-    visited: set[bytes] = set()
+    visited: list[bytes] = []
     async with panel.query_session() as request:
         while len(rows) < limit and len(visited) < scan_limit:
             event = panel.decode_event(await request(0x8C, 14, key), key, True)
             if event.get("end"):
                 key = None
                 break
-            visited.add(key)
+            visited.append(key)
+            seen.add(key)
             if all(event[field] == value for field, value in filters.items()):
                 rows.append(history_row(event, sources))
-            key = panel.standard_cursor(event["previous"])
-            if key in visited or key == b"\xff\xff\xff":
-                raise ValueError("Event cursor did not advance")
+            key = next_key(event["previous"], seen)
     if oldest_first:
         rows.reverse()
     counts = Counter(item["meaning"]["category"] for item in rows)
     return {"scanned": len(visited), "matched": len(rows), "end": key is None,
-            "next_cursor": None if key is None else key.hex(), "by_category": dict(counts),
+            "page": page, "truncated": key is not None and page == MAX_PAGES,
+            "next_cursor": continuation(cursor, visited, key, page), "by_category": dict(counts),
             "oldest_first": oldest_first, "items": rows}
 
 

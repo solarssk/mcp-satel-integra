@@ -200,7 +200,8 @@ async def get_event_history(cursor: str = "ffffff", limit: int = 8, scan_limit: 
                             day: int | None = None, oldest_first: bool = False,
                             include_sources: bool = False) -> dict:
     """Page the standard log, newest first. Up to 16 matches in 32 records. Filters use AND.
-    Follow next_cursor even on an empty page until end. Oldest-first reverses only this page.
+    Pass next_cursor unchanged. Stop on null, a repeated cursor, an error or after eight pages.
+    Truncated means the page budget was reached. Oldest-first reverses only this page.
     Dates carry year modulo four. Local Polish explanations. No extra panel text reads.
     """
     filters = reports.event_filters(code, restore, category, month, day)

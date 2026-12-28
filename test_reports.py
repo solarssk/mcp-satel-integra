@@ -118,13 +118,13 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
                 call(0x8C, 14, bytes.fromhex(k)) for k in ("ffffff", "010203", "020304")])
         with session(a) as wire:
             page = await server.get_event_history(code=401, restore=True, scan_limit=1)
-            self.assertEqual((page["matched"], page["next_cursor"]), (0, "010203"))
+            self.assertEqual((page["matched"], page["next_cursor"]), (0, "ffffff.010203"))
             self.assertFalse(page["end"])
             wire.assert_awaited_once()
         with session(b) as wire:
             page = await server.get_event_history(cursor="010203", code=401, restore=True,
                                                   month=5, day=1, category=2, include_sources=True, limit=1)
-            self.assertEqual(page["next_cursor"], "020304")
+            self.assertEqual(page["next_cursor"], "010203.020304")
             self.assertEqual(page["items"][0]["meaning"]["source"]["number"], 3)
             wire.assert_awaited_once()
         with session(record(58, True, source=87)):
@@ -132,6 +132,34 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(page["items"][0]["meaning"]["source"])
             self.assertNotIn("partition_bits", page["items"][0])
             self.assertNotIn("source", page["items"][0])
+
+    async def test_cycle_between_filtered_pages_and_page_budget(self):
+        def event_at(now, previous):
+            return record(71)[:8] + bytes.fromhex(previous + now)
+
+        for settings in ({"limit": 1}, {"scan_limit": 1, "code": 2}):
+            with session(event_at("ffffff", "000001"), event_at("000001", "000002"),
+                         event_at("000002", "000001")) as wire:
+                first = await server.get_event_history(**settings)
+                second = await server.get_event_history(cursor=first["next_cursor"], **settings)
+                with self.assertRaisesRegex(ValueError, "advance"):
+                    await server.get_event_history(cursor=second["next_cursor"], **settings)
+                self.assertEqual(wire.await_count, 3)
+        cursor = "000000"
+        for page in range(1, 9):
+            with session(event_at(f"{page-1:06x}", f"{page:06x}")):
+                data = await server.get_event_history(cursor=cursor, limit=1)
+            self.assertEqual(data["page"], page)
+            self.assertFalse(data["end"])
+            self.assertEqual(data["truncated"], page == 8)
+            cursor = data["next_cursor"]
+        self.assertIsNone(cursor)
+        with session() as wire:
+            for cursor in ["a" * 1700, "000001." * 8 + "000002", ".000001",
+                           "abcdefa.000001", "000001000002.000001", "00ffff.000001"]:
+                with self.assertRaises(ValueError):
+                    await server.get_event_history(cursor)
+            wire.assert_not_awaited()
 
     async def test_no_retries_on_invalid_slots_or_cycles(self):
         with session() as wire:

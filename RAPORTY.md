@@ -53,7 +53,7 @@ Przykładowe argumenty `get_event_history` do wyszukania zdarzeń o kodzie 401 w
 {"code":401,"restore":true,"limit":4,"scan_limit":16}
 ```
 
-- `scanned` podaje liczbę przejrzanych rekordów, a `matched` liczbę zwróconych wpisów. Pusta strona może mieć dalszy ciąg. Przekaż `next_cursor` jako `cursor` razem z tymi samymi filtrami. Zakończ, gdy `end` ma wartość `true`.
+- `scanned` podaje liczbę przejrzanych rekordów, a `matched` liczbę zwróconych wpisów. Pusta strona może mieć dalszy ciąg. Przekaż cały `next_cursor` bez zmian jako `cursor` razem z tymi samymi filtrami. Zakończ po otrzymaniu `null`, powtórzeniu kursora, błędzie lub po ośmiu stronach. Pole `end` oznacza koniec dziennika, a `truncated` wyczerpanie limitu stron. Nie rozpoczynaj automatycznie nowego przeglądu.
 - Jedno wywołanie zwraca do 16 wyników i sprawdza do 32 rekordów. Wszystkie podane filtry obowiązują jednocześnie. Dostępne są również `category`, `month` i `day`.
 - Kolejność domyślna prowadzi od najnowszego wpisu do starszych. `oldest_first` odwraca tylko bieżącą stronę. Dla całego zakresu zbierz strony w kolejności domyślnej i odwróć raz całą listę.
 - Przy tym samym numerze zdarzenia bit R może zmieniać znaczenie opisu. Rok ma postać reszty z dzielenia przez cztery. Zachowaj tę informację przy filtrowaniu dat.

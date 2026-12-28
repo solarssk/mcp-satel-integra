@@ -111,7 +111,7 @@ A null lookup has no verified mapping in the selected reference. See the
 | `get_changed_reports` | `{}` | Shared pending-data hints for commands 00–27 |
 
 Read one inventory page or history page at a time. Use `next_start` or
-`next_cursor` when you need more. A report occupies at most one serialized
+`next_cursor` when you need more. Pass history cursors unchanged. Stop on null, a repeated cursor, any error or after eight pages. A report occupies at most one serialized
 ETHM session with the existing nine-second deadline. Sequential observations
 can differ if the panel changes while the call is in progress. A failure never
 means the panel is clear. Only request installation labels or source identities

@@ -96,7 +96,12 @@ compatible firmware. Choosing EE/18 deliberately omits the mask.
 
 History applies exact code, restore, category, month and day filters together.
 The cursor always moves towards older records, including after a page with no
-matches. The order switch reverses matches within one page. Category counts
+matches. The opaque continuation carries the bounded list of consumed keys,
+grouped by page, and the next wire key. Pass it unchanged. The server rejects
+repeated keys across pages without persisting installation data. Stop on a
+null or repeated cursor, error or eight pages. At the budget boundary
+`truncated=true` with `end=false` distinguishes a cut-off from an observed
+end record. The order switch reverses matches within one page. Category counts
 cover returned matches only. Pages omit raw source and partition octets.
 Optional source decoding uses the local catalog. The year remains modulo four.
 Panel strings are never requested while paging.
