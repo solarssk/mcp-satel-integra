@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import sqlite3
 from tempfile import TemporaryDirectory
+from typing import get_args
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -129,6 +130,70 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await server.get_event("000000"), {"end": True})
             with self.assertRaisesRegex(ValueError, "Wrong event"):
                 await server.get_event()
+
+    async def test_additional_status_groups(self):
+        for group, command, size in (
+            ("zone_no_violation_trouble", 0x07, 16),
+            ("zone_long_violation_trouble", 0x08, 16),
+            ("partitions_armed_mode_2", 0x0B, 4),
+            ("partitions_armed_mode_3", 0x0C, 4),
+            ("partitions_first_code_entered", 0x0D, 4),
+            ("partition_entry_time", 0x0E, 4),
+            ("partition_exit_time_long", 0x0F, 4),
+            ("partition_exit_time_short", 0x10, 4),
+            ("partitions_temporarily_blocked", 0x11, 4),
+            ("partitions_guard_round_blocked", 0x12, 4),
+            ("partition_fire_alarms", 0x14, 4),
+            ("partition_alarm_memory", 0x15, 4),
+            ("partition_fire_alarm_memory", 0x16, 4),
+            ("partitions_with_violated_zones", 0x25, 4),
+            ("isolated_zones", 0x26, 16),
+            ("partitions_verified_alarms", 0x27, 4),
+            ("masked_zones", 0x28, 16),
+            ("masked_zones_memory", 0x29, 16),
+            ("partitions_armed_mode_1", 0x2A, 4),
+            ("partition_warning_alarms", 0x2B, 4),
+        ):
+            with self.subTest(group=group), patch.object(
+                panel, "query", AsyncMock(return_value=bytes(size - 1) + b"\x80")
+            ) as query:
+                self.assertEqual(await server.get_status(group), {
+                    "group": group, "active": [size * 8], "bit_capacity": size * 8,
+                })
+                query.assert_awaited_once_with(command, size, b"")
+        with patch.object(panel, "query", AsyncMock(side_effect=[
+            bytes([72]) + bytes(13), bytes(11) + b"\x01", bytes(31) + b"\x80"
+        ])) as query:
+            self.assertEqual((await server.get_status("masked_zones", True))["active"], [256])
+            query.assert_awaited_with(0x28, 32, b"\x00")
+
+    async def test_trouble_history_lengths(self):
+        with patch.object(panel, "query", AsyncMock()) as query:
+            for invalid in (0, 6):
+                with self.assertRaisesRegex(ValueError, "Invalid trouble block"):
+                    await panel.troubles(invalid)
+            query.assert_not_awaited()
+        for part, current, previous in ((1, 47, 47), (2, 26, 39), (3, 60, 60),
+                                        (4, 30, 30), (5, 31, 48)):
+            for memory, command, size in ((False, 0x1A + part, current),
+                                           (True, 0x1F + part, previous)):
+                with self.subTest(part=part, memory=memory), patch.object(
+                    panel, "query", AsyncMock(return_value=b"\x01" + bytes(size - 1))
+                ) as query:
+                    report = await server.get_troubles(part, memory)
+                    self.assertEqual(report["memory"], memory)
+                    self.assertEqual(report["set_bits"], [1])
+                    self.assertEqual(report["part"], part)
+                    query.assert_awaited_once_with(command, size)
+        with patch.object(panel, "query", AsyncMock(return_value=bytes(34) + b"\x80\x01\x23\xfe\xff")):
+            report = await server.get_troubles(2, True)
+            self.assertEqual(report["set_bits"], [280])
+            self.assertEqual(report["sim_cme_error"], 123)
+            self.assertIsNone(report["sim_cme_error_memory"])
+        with patch.object(panel, "query", AsyncMock(side_effect=TimeoutError)) as query:
+            with self.assertRaisesRegex(server.ToolError, "ETHM_TIMEOUT"):
+                await server.get_troubles(5, True)
+            query.assert_awaited_once_with(0x24, 48)
 
     async def test_panel_reports(self):
         version = b"\x03" + b"12320230101" + b"\x01\xff"
@@ -288,6 +353,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(caps["configured"])
             self.assertFalse(caps["panel_writes"])
             self.assertEqual(set(caps["groups"]), set(panel.MAPS))
+        self.assertEqual(set(get_args(server.Group)), set(panel.MAPS))
             self.assertEqual(caps["telemetry"], ["get_system_status", "get_temperature", "get_output_power"])
 
 

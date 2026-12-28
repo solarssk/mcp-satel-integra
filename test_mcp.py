@@ -134,6 +134,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             panel.frame(b"\x7b\x01"): panel.frame(b"\x7b\x01\x00\x64"),
             panel.frame(b"\x7d\x02"): b"Busy",
             panel.frame(b"\x7b\x02"): b"",
+            panel.frame(b"\x07"): panel.frame(b"\x07\x01" + bytes(15)),
+            panel.frame(b"\x24"): panel.frame(b"\x24" + bytes(47) + b"\x80"),
         }
         requests = []
 
@@ -174,6 +176,13 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     result = await client.call_tool(name, {"number": 2})
                     self.assertTrue(result.is_error)
                     self.assertIn(code, str(result))
+                for name, arguments, value in (
+                    ("get_status", {"group": "zone_no_violation_trouble"}, "[1]"),
+                    ("get_troubles", {"part": 5, "memory": True}, "384"),
+                ):
+                    result = await client.call_tool(name, arguments)
+                    self.assertFalse(result.is_error)
+                    self.assertIn(value, str(result))
         self.assertEqual(requests, list(replies))
 
     async def test_http(self):

@@ -21,6 +21,26 @@ MAPS = {
     "outputs": (0x17, 16),
     "doors": (0x18, 8),
     "doors_overdue": (0x19, 8),
+    "zone_no_violation_trouble": (0x07, 16),
+    "zone_long_violation_trouble": (0x08, 16),
+    "partitions_armed_mode_2": (0x0B, 4),
+    "partitions_armed_mode_3": (0x0C, 4),
+    "partitions_first_code_entered": (0x0D, 4),
+    "partition_entry_time": (0x0E, 4),
+    "partition_exit_time_long": (0x0F, 4),
+    "partition_exit_time_short": (0x10, 4),
+    "partitions_temporarily_blocked": (0x11, 4),
+    "partitions_guard_round_blocked": (0x12, 4),
+    "partition_fire_alarms": (0x14, 4),
+    "partition_alarm_memory": (0x15, 4),
+    "partition_fire_alarm_memory": (0x16, 4),
+    "partitions_with_violated_zones": (0x25, 4),
+    "isolated_zones": (0x26, 16),
+    "partitions_verified_alarms": (0x27, 4),
+    "masked_zones": (0x28, 16),
+    "masked_zones_memory": (0x29, 16),
+    "partitions_armed_mode_1": (0x2A, 4),
+    "partition_warning_alarms": (0x2B, 4),
 }
 DEVICES = {
     "partition": (0, 32),
@@ -334,3 +354,39 @@ SYSTEM_BITS = {
     328: "panel_ac", 332: "clock", 334: "battery_missing",
     343: "ram", 344: "restart_memory",
 }
+
+
+# The historical blocks are not always the same length or layout as current ones.
+TROUBLE_SIZES = (47, 26, 60, 30, 31)
+TROUBLE_MEMORY_SIZES = (47, 39, 60, 30, 48)
+
+
+def bcd_code(data):
+    value = data.hex()
+    return int(value) if value.isdecimal() else None
+
+
+async def troubles(part, memory=False):
+    if not 1 <= part <= 5:
+        raise ValueError("Invalid trouble block")
+    sizes = TROUBLE_MEMORY_SIZES if memory else TROUBLE_SIZES
+    command = (0x1F if memory else 0x1A) + part
+    data = await query(command, sizes[part - 1])
+    # Historical block 2 ends with two numeric BCD values, not fault flags.
+    numeric_codes = {}
+    if memory and part == 2:
+        numeric_codes = {
+            "sim_cme_error": bcd_code(data[-4:-2]),
+            "sim_cme_error_memory": bcd_code(data[-2:]),
+        }
+        data = data[:-4]
+    flags = bits(data)
+    names = SYSTEM_BITS if part == 1 else {}
+    return {
+        "part": part,
+        "memory": memory,
+        "set_bits": flags,
+        "conditions": [names[i] for i in flags if i in names],
+        "unmapped_bits": [i for i in flags if i not in names],
+        **numeric_codes,
+    }

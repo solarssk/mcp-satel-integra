@@ -35,6 +35,26 @@ Group = Literal[
     "outputs",
     "doors",
     "doors_overdue",
+    "zone_no_violation_trouble",
+    "zone_long_violation_trouble",
+    "partitions_armed_mode_2",
+    "partitions_armed_mode_3",
+    "partitions_first_code_entered",
+    "partition_entry_time",
+    "partition_exit_time_long",
+    "partition_exit_time_short",
+    "partitions_temporarily_blocked",
+    "partitions_guard_round_blocked",
+    "partition_fire_alarms",
+    "partition_alarm_memory",
+    "partition_fire_alarm_memory",
+    "partitions_with_violated_zones",
+    "isolated_zones",
+    "partitions_verified_alarms",
+    "masked_zones",
+    "masked_zones_memory",
+    "partitions_armed_mode_1",
+    "partition_warning_alarms",
 ]
 Kind = Literal["partition", "zone", "output", "timer", "object"]
 
@@ -134,17 +154,9 @@ async def get_event(cursor: str = "ffffff", describe: bool = False) -> dict:
 
 
 @mcp.tool(annotations=read)
-async def get_troubles(part: Literal[1, 2, 3, 4, 5] = 1) -> dict:
-    """Read raw trouble flags by part. Positions are one-based within the part."""
-    data = await read_panel(panel.query, 0x1A + part, [47, 26, 60, 30, 31][part - 1])
-    flags = panel.bits(data)
-    names = panel.SYSTEM_BITS if part == 1 else {}
-    return {
-        "part": part,
-        "set_bits": flags,
-        "conditions": [names[i] for i in flags if i in names],
-        "unmapped_bits": [i for i in flags if i not in names],
-    }
+async def get_troubles(part: Literal[1, 2, 3, 4, 5] = 1, memory: bool = False) -> dict:
+    """Read current or historical trouble flags. Positions are one-based within the selected part."""
+    return await read_panel(panel.troubles, part, memory)
 
 
 editable = os.getenv("SATEL_EDIT_PROFILES") == "1"

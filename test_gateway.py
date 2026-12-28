@@ -142,6 +142,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             ("get_temperature", {"number": 1}, "7d01006e", "celsius", 0.0),
             ("get_output_power", {"number": 1}, "7b01007b", "watts", 12.3),
             ("get_temperature", {"number": 1}, "7d01ffff", "celsius", None),
+            ("get_status", {"group": "zone_no_violation_trouble"}, "07" + "01" + "00" * 15, "active", [1]),
+            ("get_troubles", {"part": 5, "memory": True}, "24" + "00" * 47 + "80", "set_bits", [384]),
         ):
             with self.subTest(name=name, wire=wire):
                 reply = panel.frame(bytes.fromhex(wire))
