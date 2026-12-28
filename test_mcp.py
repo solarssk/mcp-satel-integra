@@ -274,7 +274,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     def check_read_only_tools(self, tools):
         expected = {
-            "capabilities", "panel_info", "get_status", "get_device",
+            "capabilities", "explain_code", "panel_info", "get_status", "get_device",
             "get_event", "get_troubles", "list_profiles", "run_profile",
             "get_system_status", "get_temperature", "get_output_power",
         }

@@ -29,7 +29,7 @@ def check(call):
     tools = {t["name"]: t for t in discovered}
     assert len(discovered) == len(tools)
     assert set(tools) == {
-        "capabilities", "panel_info", "get_status", "get_device", "get_event",
+        "capabilities", "explain_code", "panel_info", "get_status", "get_device", "get_event",
         "get_troubles", "get_system_status", "get_temperature", "get_output_power",
         "list_profiles", "run_profile",
     }
