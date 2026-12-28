@@ -1,27 +1,46 @@
-# ![SATEL INTEGRA MCP Server](docs/assets/satel-integra.webp)
+<h1 align="center"><img src="docs/assets/satel-integra.webp" alt="SATEL INTEGRA MCP Server" width="100%"></h1>
 
-**Polski** · [English](README.md) · [Konfiguracja](docs/setup.pl.md) · [27 narzędzi](docs/tools.pl.md) · [Jak czytać raporty](RAPORTY.md)
+<p align="center">
+  🇬🇧 <a href="README.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
+</p>
 
-[![CI](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml/badge.svg)](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Docker](https://img.shields.io/badge/Docker-local_build-2496ED)](Dockerfile)
+<p align="center">
+  <strong>Zapytaj asystenta, które strefy czuwają i co wywołało alarm.</strong><br>
+  Serwer MCP odczytuje dane z centrali SATEL INTEGRA przez ETHM-1 Plus.<br>
+  Słownik zdarzeń działa również bez centrali.
+</p>
 
-**Które strefy czuwają? Czy alarm na wejściu 7 nadal trwa? Co oznacza kod 401?** Możesz zadać te pytania po polsku w aplikacji obsługującej MCP. Serwer odczytuje dane z centrali SATEL INTEGRA przez ETHM-1 Plus. Słownik kodów działa też bez sprzętu.
+<p align="center">
+  <a href="https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml"><img src="https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=solarssk_mcp-satel-integra"><img src="https://sonarcloud.io/api/project_badges/measure?project=solarssk_mcp-satel-integra&amp;metric=alert_status" alt="SonarQube Quality Gate"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/mcp-satel-integra?color=066fd1" alt="Licencja MIT"></a>
+  <a href="https://securityscorecards.dev/viewer/?uri=github.com/solarssk/mcp-satel-integra"><img src="https://api.securityscorecards.dev/projects/github.com/solarssk/mcp-satel-integra/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/solarssk/mcp-satel-integra/pkgs/container/mcp-satel-integra"><img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white" alt="Docker · amd64 / arm64"></a>
+</p>
 
-**Wersja 0.1.0 jest w przygotowaniu.** Dostęp do centrali pozostaje domyślnie wyłączony. Serwer nie uzbraja, nie rozbraja, nie steruje wyjściami i nie kasuje pamięci. Nie zastępuje monitoringu alarmowego. Zobacz [zakres weryfikacji sprzętu](RELEASE.md).
+<p align="center">
+  <a href="#-szybki-start"><strong>Start</strong></a> &nbsp;·&nbsp;
+  <a href="#-konfiguracja"><strong>Aplikacje</strong></a> &nbsp;·&nbsp;
+  <a href="#-przykłady"><strong>Przykłady</strong></a> &nbsp;·&nbsp;
+  <a href="#-dokumentacja"><strong>Poradniki</strong></a>
+</p>
 
-## Pierwszy odczyt bez centrali
+> [!NOTE]
+> **Trwają prace nad 0.1.0.** Dostęp do centrali jest domyślnie wyłączony. [Plan wydania](ROADMAP.pl.md)
 
-Potrzebujesz Gita, uruchomionego Dockera z kontenerami Linux i terminala Bash lub Zsh. Budowanie obrazu wymaga internetu. Sam test działa bez sieci, konta AI i kluczy API. Masz już repozytorium? Zacznij w jego katalogu od `docker build`.
+## 🚀 Szybki start
+
+Wypróbuj serwer bez centrali, konta AI i kluczy API. Potrzebujesz Gita, Dockera z kontenerami Linux i terminala Bash lub Zsh. Internet jest potrzebny tylko do pobrania kodu i zbudowania obrazu.
 
 ```sh
 git clone https://github.com/solarssk/mcp-satel-integra.git
 cd mcp-satel-integra
 docker build -t mcp-satel-integra:local .
-docker run --rm --network none --read-only -i --entrypoint python mcp-satel-integra:local - < examples/first_read.py
+docker run --rm --network none --read-only -i \
+  --entrypoint python mcp-satel-integra:local - < examples/first_read.py
 ```
 
-[Przykładowy klient](examples/first_read.py) uruchamia serwer, pobiera listę narzędzi, sprawdza jego możliwości i pyta o kod zdarzenia. W wyniku znajdź te wiersze.
+[Przykładowy klient](examples/first_read.py) uruchomi serwer bez dostępu do sieci. Powinien znaleźć **27 narzędzi i 32 grupy stanów**, a potem wyjaśnić oba znaczenia kodu 401.
 
 ```text
 tools=27
@@ -33,31 +52,58 @@ profile_edit=false
 401 restore=true  Użytkownik włączył czuwanie
 ```
 
-`configured=false` to oczekiwany wynik. Dwie ostatnie linie pokazują dwa znaczenia tego samego kodu. Dopiero bit `restore` pozwala wybrać właściwe. Ten test niczego nie odczytał z Twojej instalacji.
+`configured=false` potwierdza, że w tym przykładzie połączenie z centralą jest wyłączone. Znaczenie kodu 401 zależy od wartości `restore`. Żadna z powyższych linii nie opisuje stanu Twojego alarmu.
 
-## Jak zadać pytanie w aplikacji
+## 🔌 Konfiguracja
 
-1. Wybierz [Codex](examples/codex.toml), [Claude Desktop](examples/claude_desktop_config.json) albo [VS Code i GitHub Copilot](docs/setup.pl.md#vs-code-i-github-copilot). [Instrukcja krok po kroku](docs/setup.pl.md) pokazuje, gdzie dodać wpis `satel`. Zachowaj pozostałe serwery.
-2. Uruchom ponownie klienta lub odśwież jego narzędzia. W nowej rozmowie wybierz serwer `satel` i wpisz poniższe pytanie.
+Wybierz aplikację, w której chcesz zadawać pytania. W trybie lokalnym aplikacja sama uruchamia serwer. Jeśli korzystasz z ChatGPT, zacznij od prywatnej bramy MCP.
 
-> Użyj SATEL. Wyjaśnij oba warianty zdarzenia 401 bez łączenia się z centralą. Czy z samego kodu wiadomo, czy strefa teraz czuwa?
+| Aplikacja | Instrukcja | Plik przykładowy |
+| --- | --- | --- |
+| ChatGPT | [Połączenie przez bramę](docs/http.pl.md#chatgpt) | [Docker Compose](compose.yaml) |
+| Codex | [Dodanie serwera](docs/setup.pl.md#codex) | [config.toml](examples/codex.toml) |
+| Claude Desktop | [Ustawienia deweloperskie](docs/setup.pl.md#claude-desktop) | [claude_desktop_config.json](examples/claude_desktop_config.json) |
+| VS Code | [Profil edytora](docs/setup.pl.md#vs-code-i-github-copilot) | [mcp.json](examples/vscode/mcp.json) |
+| GitHub Copilot | [Konfiguracja użytkownika](docs/setup.pl.md#vs-code-i-github-copilot) | [mcp-config.json](examples/copilot-mcp-config.json) |
 
-3. Sprawdź propozycję wywołania `explain_code` z `{"domain":"event","code":401}`. Zaakceptuj ją w kliencie, jeśli o to poprosi. Odpowiedź powinna rozróżnić oba warianty i wskazać, że stan bieżący wymaga osobnego odczytu.
+Możesz też [uruchomić serwer w Pythonie](docs/setup.pl.md#python) bez Dockera. Po dodaniu serwera odśwież narzędzia w aplikacji i wybierz **satel** w nowej rozmowie.
 
-**Jak to działa?** Aplikacja AI jest klientem. MCP to sposób, w jaki klient znajduje narzędzia i wywołuje je z argumentami. Serwer zwraca dane, a asystent opisuje wynik. Docker uruchamia serwer na żądanie. W lokalnym przykładzie nie musisz otwierać portu, uruchamiać Home Assistanta ani pisać JSON-u w rozmowie.
+## 💬 Przykłady
 
-## Co sprawdzić dalej
+**Pierwsze pytanie bez centrali**
 
-| Chcę… | Gdzie zacząć |
+> Wyjaśnij oba warianty zdarzenia 401. Czy z samego kodu wiadomo, czy strefa teraz czuwa?
+
+Asystent powinien użyć `explain_code`. Wpis w historii mówi, co się wydarzyło. Bieżące czuwanie można sprawdzić osobnym odczytem grupy `armed_partitions`.
+
+**Pytania po [podłączeniu stanowiska testowego](docs/setup.pl.md#ethm)**
+
+| Zapytaj asystenta | Narzędzie |
 | --- | --- |
-| Wyszukać kod, skonfigurować klienta albo użyć Pythona bez Dockera | [Ustawienia i pierwszy test](docs/setup.pl.md) |
-| Połączyć jedną centralę na odizolowanym stanowisku | [Przygotowanie ETHM-1 Plus](docs/setup.pl.md#ethm) |
-| Zapytać o czuwanie, historię, awarie lub pomiary | [Przykłady rozmów](RAPORTY.md) i [argumenty narzędzi](docs/tools.pl.md) |
-| Korzystać z SATEL-a w ChatGPT | [Dodanie serwera i pierwsza rozmowa](docs/http.pl.md#chatgpt) |
-| Udostępnić serwer przez prywatną bramę | [Streamable HTTP i token](docs/http.pl.md) |
-| Rozwiązać problem z połączeniem | [Diagnostyka](docs/setup.pl.md#diagnoza) |
+| Które strefy teraz czuwają? Podaj tylko numery. | `get_status` |
+| Czy alarm na wejściu 7 nadal trwa, czy został tylko w pamięci? | `get_alarm_report` |
+| Do jakich stref przypisano wejścia 3 i 7? Pomiń nazwy. | `get_zone_map` |
+| Pokaż awarie zasilania oddzielnie od wpisów w pamięci. | `get_fault_report` |
 
-> [!IMPORTANT]
-> Jeżeli kanał integracji zajmuje już np. Home Assistant, pozostań przy przykładzie bez sprzętu. Nie uruchamiaj drugiego klienta ETHM. Nie wyłączaj szyfrowania. Zanim udostępnisz odczyty, sprawdź, kto widzi wyniki narzędzi i gdzie klient AI przechowuje treść rozmów.
+Numery w przykładach są fikcyjne. [Zobacz przykładowe odpowiedzi](RAPORTY.md) i sprawdź, jak odróżnić brak danych od poprawnego odczytu.
 
-[Protokół](PROTOCOL.md) · [Zasady bezpieczeństwa](SECURITY.md) · [Plan prac](ROADMAP.md) · [Zmiany](CHANGELOG.md) · [Rozwój i testy](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
+## 📚 Dokumentacja
+
+- [Instalacja i diagnostyka](docs/setup.pl.md) opisuje połączenie z ETHM, profile i błędy.
+- [Katalog narzędzi](docs/tools.pl.md) zawiera argumenty wszystkich 27 narzędzi i znaczenie 32 grup stanów.
+- [Czytanie raportów](RAPORTY.md) wyjaśnia alarmy, historię, pomiary i porównywanie odczytów.
+- [Prywatna brama MCP](docs/http.pl.md) opisuje dostęp przez HTTP, tokeny i połączenie z ChatGPT.
+
+## 🔒 Bezpieczeństwo
+
+- Serwer pozwala wyłącznie na odczyt z centrali. Nie steruje czuwaniem ani wyjściami i nie kasuje pamięci.
+- Do testów używaj odizolowanego stanowiska z jednym klientem ETHM. Jeśli kanał zajmuje Home Assistant, pozostań przy słowniku offline. Nie wyłączaj szyfrowania.
+- Odczyty mogą ujawniać obecność domowników. Sprawdź dostęp do historii rozmów i [zasady bezpieczeństwa](SECURITY.md). Zachowaj niezależny monitoring alarmowy.
+
+## Rozwój projektu
+
+[Plan wydania](ROADMAP.pl.md) · [Zgodność sprzętu](RELEASE.md) · [Protokół](PROTOCOL.md) · [Historia zmian](CHANGELOG.md) · [Współtworzenie](CONTRIBUTING.md)
+
+## Licencja
+
+[MIT](LICENSE)

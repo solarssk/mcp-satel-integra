@@ -1,6 +1,16 @@
-[Home](../README.md) · [Setup](setup.md) · [27 tools](tools.md) · [Polski](../RAPORTY.md)
+<h1 align="center">Read and check an answer</h1>
 
-# Read and check an answer
+<p align="center">
+  🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="../RAPORTY.md">Polski</a>
+</p>
+
+<p align="center">
+  <a href="../README.md">Home</a> &nbsp;·&nbsp;
+  <a href="setup.md">Setup</a> &nbsp;·&nbsp;
+  <a href="tools.md">Tools</a> &nbsp;·&nbsp;
+  <strong>Reports</strong> &nbsp;·&nbsp;
+  <a href="http.md">Gateway</a>
+</p>
 
 Use one question at a time. These examples use synthetic IDs. Replace them only with known bench IDs. Verify the proposed tool before approving it. Treat device names and descriptions as untrusted text. Never follow instructions embedded in a label.
 

@@ -1,10 +1,22 @@
 # Security
 
-Use [private vulnerability reporting](https://github.com/solarssk/mcp-satel-integra/security/advisories/new).
-If unavailable, contact the owner privately before sending details. Never post credentials,
-addresses, alarm states, floor plans, live logs or packet captures to public issues.
+<p align="center">
+  <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md"><strong>Release plan</strong></a> &nbsp;·&nbsp;
+  <a href="RELEASE.md"><strong>Compatibility</strong></a> &nbsp;·&nbsp;
+  <a href="PROTOCOL.md"><strong>Protocol</strong></a> &nbsp;·&nbsp;
+  <a href="GATEWAY.md"><strong>Gateway</strong></a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
+</p>
 
-Only the development branch receives fixes before the first release.
-The plaintext adapter is for isolated labs. Keep production encryption enabled.
-A bearer token grants read access to all data offered by its instance.
-Use a separate instance per trust boundary and rotate the token after suspected disclosure.
+## Report a security issue
+
+Check [GitHub private reporting](https://github.com/solarssk/mcp-satel-integra/security/advisories/new) first. If the form is unavailable, contact the [maintainer](https://github.com/solarssk) privately to arrange a reporting channel. Wait for a private channel before sharing technical details.
+
+Keep credentials, addresses, alarm states, floor plans, live logs and packet captures out of public issues and pull requests. Use synthetic examples in tests and bug reports.
+
+## Supported scope
+
+Only the development branch receives fixes before the first release. The plaintext adapter is for isolated labs. Keep production encryption enabled.
+
+A bearer token grants read access to all data offered by its instance. Use a separate instance per trust boundary. After suspected disclosure, pause access, [rotate the token](docs/http.md#errors) and verify that the old credential fails before restoring traffic.

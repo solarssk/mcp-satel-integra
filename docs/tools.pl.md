@@ -1,12 +1,22 @@
-[Start](../README.pl.md) · [Konfiguracja](setup.pl.md) · [Jak czytać raporty](../RAPORTY.md) · [English](tools.md)
+<h1 align="center">27 narzędzi do odczytu</h1>
 
-# 27 narzędzi do odczytu
+<p align="center">
+  🇬🇧 <a href="tools.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
+</p>
 
-W rozmowie wystarczy pytanie. Jeśli klient pokazuje szczegóły wywołania, porównaj nazwę i argumenty z tabelą. `{}` oznacza brak wymaganych argumentów. Numery są fikcyjne. Wybierz **jedną** operację potrzebną do odpowiedzi.
+<p align="center">
+  <a href="../README.pl.md">Start</a> &nbsp;·&nbsp;
+  <a href="setup.pl.md">Konfiguracja</a> &nbsp;·&nbsp;
+  <strong>Narzędzia</strong> &nbsp;·&nbsp;
+  <a href="../RAPORTY.md">Raporty</a> &nbsp;·&nbsp;
+  <a href="http.pl.md">Brama MCP</a>
+</p>
 
-Pierwsze cztery narzędzia działają lokalnie. Pozostałe wymagają [stanowiska ETHM](setup.pl.md#ethm) i odpowiednich funkcji sprzętu. Dodatkowe `configure_profile` pojawia się wyłącznie po [włączeniu edycji profili](setup.pl.md#profile). Nie wchodzi do 27 narzędzi.
+Zadaj pytanie po polsku. Zanim zatwierdzisz wywołanie, sprawdź nazwę narzędzia i jego argumenty w tabeli. `{}` oznacza, że nie trzeba podawać parametrów. Numery w przykładach są fikcyjne.
 
-W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to partycja. Numery drzwi kontroli dostępu mają osobną numerację. Dla obsługiwanych odczytów `explain=true` dodaje polskie pole `meaning` bez kolejnego połączenia. `get_device` zwraca nazwę urządzenia. Jeśli jej nie potrzebujesz, wybierz `get_inventory` bez `include_names`.
+Pierwsze cztery narzędzia działają lokalnie. Pozostałe wymagają [stanowiska ETHM](setup.pl.md#ethm) i odpowiednich funkcji sprzętu. Dodatkowe `configure_profile` pojawia się wyłącznie po [włączeniu edycji profili](setup.pl.md#profile). To dodatkowe narzędzie zapisuje wyłącznie profile na serwerze.
+
+W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to partycja. Drzwi kontroli dostępu mają osobną numerację. W obsługiwanych odczytach `explain=true` dodaje opis po polsku w polu `meaning` bez kolejnego połączenia. `get_device` zwraca nazwę urządzenia. Jeśli jej nie potrzebujesz, wybierz `get_inventory` bez `include_names`.
 
 ## Bez połączenia z centralą
 

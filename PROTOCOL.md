@@ -1,5 +1,13 @@
 # Protocol coverage and configuration boundaries
 
+<p align="center">
+  <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md"><strong>Release plan</strong></a> &nbsp;·&nbsp;
+  <a href="RELEASE.md"><strong>Compatibility</strong></a> &nbsp;·&nbsp;
+  <a href="GATEWAY.md"><strong>Gateway</strong></a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
+</p>
+
 ## Wire format
 
 The integration service exchanges binary TCP frames. Two FE bytes synchronize the receiver. The command and payload precede a big-endian two-byte SATEL checksum. FE 0D ends the frame. Escape any FE inside the body or checksum as FE F0 after calculating the checksum. For example, the basic violation request is FE FE 00 D7 E2 FE 0D. TCP read boundaries do not identify frames. Validate size, command and checksum before interpreting bits.

@@ -1,6 +1,16 @@
-[Start](../README.pl.md) · [Narzędzia](tools.pl.md) · [Raporty](../RAPORTY.md) · [HTTP](http.pl.md) · [English](setup.md)
+<h1 align="center">Jak podłączyć serwer do asystenta</h1>
 
-# Jak podłączyć serwer do asystenta
+<p align="center">
+  🇬🇧 <a href="setup.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
+</p>
+
+<p align="center">
+  <a href="../README.pl.md">Start</a> &nbsp;·&nbsp;
+  <strong>Konfiguracja</strong> &nbsp;·&nbsp;
+  <a href="tools.pl.md">Narzędzia</a> &nbsp;·&nbsp;
+  <a href="../RAPORTY.md">Raporty</a> &nbsp;·&nbsp;
+  <a href="http.pl.md">Brama MCP</a>
+</p>
 
 | Sytuacja | Wybierz |
 | --- | --- |
@@ -8,7 +18,7 @@
 | Wolisz uruchomić proces bez kontenera | [STDIO z Pythonem](#python) |
 | Aplikacja przyjmuje tylko adres URL lub korzystasz ze wspólnej bramy | [Prywatny Streamable HTTP](http.pl.md) |
 
-Przy STDIO klient uruchamia proces i wymienia z nim komunikaty przez standardowe wejście i wyjście. Każdy klient uruchamia własną instancję. Do pierwszych prób wystarczy słownik offline. Jeśli potrzebujesz odczytów, dodaj [jedno połączenie z ETHM](#ethm) dopiero po teście klienta.
+W trybie STDIO aplikacja uruchamia proces serwera i komunikuje się z nim przez standardowe wejście i wyjście. Każdy klient uruchamia własną instancję. Do pierwszych prób wystarczy słownik offline. Jeśli potrzebujesz odczytów, dodaj [jedno połączenie z ETHM](#ethm) dopiero po teście klienta.
 
 ## Docker
 
@@ -120,7 +130,7 @@ Profil pozwala ponownie odczytać wybrane numery. Opcja edycji zapisuje wyłącz
 {"name":"entry","group":"violations","numbers":[1,4]}
 ```
 
-Potwierdź `list_profiles`, przywróć `SATEL_EDIT_PROFILES=0` i uruchom ponownie z tą samą bazą. Edycja powinna zniknąć. Dopiero przy dostępie do stanowiska `run_profile` z `{"name":"entry"}` zwróci aktywne spośród wejść 1 i 4. Nadpisanie wymaga `replace=true`. W Dockerze baza to `/data/profiles.sqlite`. Potrzebuje trwałego wolumenu zapisywalnego przez UID 10001 podczas edycji. Przykłady offline nie zapisują profili. Filtr profilu nie ogranicza dostępu do innych narzędzi. Wszyscy użytkownicy instancji widzą wspólne profile.
+Sprawdź zapis przez `list_profiles`, przywróć `SATEL_EDIT_PROFILES=0` i uruchom ponownie z tą samą bazą. Edycja powinna zniknąć. Dopiero przy dostępie do stanowiska `run_profile` z `{"name":"entry"}` zwróci aktywne spośród wejść 1 i 4. Nadpisanie wymaga `replace=true`. W Dockerze baza to `/data/profiles.sqlite`. Potrzebuje trwałego wolumenu zapisywalnego przez UID 10001 podczas edycji. Przykłady offline nie zapisują profili. Filtr profilu nie ogranicza dostępu do innych narzędzi. Wszyscy użytkownicy instancji widzą wspólne profile.
 
 ## Diagnoza
 

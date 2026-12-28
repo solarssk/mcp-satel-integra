@@ -1,27 +1,49 @@
-# ![SATEL INTEGRA MCP Server](docs/assets/satel-integra.webp)
+<h1 align="center"><img src="docs/assets/satel-integra.webp" alt="SATEL INTEGRA MCP Server" width="100%"></h1>
 
-**[Instrukcja po polsku](README.pl.md)** · **English** · [Setup](docs/setup.md) · [27 tools](docs/tools.md) · [How to read reports](docs/recipes.md)
+<p align="center">
+  🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="README.pl.md">Polski</a>
+</p>
 
-[![CI](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml/badge.svg)](https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Docker](https://img.shields.io/badge/Docker-local_build-2496ED)](Dockerfile)
+<p align="center">
+  <strong>Ask your assistant which partitions are armed and what triggered an alarm.</strong><br>
+  This MCP server reads SATEL INTEGRA panel data through ETHM-1 Plus.<br>
+  The Polish event dictionary also works without a panel.
+</p>
 
-**Which partitions are armed? Is zone 7 still in alarm? What does event 401 mean?** Ask in an MCP client. This standalone server reads SATEL INTEGRA data through ETHM-1 Plus. Its Polish code dictionary works without hardware.
+<p align="center">
+  <a href="https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml"><img src="https://github.com/solarssk/mcp-satel-integra/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=solarssk_mcp-satel-integra"><img src="https://sonarcloud.io/api/project_badges/measure?project=solarssk_mcp-satel-integra&amp;metric=alert_status" alt="SonarQube Quality Gate"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/solarssk/mcp-satel-integra?color=066fd1" alt="MIT license"></a>
+  <a href="https://securityscorecards.dev/viewer/?uri=github.com/solarssk/mcp-satel-integra"><img src="https://api.securityscorecards.dev/projects/github.com/solarssk/mcp-satel-integra/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/solarssk/mcp-satel-integra/pkgs/container/mcp-satel-integra"><img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white" alt="Docker · amd64 / arm64"></a>
+</p>
 
-**0.1.0 is a preview in development.** Panel access starts disabled. The server cannot arm, disarm, switch outputs or clear memory. Keep your alarm monitoring in place. See [verified scope and remaining hardware checks](RELEASE.md).
+<p align="center">
+  <a href="#-quick-start"><strong>Start</strong></a> &nbsp;·&nbsp;
+  <a href="#-configuration"><strong>Clients</strong></a> &nbsp;·&nbsp;
+  <a href="#-examples"><strong>Examples</strong></a> &nbsp;·&nbsp;
+  <a href="#-documentation"><strong>Guides</strong></a>
+</p>
 
-## Try a real MCP call without a panel
+> [!NOTE]
+> **Version 0.1.0 is in development.** Panel access starts disabled. [Release plan](ROADMAP.md)
 
-Use Git, a running Docker engine for Linux containers, and Bash or Zsh. Building the image requires internet access. The demo runs without networking, an AI account or API keys. If you already have the checkout, start at `docker build` in its root.
+## 🚀 Quick start
+
+Try the server without a panel, AI account or API keys. Use Git, Docker with Linux containers and a Bash or Zsh terminal. Only the checkout and image build need internet access.
 
 ```sh
 git clone https://github.com/solarssk/mcp-satel-integra.git
 cd mcp-satel-integra
 docker build -t mcp-satel-integra:local .
-docker run --rm --network none --read-only -i --entrypoint python mcp-satel-integra:local - < examples/first_read.py
+docker run --rm --network none --read-only -i \
+  --entrypoint python mcp-satel-integra:local - < examples/first_read.py
 ```
 
-The [sample client](examples/first_read.py) starts the server, lists its tools, reads its capabilities and looks up an event code. Look for these lines.
+The [sample client](examples/first_read.py) starts the server with networking disabled. It should find **27 tools and 32 status groups**, then look up both meanings of event 401.
+
+<details>
+<summary>Expected output with the original Polish labels</summary>
 
 ```text
 tools=27
@@ -33,31 +55,60 @@ profile_edit=false
 401 restore=true  Użytkownik włączył czuwanie
 ```
 
-`configured=false` is expected. The two Polish lines mean “User disarmed” and “User armed”. The `restore` bit selects the meaning for this code. The demo reads no installation data.
+</details>
 
-## Ask your first question
+`configured=false` confirms that this demo has no panel connection configured. For event 401, `restore=false` means the user disarmed and `restore=true` means the user armed. Neither line describes your installation.
 
-1. Choose [Codex](examples/codex.toml), [Claude Desktop](examples/claude_desktop_config.json) or [VS Code and GitHub Copilot](docs/setup.md#vs-code-and-github-copilot). Follow the [setup guide](docs/setup.md) to add the `satel` entry alongside your existing servers.
-2. Restart the client or refresh its tools. Select `satel` in a new conversation and ask the following question.
+## 🔌 Configuration
 
-> Use SATEL to explain both variants of event 401 offline. Translate the labels into English. Can you tell from the code alone whether the partition is armed now?
+Choose where to ask questions. Local applications start the server for you. For ChatGPT, set up a private MCP gateway first.
 
-3. Check that the proposed call is `explain_code` with `{"domain":"event","code":401}`. Approve it if prompted. Expect two variants and a reminder that the present state requires a separate reading.
+| Application | Guide | Sample file |
+| --- | --- | --- |
+| ChatGPT | [Connect through a gateway](docs/http.md#chatgpt) | [Docker Compose](compose.yaml) |
+| Codex | [Register the server](docs/setup.md#codex) | [config.toml](examples/codex.toml) |
+| Claude Desktop | [Developer settings](docs/setup.md#claude-desktop) | [claude_desktop_config.json](examples/claude_desktop_config.json) |
+| VS Code | [Editor profile](docs/setup.md#vs-code-and-github-copilot) | [mcp.json](examples/vscode/mcp.json) |
+| GitHub Copilot | [User configuration](docs/setup.md#vs-code-and-github-copilot) | [mcp-config.json](examples/copilot-mcp-config.json) |
 
-**What happens behind the scenes?** Your AI app is the client. MCP lets it discover tools and call them with arguments. The server returns data and the assistant explains it. The client starts a local Docker container on demand. You can ask questions without opening a port, running Home Assistant or writing JSON.
+You can also [run the server with Python](docs/setup.md#python) without Docker. After setup, refresh the tools in your client and select **satel** in a new conversation.
 
-## Choose a task
+## 💬 Examples
 
-| I want to… | Start here |
+**First question without a panel**
+
+> Explain both variants of event 401 in English. Can you tell from the code alone whether the partition is armed now?
+
+Expect a call to `explain_code`. A log entry describes a past event. To confirm the current state, read the `armed_partitions` group separately.
+
+**Questions for a [connected test bench](docs/setup.md#ethm)**
+
+| Ask your assistant | Tool |
 | --- | --- |
-| Configure my client, look up codes or run Python without Docker | [Local setup](docs/setup.md) |
-| Connect an isolated lab panel | [ETHM-1 Plus checklist](docs/setup.md#ethm) |
-| Investigate an alarm, a fault, a log entry or a reading | [Worked examples](docs/recipes.md) and [tool arguments](docs/tools.md) |
-| Use SATEL in ChatGPT | [Connect and try a prompt](docs/http.md#chatgpt) |
-| Connect a private gateway | [Streamable HTTP and tokens](docs/http.md) |
-| Fix a connection problem | [Troubleshooting](docs/setup.md#troubleshooting) |
+| Which partitions are armed now? List IDs only. | `get_status` |
+| Is zone 7 still in alarm or does it appear only in memory? | `get_alarm_report` |
+| Which partitions contain zones 3 and 7? Omit labels. | `get_zone_map` |
+| Show current power faults separately from stored indications. | `get_fault_report` |
 
-> [!IMPORTANT]
-> If another client such as Home Assistant owns the integration channel, keep using the offline demo. Do not start a second ETHM client. Keep existing encryption enabled. Before sharing panel readings, check who can view tool results and how your AI client stores conversations.
+These IDs are fictional. [Read the sample answers](docs/recipes.md) to see how to distinguish a failed read from an empty result.
 
-[Protocol](PROTOCOL.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Development and tests](CONTRIBUTING.md) · [MIT license](LICENSE)
+## 📚 Documentation
+
+- [Installation and troubleshooting](docs/setup.md) covers ETHM setup, profiles and connection errors.
+- [Tool reference](docs/tools.md) lists arguments for all 27 tools and explains 32 status groups.
+- [Reading reports](docs/recipes.md) covers alarms, history, measurements and comparisons.
+- [Private MCP gateway](docs/http.md) covers HTTP, tokens and connecting ChatGPT.
+
+## 🔒 Security
+
+- The server provides read-only panel access. It cannot change arming, control outputs or clear memory.
+- Use an isolated test bench with a single ETHM client. If Home Assistant owns the channel, use the offline dictionary. Keep encryption enabled.
+- Readings can reveal occupancy. Check who can access chat history and review the [security policy](SECURITY.md). Keep independent alarm monitoring in place.
+
+## Development
+
+[Roadmap](ROADMAP.md) · [Hardware compatibility](RELEASE.md) · [Protocol](PROTOCOL.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+## License
+
+[MIT](LICENSE)

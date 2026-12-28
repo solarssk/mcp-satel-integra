@@ -1,6 +1,16 @@
 # Release and compatibility
 
+<p align="center">
+  <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md"><strong>Release plan</strong></a> &nbsp;·&nbsp;
+  <a href="PROTOCOL.md"><strong>Protocol</strong></a> &nbsp;·&nbsp;
+  <a href="GATEWAY.md"><strong>Gateway</strong></a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
+</p>
+
 ## v0.1.0
+
+[Open work by release criterion](ROADMAP.md) · [Staging checks](#deploy-the-staging-candidate) · [Publication](#prepare-a-draft-release)
 
 This is the first planned read-only release. The containers and MCP transports
 have synthetic test coverage. Dedicated earlier staging candidates passed deployed
@@ -9,9 +19,9 @@ credential rotation and digest rollback with the panel disabled. See issues
 [#7](https://github.com/solarssk/mcp-satel-integra/issues/7),
 [#8](https://github.com/solarssk/mcp-satel-integra/issues/8) and
 [#10](https://github.com/solarssk/mcp-satel-integra/issues/10).
-The release scope is read-only, explicitly selected plaintext ETHM on an already
-isolated network. The encrypted transport remains experimental; physical encrypted
-interoperability is deferred and is not a v0.1.0 release gate. Never disable existing
+The release covers read-only, explicitly selected plaintext ETHM on an already
+isolated network. The encrypted transport remains experimental. Physical encrypted
+interoperability is deferred to a later release. Never disable existing
 panel encryption to use this server. Repeat staging acceptance on the exact release
 candidate. Compatibility is limited to the hardware and operations actually tested.
 

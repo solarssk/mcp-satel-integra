@@ -1,5 +1,13 @@
 # Contributing
 
+<p align="center">
+  <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md"><strong>Release plan</strong></a> &nbsp;·&nbsp;
+  <a href="RELEASE.md"><strong>Compatibility</strong></a> &nbsp;·&nbsp;
+  <a href="PROTOCOL.md"><strong>Protocol</strong></a> &nbsp;·&nbsp;
+  <a href="GATEWAY.md"><strong>Gateway</strong></a>
+</p>
+
 Start with [the Python setup](docs/setup.md#python) and activate the virtual environment. Use synthetic data and one focused branch per change.
 Run Ruff and mypy with pipx in isolated environments as CI does. The MCP SDK
 accepts the wire alias `readOnlyHint` at runtime, while its installed type
@@ -20,6 +28,12 @@ coverage. Codecov's processed result is reported separately (see issue #26).
 Include regression tests, transport compatibility and any configuration changes.
 Select one of `type: feature`, `type: bug`, `type: docs` or `type: chore`.
 Use the release milestone for scoped work. Report security issues privately.
+
+## Documentation
+
+Follow the [README standard](https://github.com/solarssk/playbook/blob/main/docs/readme-standard.md). Keep the two landing pages in the same order. Put English and Polski in their own centered language selector. Keep navigation, explanations and examples in the selected language. Preserve exact identifiers and the original text of tool results.
+
+Use the same badge sources on both pages. Check their actual responses before adding one. Add a version badge only after the first stable release. Keep setup details in the paired guides and include links back to the corresponding language. Verify internal links with `python -m unittest test_documentation`. Check a narrow and a wide rendering whenever the header changes.
 
 ## Quality checks
 
