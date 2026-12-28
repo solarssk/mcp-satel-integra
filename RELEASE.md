@@ -37,7 +37,24 @@ integration settings. Never change those settings for this test.
    A separate poller or shared connection broker is not shipped in v0.1.0.
 
 Record only model, module and firmware identifiers, transport, result and
-tested commit in issue #6. Keep state data, endpoints and secrets private.
+tested commit and image index digest in issue #6. Keep state data, endpoints and secrets private.
+
+## Deploy the staging candidate
+
+After Required CI passes on a main push in the upstream repository, the **Publish staging candidate** job
+publishes the two scanned images and a verified multi-platform index to GHCR.
+Its unique tag is `candidate-<full-commit>-<run-id>-<attempt>`. It never
+updates `latest`, a version tag or a GitHub Release. The job summary and
+`staging-evidence` artifact contain the index and per-platform digests,
+SBOMs and checksums. Registry access may require authentication.
+
+For an isolated staging deployment, set SATEL_IMAGE to the index digest
+from that job and use the release Compose overlay, with no ETHM host, port,
+mode or key configured. Record the deployed digest. Verify direct and portal
+discovery, denied identities, the credential rotation and rollback checklist
+in GATEWAY.md, keeping the previous verified image digest available. Only
+enable an isolated bench panel when the identity checks pass. Never use a
+staging candidate on a production alarm.
 
 ## Prepare a draft release
 
@@ -47,15 +64,22 @@ both exact image archives after the native tests and Trivy vulnerability gate.
 It also tests release orchestration against synthetic registry and GitHub responses.
 
 After the release PR is merged and bench and gateway checks have passed, run
-the **CI** workflow manually on **main**, with **publish_release** selected.
-Normal pushes, PRs and scheduled checks never publish packages.
+the **CI** workflow manually on upstream **main** with **publish_release**
+selected and **accepted_index** set to the exact `sha256:<index-digest>`
+recorded in the bench and gateway acceptance results (not a tag or image URL).
+The digest must identify the current main revision; if main changes, stage
+and accept the new candidate before publishing. Main pushes can publish only
+staging candidates; PRs, forks and scheduled checks never publish packages.
 
-The explicit publishing run repeats Required CI and reloads the same scanned
-images, validates their checksums, configuration digests, platforms and revision, then
-pushes them to GHCR. It verifies both remote manifests and the multi-platform
-index. It creates a draft GitHub Release tied to the checked commit with SBOMs,
-per-platform and index digests, and checksums attached. Review and publish
-that draft in GitHub. Retain the prior image digest for rollback.
+The explicit publishing run pulls that exact accepted index for both native
+platforms instead of rebuilding. It repeats Required CI, including native
+smoke tests and a fresh Trivy vulnerability gate, checks the image archives,
+configuration digests, platforms and revision against the remote manifests,
+and promotes the accepted index without pushing rebuilt images. It verifies
+that the version tag resolves to the same index digest before creating a
+draft GitHub Release tied to the checked commit, with fresh SBOMs, per-platform
+and index digests, and checksums attached. Review and publish that draft in
+GitHub. Retain the prior image digest for rollback.
 
 The version tag must be new. If publishing fails after pushing the version
 index, inspect that exact candidate and its digest before resuming the draft;
