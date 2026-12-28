@@ -9,7 +9,7 @@ Inspect SATEL INTEGRA alarm states and events from an MCP client over the ETHM-1
 
 [Protocol](PROTOCOL.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**Panel access is disabled by default.** This prototype supports plaintext lab traffic only. Keep encryption enabled on existing installations. Never expose the ETHM port to the internet. This is not a replacement for certified alarm monitoring.
+**Panel access is disabled by default.** Encrypted ETHM transport is experimental and tested with a synthetic peer. Keep encryption enabled on existing installations. Never expose the ETHM port to the internet. This is not a replacement for certified alarm monitoring.
 
 ## Try it without hardware
 
@@ -32,6 +32,23 @@ For a local MCP client use absolute paths and stdio.
     }
 
 Create the private parent directory first. Call capabilities. Try configure_profile with {"name":"entry","group":"violations","numbers":[1,4]} followed by list_profiles. Profiles filter reports, never authorize access. Anyone with this instance's token can read all exposed data. Edits are shared and disabled by default. Replacing an existing profile requires replace=true.
+
+## Encrypted ETHM integration
+
+For a bench panel with encrypted integration already enabled, set SATEL_HOST,
+SATEL_PORT, SATEL_MODE=encrypted and SATEL_KEY_FILE to the absolute path of a
+private file containing the ETHM integration key (1–12 printable ASCII bytes).
+A final LF or CRLF is optional. Do not supply a user PIN, an installer code or
+the gateway bearer token. No key is accepted through MCP tool arguments.
+
+For Docker, follow the private network setup below, save the integration key
+in secrets/ethm_key readable by UID 10001, then run:
+
+    docker compose -f compose.yaml -f compose.encrypted.yaml up -d --build
+
+Use panel_info to verify the response on a bench. Missing keys and rejected
+packets fail the request without changing to plaintext. Each new query starts
+a fresh session. The configured flag describes settings, not live connectivity.
 
 ## Connect a lab device
 

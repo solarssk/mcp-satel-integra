@@ -2,6 +2,9 @@
 
 import asyncio
 import os
+from pathlib import Path
+
+from satel_integra.encryption import EncryptedCommunicationHandler
 
 MAPS = {
     "violations": (0x00, 16),
@@ -95,16 +98,53 @@ async def receive(reader, command, size):
     raise ValueError("No valid matching response")
 
 
+def session():
+    mode = os.getenv("SATEL_MODE")
+    if mode == "isolated-plaintext":
+        return None
+    if mode != "encrypted":
+        raise RuntimeError("Panel disabled. Select a transport explicitly.")
+    try:
+        key = Path(os.environ["SATEL_KEY_FILE"]).read_bytes().removesuffix(b"\n").removesuffix(b"\r")
+    except (OSError, KeyError):
+        raise RuntimeError("Cannot load ETHM integration key") from None
+    if not 1 <= len(key) <= 12 or not key.strip() or not all(32 <= x <= 126 for x in key):
+        raise ValueError("Invalid ETHM integration key file")
+    return EncryptedCommunicationHandler(key.decode("ascii"))
+
+
+async def encrypted_reply(reader, handler):
+    length = (await reader.readexactly(1))[0]
+    # Six session bytes and at least one seven-byte integration frame.
+    if length < 13:
+        raise ValueError("Invalid encrypted ETHM packet size")
+    packet = await reader.readexactly(length)
+    try:
+        data = handler.extract_data_from_pdu(packet)
+    except (ValueError, RuntimeError, IndexError):
+        # The upstream exception can include decoded data.
+        raise ValueError("Encrypted ETHM response rejected") from None
+    decoded = asyncio.StreamReader()
+    decoded.feed_data(data)
+    decoded.feed_eof()
+    return decoded
+
+
 async def query(command, size, args=b""):
-    if os.getenv("SATEL_MODE") != "isolated-plaintext":
-        raise RuntimeError("Panel disabled. Encrypted operation is not implemented.")
+    handler = session()
     host = os.environ["SATEL_HOST"]
     port = int(os.environ["SATEL_PORT"])
     async with asyncio.timeout(9), lock:
         reader, writer = await asyncio.open_connection(host, port, limit=2048)
         try:
-            writer.write(frame(bytes([command]) + args))
+            request = frame(bytes([command]) + args)
+            if handler:
+                packet = handler.prepare_pdu(request)
+                request = bytes([len(packet)]) + packet
+            writer.write(request)
             await writer.drain()
+            if handler:
+                reader = await encrypted_reply(reader, handler)
             return await receive(reader, command, size)
         finally:
             writer.close()

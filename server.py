@@ -49,7 +49,10 @@ def capabilities() -> dict:
         "configured": bool(
             os.getenv("SATEL_HOST")
             and os.getenv("SATEL_PORT")
-            and os.getenv("SATEL_MODE") == "isolated-plaintext"
+            and (
+                os.getenv("SATEL_MODE") == "isolated-plaintext"
+                or (os.getenv("SATEL_MODE") == "encrypted" and os.getenv("SATEL_KEY_FILE"))
+            )
         ),
     }
 
