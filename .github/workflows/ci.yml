@@ -121,8 +121,8 @@ jobs:
           mkdir candidate
           image="mcp-satel-integra:candidate-$ARCH"
           docker tag mcp-satel-integra:ci "$image"
-          docker image inspect --platform "linux/$ARCH" --format '{{.Id}}' "$image" > candidate/image.id
-          docker save --platform "linux/$ARCH" -o candidate/image.tar "$image"
+          docker image inspect --format '{{.Id}}' "$image" > candidate/image.id
+          docker save -o candidate/image.tar "$image"
           cp sbom.json candidate/sbom.json
           cd candidate
           sha256sum image.id image.tar sbom.json > SHA256SUMS
