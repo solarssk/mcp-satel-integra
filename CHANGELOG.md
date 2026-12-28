@@ -24,6 +24,8 @@ validation must be recorded before the stable release is published.
 
 ### 🛠️ Fixed
 
+- Report fixed, privacy-preserving MCP diagnostics for busy, timeout and
+  unavailable reads rather than masking these expected failures as generic errors.
 - Preserve valid responses and busy errors during socket cleanup. Normalize
   network errors and keep event cursors available when optional text fails.
 - Reject conflicting plaintext and encryption settings, including in Compose.

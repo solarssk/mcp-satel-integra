@@ -132,6 +132,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             panel.frame(b"\x1a"): panel.frame(b"\x1a" + bytes.fromhex("20320229123456 c0 f0")),
             panel.frame(b"\x7d\x01"): panel.frame(b"\x7d\x01\x00\x87"),
             panel.frame(b"\x7b\x01"): panel.frame(b"\x7b\x01\x00\x64"),
+            panel.frame(b"\x7d\x02"): b"Busy",
+            panel.frame(b"\x7b\x02"): b"",
         }
         requests = []
 
@@ -165,6 +167,13 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     result = await client.call_tool(tool, arguments)
                     self.assertFalse(result.is_error)
                     self.assertIn(value, str(result))
+                for name, code in (
+                    ("get_temperature", "ETHM_BUSY"),
+                    ("get_output_power", "ETHM_UNAVAILABLE"),
+                ):
+                    result = await client.call_tool(name, {"number": 2})
+                    self.assertTrue(result.is_error)
+                    self.assertIn(code, str(result))
         self.assertEqual(requests, list(replies))
 
     async def test_http(self):

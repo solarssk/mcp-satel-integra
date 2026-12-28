@@ -37,6 +37,16 @@ successful positive capability check. Neither explicit Busy nor connection
 interruption triggers an automatic retry. An interrupted connection alone does
 not prove a competing session.
 
+## Mandatory read diagnostics
+
+Expected transport failures return an MCP tool error (`isError: true`) with a
+fixed diagnostic code: `ETHM_BUSY` for an explicit busy response, `ETHM_TIMEOUT`
+when the request budget expires, or `ETHM_UNAVAILABLE` for a failed or
+interrupted connection. The codes do not prove which client owns the channel
+or whether a sensor exists. Unexpected and invalid-protocol errors retain the
+SDK's generic message. No raw exception, host, port, response or key is copied
+into these diagnostics. Do not retry failed reads automatically.
+
 ## RTC and telemetry reads
 
 The clock is reported as an ISO local wall-clock timestamp with no inferred time
