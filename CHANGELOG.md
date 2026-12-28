@@ -34,6 +34,8 @@ validation must be recorded before the stable release is published.
 - Preserve successful panel inventory when optional module information is
   unavailable and report a separate diagnostic outcome. Extended operations
   continue to require confirmed module capabilities.
+- Keep compound read-only operations within one bounded TCP session and reuse the
+  encrypted session handler; close after the tool call without reconnecting.
 
 ### 🔒 Security
 
