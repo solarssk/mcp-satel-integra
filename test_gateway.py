@@ -85,6 +85,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await discover(direct), await discover(portal))
                 connect.assert_not_awaited()
                 await self.check_reads(direct, portal, connect)
+                await self.check_optional_module(direct, portal, connect)
                 await self.check_errors(portal, connect)
 
     async def check_denials(self, direct, portal, identity):
@@ -109,6 +110,30 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         payload = remote.get("structuredContent") or json.loads(remote["content"][0]["text"])
         self.assertEqual(payload["active"], [1, 10])
         self.assertEqual(connect.await_count, 2)
+
+    async def check_optional_module(self, direct, portal, connect):
+        request = {"name": "panel_info", "arguments": {"include_module": True}}
+        version = panel.frame(b"\x7e\x01" + b"99920250101" + b"\x00\xff")
+        for wire, expected in (
+            (b"Busy!", "busy"),
+            (b"", "unavailable"),
+            (panel.frame(b"\xef\x02"), "invalid_response"),
+        ):
+            with self.subTest(expected=expected):
+                connect.side_effect = [
+                    connection(version), connection(wire),
+                    connection(version), connection(wire),
+                ]
+                local = await rpc(direct, "tools/call", request)
+                remote = await rpc(portal, "tools/call", request)
+                self.assertEqual(local, remote)
+                self.assertFalse(remote.get("isError"), remote)
+                payload = remote.get("structuredContent") or json.loads(
+                    remote["content"][0]["text"]
+                )
+                self.assertEqual(payload["firmware"], "999")
+                self.assertIsNone(payload["module"])
+                self.assertEqual(payload["module_status"], expected)
 
     async def check_errors(self, portal, connect):
         for failure in (

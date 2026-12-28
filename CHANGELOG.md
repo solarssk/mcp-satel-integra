@@ -25,6 +25,9 @@ validation must be recorded before the stable release is published.
 - Preserve valid responses and busy errors during socket cleanup. Normalize
   network errors and keep event cursors available when optional text fails.
 - Reject conflicting plaintext and encryption settings, including in Compose.
+- Preserve successful panel inventory when optional module information is
+  unavailable and report a separate diagnostic outcome. Extended operations
+  continue to require confirmed module capabilities.
 
 ### 🔒 Security
 

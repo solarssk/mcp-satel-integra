@@ -36,8 +36,17 @@ integration settings. Never change those settings for this test.
    a time. If HA owns the connection, leave direct MCP panel access disabled.
    A separate poller or shared connection broker is not shipped in v0.1.0.
 
-Record only model, module and firmware identifiers, transport, result and
-tested commit and image index digest in issue #6. Keep state data, endpoints and secrets private.
+Keep installation-specific model, module and firmware identifiers, transport,
+results and exact candidate identity in a private acceptance record.
+A public issue may describe generic synthetic test coverage and outstanding
+acceptance criteria only. Never publish installation details or raw replies.
+
+With Home Assistant already owning the integration channel, use Home Assistant
+as the source for the entities it exposes and keep direct MCP panel access
+disabled. That path does not provide complete ETHM coverage. A future broker
+needs a single upstream owner, explicit authorization, command/response
+correlation, change-notification semantics and isolated bench verification;
+a transparent TCP relay alone is insufficient.
 
 ## Deploy the staging candidate
 

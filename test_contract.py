@@ -45,8 +45,49 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(panel, "query", AsyncMock(side_effect=[data, b"20520250101\x01"])):
                 info = await server.panel_info(include_module=True)
                 self.assertEqual(info["max_zones"], count)
+                self.assertEqual(info["module_status"], "ok")
                 self.assertEqual(info["module"]["firmware"], "205")
                 self.assertTrue(info["module"]["extended_masks"])
+
+    async def test_optional_module_unavailable(self):
+        version = b"\x01" + b"99920250101" + b"\x00\xff"
+        for error, expected in (
+            (panel.BusyError("internal busy detail"), "busy"),
+            (TimeoutError("internal timeout detail"), "timeout"),
+            (ConnectionError("panel.invalid"), "unavailable"),
+            (ValueError("invalid private reply"), "invalid_response"),
+        ):
+            with self.subTest(expected=expected), patch.object(
+                panel, "query", AsyncMock(side_effect=[version, error])
+            ) as query:
+                result = await server.panel_info(include_module=True)
+                self.assertEqual(result["firmware"], "999")
+                self.assertEqual(result["max_zones"], 32)
+                self.assertIsNone(result["module"])
+                self.assertEqual(result["module_status"], expected)
+                self.assertNotIn(str(error), str(result))
+                self.assertEqual(query.await_count, 2)
+
+        with patch.object(panel, "query", AsyncMock(return_value=version)) as query:
+            result = await server.panel_info()
+            self.assertNotIn("module", result)
+            self.assertNotIn("module_status", result)
+            query.assert_awaited_once_with(0x7E, 14)
+
+        with patch.object(panel, "query", AsyncMock(side_effect=panel.BusyError())) as query:
+            with self.assertRaises(panel.BusyError):
+                await server.panel_info(include_module=True)
+            query.assert_awaited_once_with(0x7E, 14)
+
+    async def test_extended_unknown_module_fails_closed(self):
+        version = b"\x48" + b"99920250101" + b"\x00\xff"
+        with patch.object(
+            panel, "query", AsyncMock(side_effect=[version, ConnectionError()])
+        ) as query:
+            with self.assertRaises(ConnectionError):
+                await panel.status("outputs", True)
+            self.assertEqual(query.await_count, 2)
+            query.assert_awaited_with(0x7C, 12)
 
     async def test_extended_rejected(self):
         with patch.object(panel, "query", AsyncMock(return_value=bytes(14))) as query:
@@ -202,6 +243,35 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
                     result = await panel.exchange("panel.invalid", 7094, None, 0, 1, b"")
                     self.assertEqual(result, b"\x01")
             writer.wait_closed.assert_awaited_once()
+
+    async def test_queries_share_one_process_lock(self):
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        commands = []
+
+        async def exchange(host, port, handler, command, size, args):
+            commands.append(command)
+            if command == 0x7E:
+                entered.set()
+                await release.wait()
+            return bytes(size)
+
+        with patch.dict(os.environ, SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
+                        SATEL_HOST="panel.invalid", SATEL_PORT="7094"), patch.object(
+            panel, "lock", asyncio.Lock()
+        ), patch.object(panel, "exchange", side_effect=exchange):
+            async with asyncio.TaskGroup() as tasks:
+                first = tasks.create_task(panel.query(0x7E, 14))
+                await entered.wait()
+                second = tasks.create_task(panel.query(0x7C, 12))
+                try:
+                    await asyncio.sleep(0)
+                    self.assertEqual(commands, [0x7E])
+                finally:
+                    release.set()
+            self.assertEqual(first.result(), bytes(14))
+            self.assertEqual(second.result(), bytes(12))
+            self.assertEqual(commands, [0x7E, 0x7C])
 
     async def test_network_errors(self):
         with patch.dict(os.environ, SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",

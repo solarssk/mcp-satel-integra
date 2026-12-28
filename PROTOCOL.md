@@ -6,12 +6,33 @@ The integration service exchanges binary TCP frames. Two FE bytes synchronize th
 
 | MCP operation | Commands (hex) | Interpretation |
 |---|---|---|
-| panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. |
+| panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. Optional module availability is reported separately. |
 | get_status | 00–06, 0A, 13, 17–19 | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support before each such operation. Capacity does not equal configured count |
 | get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
 | get_troubles | 1B–1F | Raw set bits from five blocks. Part 1 also names selected supply, battery, clock and memory faults. Unmapped bits remain explicit |
 | get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
+
+## Optional module information
+
+The public SATEL command reference marks module-version queries as firmware-dependent.
+A successful panel inventory is not proof that the module supports the optional query.
+With `include_module=true`, `panel_info` returns the inventory together with:
+
+| module_status | module |
+| --- | --- |
+| ok | Decoded module information |
+| busy | null; explicit competing-session response |
+| timeout | null; the optional request exceeded its budget |
+| unavailable | null; connection failed or reply was interrupted |
+| invalid_response | null; invalid or rejected protocol response |
+
+These are outcomes of the optional request, not health or capability values.
+A mandatory inventory failure still returns an MCP tool error. A missing module
+reply never grants extended access; the extended operations still require a
+successful positive capability check. Neither explicit Busy nor connection
+interruption triggers an automatic retry. An interrupted connection alone does
+not prove a competing session.
 
 ## Profile storage
 

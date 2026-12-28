@@ -54,7 +54,9 @@ a fresh session. The configured flag describes settings, not live connectivity.
 
 Verify the Integration setting and configured TCP port in DLOADX. Do not select the GUARDX or DLOADX service. Supply SATEL_HOST, SATEL_PORT and SATEL_MODE=isolated-plaintext only for an already isolated test panel. Setting SATEL_KEY_FILE together with isolated-plaintext blocks the connection. Do not change production encryption settings. Start with panel_info, then get_status with group=armed_partitions. Compare results with the keypad. Verify the panel encoding before trusting labels (SATEL_ENCODING defaults to cp1250).
 
-Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access. No background polling, automatic retries or cached status. A failed read is unknown. Avoid concurrent clients until model-specific limits and HA reconnect behavior have been verified on a bench.
+Each query opens one short TCP session with a nine-second budget including queue time. A process lock serializes access within one MCP process only. No background polling, automatic retries or cached status. A failed mandatory read is unknown. If `panel_info(include_module=true)` finds a valid panel but optional module details are unavailable, it returns the panel information with `module: null` and a separate `module_status` (see [Protocol](PROTOCOL.md)). This does not establish support for extended resources.
+
+Use a single integration-channel owner if simultaneous clients are not supported. If Home Assistant owns that connection, read its available entities via Home Assistant and leave direct MCP panel access disabled. Do not retry a busy response or add a transparent TCP relay: integration commands and change notifications can have shared state. See the [coexistence checklist](RELEASE.md#verify-coexistence).
 
 ## Hub and remote clients
 

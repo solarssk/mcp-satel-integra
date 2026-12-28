@@ -93,6 +93,40 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result.is_error)
                 self.assertIn("house", str(await client.call_tool("list_profiles", {})))
 
+    async def test_stdio_optional_module(self):
+        requests = []
+
+        async def handler(reader, writer):
+            try:
+                request = await reader.readexactly(7)
+                requests.append(request)
+                if request == panel.frame(b"\x7e"):
+                    writer.write(panel.frame(b"\x7e\x01" + b"99920250101" + b"\x00\xff"))
+                    await writer.drain()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        listener = await asyncio.start_server(handler, "127.0.0.1", 0)
+        async with listener:
+            port = listener.sockets[0].getsockname()[1]
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=["server.py"],
+                env=dict(
+                    PYTHONPATH=os.getenv("PYTHONPATH", ""),
+                    SATEL_HOST="127.0.0.1", SATEL_PORT=str(port),
+                    SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
+                    SATEL_EDIT_PROFILES="0",
+                ),
+            )
+            async with Client(params) as client:
+                result = await client.call_tool("panel_info", {"include_module": True})
+                self.assertFalse(result.is_error)
+                self.assertIn("module_status", str(result))
+                self.assertIn("unavailable", str(result))
+        self.assertEqual(requests, [panel.frame(b"\x7e"), panel.frame(b"\x7c")])
+
     async def test_http(self):
         token = "x" * 40
         app = server.http_app(token, ["test"])
