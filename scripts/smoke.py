@@ -132,6 +132,13 @@ if __name__ == "__main__":
             "-e", "SATEL_MODE=encrypted", "-e", "SATEL_KEY_FILE=/run/ethm-key",
             "--entrypoint", "python", IMAGE, "-c",
             "import panel; assert panel.session() is not None")
+        fixture = Path(__file__).with_name("encrypted_smoke.py").resolve()
+        print(run(*BASE, "--security-opt=no-new-privileges:true",
+                  "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777",
+                  "-v", f"{key}:/run/ethm-key:ro",
+                  "-v", f"{fixture}:/run/encrypted-smoke.py:ro",
+                  "-e", "PYTHONPATH=/app", "--entrypoint", "python",
+                  IMAGE, "/run/encrypted-smoke.py"))
         token = directory / "token"
         http(token)
         http(directory / "rotated-token", previous=token)

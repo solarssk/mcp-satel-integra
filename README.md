@@ -99,6 +99,9 @@ CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports o
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
 The image smoke test checks all eleven read-only tools, report schema parity, historical
 trouble discovery, disabled panel/profile writes, and HTTP authorization/Host/Origin checks.
+Both native images also execute all eleven tools over an encrypted loopback-only synthetic
+ETHM peer through STDIO and authenticated HTTP, validating decoded results, local report
+filtering, transport parity and the exact read-request sequence.
 The base image is pinned to a multi-platform digest and tracked by Dependabot.
 HIGH and CRITICAL ratings block CI. Both tested images are archived with their SBOMs and checksums.
 A successful main push publishes only an immutable staging candidate and its digest/SBOM evidence.
