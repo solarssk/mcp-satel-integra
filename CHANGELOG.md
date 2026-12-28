@@ -1,54 +1,33 @@
 # Changelog
 
+<p align="center">
+  <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md"><strong>Release plan</strong></a> &nbsp;·&nbsp;
+  <a href="RELEASE.md"><strong>Compatibility</strong></a> &nbsp;·&nbsp;
+  <a href="PROTOCOL.md"><strong>Protocol</strong></a> &nbsp;·&nbsp;
+  <a href="GATEWAY.md"><strong>Gateway</strong></a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
+</p>
+
 ## [0.1.0]
 
-First read-only preview of the SATEL INTEGRA MCP server for explicitly selected plaintext
-on an already isolated network. Scoped hardware and gateway staging validation
-must be recorded before stable publication. Encrypted hardware remains experimental.
+Use SATEL INTEGRA from an MCP client over STDIO or authenticated Streamable HTTP. Start with the [offline demo](README.md) or the [Polish guide](README.pl.md). Panel access is disabled by default.
 
 ### ✨ Added
 
-- [English](README.md) and [Polish](README.pl.md) setup guides, offline and HTTP examples,
-  client configurations and a reference for all 27 read-only tools.
+- **27 read-only tools** covering 32 status groups, panel information, assignments, partition settings, active devices, alarm indications, trouble blocks and event history. Compare two samples with an explicit baseline.
+- **Polish explanations** for codes and supported readings, including event variants. Search the local dictionary without a panel.
+- **Reports** with bounded inventory and history pages, filters for local time and resource, current and stored indicators, and optional measurements on compatible devices.
+- **Client examples** for Codex, Claude Desktop, VS Code and Copilot. The [gateway guide](docs/http.md) covers ChatGPT, private routing and token rotation. Local report profiles are shared and read-only by default.
+- **Linux images** for amd64 and arm64 with per-platform scans, CycloneDX SBOMs and digest checks. Staging and stable publication are separate steps.
 
-- Trace zone assignments, read current and stored alarm indicators separately,
-  group basic faults and narrow the event log to a specific zone or output.
-  Filter by local minutes and count distinct event variants on each page.
-- Check reported IDs against model limits before returning multi-group reports.
-- Resolve active device functions, combine each selected resource with its
-  current and historical indicators, compare status baselines and read
-  known sensor measurements in bounded batches.
+### Compatibility
 
-- Seven report tools for inventory, partition options, filtered event history,
-  status selection, diagnostics, changed-data indicators and offline Polish search.
-- Capability checks and typed current and stored trouble reports for blocks 6–8.
-- Polish [operator guide](RAPORTY.md) with synthetic examples.
-
-- Offline Polish code lookup and opt-in reading explanations for inventory,
-  events, devices, status groups, system flags and trouble blocks.
-- Single-resource reads for bus devices, zone and partition assignments and output duration.
-
-- Read-only ETHM integration for panel inventory, zones, partitions, outputs,
-  doors, device labels, event history and selected trouble flags.
-- Additional documented zone/partition report groups and historical trouble blocks 1–5.
-  Historical numeric CME codes are separated from fault flags.
-- Typed read-only RTC/basic status, compatible zone temperature and output power reports.
-  Undetermined values are distinct from transport errors.
-- Experimental encrypted transport, secret-file configuration and extended-resource
-  capability checks; physical encrypted compatibility is not claimed.
-- STDIO and authenticated Streamable HTTP, with local report profiles and
-  Docker Compose examples for private gateways.
-- Synthetic protocol, MCP, gateway and container tests on both supported
-  architectures, including all read-only tools over plaintext and encrypted loopback peers.
-- Release candidates with vulnerability scanning, CycloneDX SBOMs and
-  digest verification before GHCR publication.
-- Immutable staging image candidates from verified main pushes for deployment and
-  rollback checks, with explicit promotion of the accepted index digest after fresh checks.
+Use one ETHM-1 Plus client on an isolated network with existing plaintext integration. Encrypted ETHM remains experimental. The automated tests use synthetic peers. Simultaneous physical clients and optional measurements require separate verification. See [hardware scope](RELEASE.md) and [protocol coverage](PROTOCOL.md).
 
 ### 🛠️ Fixed
 
-- Report fixed, privacy-preserving MCP diagnostics for busy, timeout and
-  unavailable reads rather than masking these expected failures as generic errors.
+- Distinguish a busy channel, an unavailable connection and a timeout without disclosing the endpoint.
 - Preserve valid responses and busy errors during socket cleanup. Normalize
   network errors and keep event cursors available when optional text fails.
 - Reject conflicting plaintext and encryption settings, including in Compose.
@@ -65,8 +44,7 @@ must be recorded before stable publication. Encrypted hardware remains experimen
 - Run the container without root or published host ports, and require a bearer
   token on the HTTP endpoint. Reject untrusted hosts and browser origins.
 - Keep credentials in files and require independent authentication at the gateway.
-- Pin the Python base image to a verified multi-platform digest; track updates
-  with Dependabot.
+- Pin the Python base image by digest and track updates with Dependabot.
 
 ### 📋 Adopter action
 

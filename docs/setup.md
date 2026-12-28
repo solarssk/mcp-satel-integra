@@ -1,6 +1,16 @@
-[Home](../README.md) · [Tools](tools.md) · [Reports](recipes.md) · [HTTP](http.md) · [Polski](setup.pl.md)
+<h1 align="center">Connect an assistant</h1>
 
-# Connect an assistant
+<p align="center">
+  🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="setup.pl.md">Polski</a>
+</p>
+
+<p align="center">
+  <a href="../README.md">Home</a> &nbsp;·&nbsp;
+  <strong>Setup</strong> &nbsp;·&nbsp;
+  <a href="tools.md">Tools</a> &nbsp;·&nbsp;
+  <a href="recipes.md">Reports</a> &nbsp;·&nbsp;
+  <a href="http.md">Gateway</a>
+</p>
 
 | Where will the client run? | Choose |
 | --- | --- |

@@ -1,5 +1,13 @@
 # Gateway verification
 
+<p align="center">
+  <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md"><strong>Release plan</strong></a> &nbsp;·&nbsp;
+  <a href="RELEASE.md"><strong>Compatibility</strong></a> &nbsp;·&nbsp;
+  <a href="PROTOCOL.md"><strong>Protocol</strong></a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
+</p>
+
 ## Offline contract
 
 From a clean checkout with Python 3.14 and the dependencies in requirements.txt, run:

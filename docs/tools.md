@@ -1,6 +1,16 @@
-[Home](../README.md) · [Setup](setup.md) · [Reading reports](recipes.md) · [Polski](tools.pl.md)
+<h1 align="center">27 read-only tools</h1>
 
-# 27 read-only tools
+<p align="center">
+  🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="tools.pl.md">Polski</a>
+</p>
+
+<p align="center">
+  <a href="../README.md">Home</a> &nbsp;·&nbsp;
+  <a href="setup.md">Setup</a> &nbsp;·&nbsp;
+  <strong>Tools</strong> &nbsp;·&nbsp;
+  <a href="recipes.md">Reports</a> &nbsp;·&nbsp;
+  <a href="http.md">Gateway</a>
+</p>
 
 Ask in natural language. If your client shows a tool call, use these tables to check its name and arguments. `{}` means no required arguments. All IDs are fictional. Pick the **one** operation needed for your question.
 

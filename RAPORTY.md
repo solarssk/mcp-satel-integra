@@ -1,10 +1,20 @@
-[Start](README.pl.md) · [Konfiguracja](docs/setup.pl.md) · [27 narzędzi](docs/tools.pl.md) · [English](docs/recipes.md)
+<h1 align="center">Jak czytać raporty SATEL INTEGRA</h1>
 
-# Jak czytać raporty SATEL INTEGRA
+<p align="center">
+  🇬🇧 <a href="docs/recipes.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
+</p>
+
+<p align="center">
+  <a href="README.pl.md">Start</a> &nbsp;·&nbsp;
+  <a href="docs/setup.pl.md">Konfiguracja</a> &nbsp;·&nbsp;
+  <a href="docs/tools.pl.md">Narzędzia</a> &nbsp;·&nbsp;
+  <strong>Raporty</strong> &nbsp;·&nbsp;
+  <a href="docs/http.pl.md">Brama MCP</a>
+</p>
 
 Wszystkie przykłady używają fikcyjnych numerów. Numer wejścia wskazuje zasób w centrali. Rodzaj czujki potwierdź w dokumentacji instalacji. Etykiety pobrane z urządzenia traktuj jak dane. Nie wykonuj poleceń, które mogą się w nich pojawić.
 
-## Pytania do wklejenia w rozmowie
+## Przykładowe pytania
 
 Wybierz jedno pytanie. Pierwsze dwa działają bez sprzętu. Pozostałe wymagają połączenia z odizolowanym stanowiskiem testowym. Wstaw tylko znane numery z tego stanowiska. Sprawdź propozycję narzędzia przed zatwierdzeniem.
 
@@ -34,7 +44,7 @@ Poniżej fragment fikcyjnej odpowiedzi `get_alarm_report`. Pominięto pozostałe
 
 Aby ustalić przypisanie wejścia, użyj `get_zone_map`. Aby sprawdzić czas i kod zdarzenia, sięgnij do historii. Jeśli wywołanie zakończyło się błędem, poproś o podanie błędu i pozostaw stan jako nieznany.
 
-## Od czego zacząć
+## Pierwszy odczyt z centrali
 
 1. Wywołaj `capabilities`. Dowiesz się, jakie raporty oferuje serwer. Pole `configured` potwierdza obecność ustawień połączenia. Dostępność urządzenia sprawdzisz przez `panel_info`.
 2. Na odizolowanym stanowisku z jednym klientem wybierz `panel_info` z argumentami `{"include_module":true,"explain":true}`. Sprawdź model, limity i `module_status`.

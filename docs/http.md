@@ -1,6 +1,16 @@
-[Home](../README.md) · [Local setup](setup.md) · [Tools](tools.md) · [Polski](http.pl.md)
+<h1 align="center">Private MCP gateway over HTTP</h1>
 
-# Private MCP gateway over HTTP
+<p align="center">
+  🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="http.pl.md">Polski</a>
+</p>
+
+<p align="center">
+  <a href="../README.md">Home</a> &nbsp;·&nbsp;
+  <a href="setup.md">Setup</a> &nbsp;·&nbsp;
+  <a href="tools.md">Tools</a> &nbsp;·&nbsp;
+  <a href="recipes.md">Reports</a> &nbsp;·&nbsp;
+  <strong>Gateway</strong>
+</p>
 
 Choose this path when your application connects to a URL. For a local dictionary use [STDIO](setup.md). Both offer the same tools.
 

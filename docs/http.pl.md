@@ -1,10 +1,20 @@
-[Start](../README.pl.md) · [Konfiguracja](setup.pl.md) · [Narzędzia](tools.pl.md) · [English](http.md)
+<h1 align="center">Prywatna brama MCP przez HTTP</h1>
 
-# Prywatna brama MCP przez HTTP
+<p align="center">
+  🇬🇧 <a href="http.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
+</p>
+
+<p align="center">
+  <a href="../README.pl.md">Start</a> &nbsp;·&nbsp;
+  <a href="setup.pl.md">Konfiguracja</a> &nbsp;·&nbsp;
+  <a href="tools.pl.md">Narzędzia</a> &nbsp;·&nbsp;
+  <a href="../RAPORTY.md">Raporty</a> &nbsp;·&nbsp;
+  <strong>Brama MCP</strong>
+</p>
 
 Użyj tej ścieżki, gdy klient łączy się z serwerem przez adres URL. Do samego słownika na swoim komputerze wystarczy [STDIO](setup.pl.md). W obu przypadkach korzystasz z tych samych narzędzi.
 
-**Granica dostępu.** Każdy posiadacz tokenu może czytać wszystkie dane dostępne w danej instancji. Przeznacz osobną instancję dla każdej grupy z innymi uprawnieniami. Narzędzia mogą ujawniać obecność domowników, nazwy pomieszczeń i historię zdarzeń. Sprawdź dostęp i retencję także po stronie klienta AI.
+**Kto może odczytywać dane?** Każdy posiadacz tokenu może czytać wszystkie dane dostępne w danej instancji. Przeznacz osobną instancję dla każdej grupy z innymi uprawnieniami. Narzędzia mogą ujawniać obecność domowników, nazwy pomieszczeń i historię zdarzeń. Sprawdź też, kto widzi historię rozmów i jak długo aplikacja ją przechowuje.
 
 ## 1. Przygotuj sieć i token
 
