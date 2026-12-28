@@ -60,6 +60,10 @@ headers = {"Accept":"application/json, text/event-stream", "Content-Type":"appli
 url = "http://127.0.0.1:8000/mcp"
 body = sys.stdin.read()
 assert httpx.post(url, content=body, headers=headers).status_code == 401
+old = Path("/run/previous-token")
+if old.exists():
+    headers["Authorization"] = "Bearer " + old.read_text()
+    assert httpx.post(url, content=body, headers=headers).status_code == 401
 headers["Authorization"] = "Bearer " + Path("/run/token").read_text()
 response = httpx.post(url, content=body, headers=headers)
 response.raise_for_status()
@@ -71,10 +75,13 @@ def terminate(signum, _frame):
     raise SystemExit(128 + signum)
 
 
-def http(token):
+def http(token, previous=None):
     token.write_text(secrets.token_hex(32))
     token.chmod(0o444)
-    cid = run(*BASE, "-d", "-v", f"{token}:/run/token:ro",
+    mounts = ["-v", f"{token}:/run/token:ro"]
+    if previous:
+        mounts += ["-v", f"{previous}:/run/previous-token:ro"]
+    cid = run(*BASE, "-d", *mounts,
               "-e", "MCP_TRANSPORT=streamable-http", "-e", "MCP_TOKEN_FILE=/run/token",
               "-e", "MCP_HOSTS=127.0.0.1:8000", IMAGE)
     previous = signal.signal(signal.SIGTERM, terminate)
@@ -97,4 +104,14 @@ if __name__ == "__main__":
     assert run(*BASE, "--entrypoint", "id", IMAGE, "-u") == "10001"
     stdio()
     with tempfile.TemporaryDirectory() as folder:
-        http(Path(folder) / "token")
+        directory = Path(folder)
+        key = directory / "ethm-key"
+        key.write_text("synthetic\n")
+        key.chmod(0o444)
+        run(*BASE, "-v", f"{key}:/run/ethm-key:ro",
+            "-e", "SATEL_MODE=encrypted", "-e", "SATEL_KEY_FILE=/run/ethm-key",
+            "--entrypoint", "python", IMAGE, "-c",
+            "import panel; assert panel.session() is not None")
+        token = directory / "token"
+        http(token)
+        http(directory / "rotated-token", previous=token)

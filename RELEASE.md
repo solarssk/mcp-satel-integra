@@ -1,0 +1,65 @@
+# Release and compatibility
+
+## v0.1.0
+
+This is the first planned read-only release. The containers and MCP transports
+have synthetic test coverage. Actual ETHM and gateway interoperability is
+pending the staging checks below.
+
+| Area | Validated in CI | Remaining verification |
+| --- | --- | --- |
+| Python and containers | Python 3.14; native linux/amd64 and linux/arm64 | Deployment host permissions |
+| ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames and failures | Model, firmware, encrypted channel, regional encoding |
+| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests | Deployed gateway and Cloudflare Access/Code Mode |
+| Home Assistant | Serialized queries within one process | Coexistence and recovery on an isolated bench |
+| Configuration | Named report profiles, read-only by default | Installer programming is outside the release |
+
+See [GATEWAY.md](GATEWAY.md) and [PROTOCOL.md](PROTOCOL.md) for the staging
+checks and supported protocol scope. Do not publish a stable release before
+recording the results. Keep actual panel data out of public release notes.
+
+## Verify coexistence
+
+Use a non-production panel with the intended firmware and existing encrypted
+integration settings. Never change those settings for this test.
+
+1. With only Home Assistant connected, confirm its normal read updates.
+2. With the test MCP instance as sole integration client, compare sequential
+   panel_info and get_status results to the keypad.
+3. On the bench only, restore the Home Assistant client and attempt a single
+   MCP read. Record whether the module accepts both or returns Busy. Stop the
+   MCP service if the existing client loses connectivity.
+4. Verify that Home Assistant resumes its normal updates with MCP stopped.
+   Where simultaneous access is unsupported, use one integration client at
+   a time. If HA owns the connection, leave direct MCP panel access disabled.
+   A separate poller or shared connection broker is not shipped in v0.1.0.
+
+Record only model, module and firmware identifiers, transport, result and
+tested commit in issue #6. Keep state data, endpoints and secrets private.
+
+## Prepare a draft release
+
+Bump VERSION and add a matching `## [X.Y.Z]` section to CHANGELOG.md in a
+labeled release PR. The release candidate job checks the notes and reloads
+both exact image archives after the native tests and Trivy vulnerability gate.
+It also tests release orchestration against synthetic registry and GitHub responses.
+
+After the release PR is merged and bench and gateway checks have passed, run
+the **CI** workflow manually on **main**, with **publish_release** selected.
+Normal pushes, PRs and scheduled checks never publish packages.
+
+The explicit publishing run repeats Required CI and reloads the same scanned
+images, validates their checksums, image IDs, platforms and revision, then
+pushes them to GHCR. It verifies both remote manifests and the multi-platform
+index. It creates a draft GitHub Release tied to the checked commit with SBOMs,
+per-platform and index digests, and checksums attached. Review and publish
+that draft in GitHub. Retain the prior image digest for rollback.
+
+The version tag must be new. If publishing fails after pushing the version
+index, inspect that exact candidate and its digest before resuming the draft;
+the workflow deliberately refuses to overwrite an existing version. Inspect
+the Actions log before retrying. No deployment happens as part of release CI.
+
+Codecov processing may be unavailable even when uploads succeed. Check the
+external result separately from the independently enforced coverage.py threshold.
+See issues #26 and #27 for the tracked external service limitations.
