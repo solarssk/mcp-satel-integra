@@ -17,7 +17,8 @@ headers, and authenticates separately to the upstream. The ETHM connection is mo
 | Browser Origin or unexpected upstream Host | HTTP 403 or 421 respectively |
 | Direct and proxied discovery | Identical tools and schemas, no panel access |
 | Synthetic armed partitions | Both routes report IDs 1 and 10 |
-| Busy, result frame, interrupted reply, offline or timeout | MCP tool error without a status payload or private endpoint |
+| Mandatory read: Busy, result frame, interrupted reply, offline or timeout | MCP tool error without a status payload or private endpoint |
+| Optional module request fails after successful inventory | Inventory remains valid; module is null and module_status explains the optional failure |
 
 ## Cloudflare private-origin preflight
 
@@ -68,8 +69,9 @@ not an independently rebuilt or floating image. Record only non-sensitive result
    the keypad. Stop on Busy. Treat any failed read as unknown.
 5. Revoke the two temporary tool grants and remove test access even if the bench
    test fails or is interrupted. Record the revision, deployed index digest, transport, firmware versions
-   and pass/fail outcomes in the acceptance record. Keep credentials, hostnames,
-   raw payloads, alarm states and user identities out of public issues and logs.
+   and pass/fail outcomes in a private acceptance record. Keep installation
+   details, credentials, hostnames, raw payloads, alarm states and user
+   identities out of public issues and logs.
 
 ## Staging rotation and rollback
 
