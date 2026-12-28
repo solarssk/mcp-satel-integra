@@ -70,7 +70,7 @@ Use a single integration-channel owner if simultaneous clients are not supported
 4. For Cloudflare MCP Portal, register the protected HTTPS upstream as Streamable HTTP. Authenticate portal users with Access. Select Bearer authentication and configure the dedicated upstream secret separately. For another gateway without native static authentication use a trusted adapter that verifies gateway identity, strips incoming Authorization and injects the local secret. Never pass the client's portal token to ETHM or this backend. Never publish an unauthenticated adapter. For private routing use a reachable origin across all eligible tunnel connectors and restrict the Gateway allow rule to the MCP Portal on-ramp and exact destination and port. See [gateway verification](GATEWAY.md) for staging preflight. Code Mode changes discovery and invocation at the portal only.
 5. Check initialize, tools/list and capabilities through the gateway. Test denial for an unauthorized identity and direct requests without a token. Keep alarm reports out of shared portals unless all members should see them. Audit tool names and outcomes without recording labels, event contents or tokens.
 
-No OAuth server or legacy SSE endpoint is provided. A direct client requiring OAuth needs an OAuth-capable gateway. Native Cloudflare upstream synchronization was verified with the panel disabled; deployed Code Mode invocation and excluded-identity verification remain pending.
+No OAuth server or legacy SSE endpoint is provided. A direct client requiring OAuth needs an OAuth-capable gateway. Native Cloudflare synchronization, standard MCP and Code Mode invocation, excluded-identity denial, credential rotation and digest rollback passed on dedicated hardware-disabled staging candidates (see [#7](https://github.com/solarssk/mcp-satel-integra/issues/7) and [#10](https://github.com/solarssk/mcp-satel-integra/issues/10)). Repeat acceptance on the exact candidate before stable publication; physical ETHM compatibility is not established by these checks.
 
 See [protocol and configuration](PROTOCOL.md) for what the panel can expose and the limits of this prototype.
 
@@ -97,6 +97,8 @@ See [gateway verification](GATEWAY.md) for the offline test and staging checklis
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
+The image smoke test checks all eleven read-only tools, report schema parity, historical
+trouble discovery, disabled panel/profile writes, and HTTP authorization/Host/Origin checks.
 The base image is pinned to a multi-platform digest and tracked by Dependabot.
 HIGH and CRITICAL ratings block CI. Both tested images are archived with their SBOMs and checksums.
 A successful main push publishes only an immutable staging candidate and its digest/SBOM evidence.
