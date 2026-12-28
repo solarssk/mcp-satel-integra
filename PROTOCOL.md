@@ -9,13 +9,13 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 | MCP operation | Commands (hex) | Interpretation |
 |---|---|---|
 | panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. Optional module availability is reported separately. |
-| get_status | 00–08, 0A–19, 25–2B | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support before each such operation. Capacity does not equal configured count |
+| get_status | 00–08, 0A–19, 25–2B | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support on the same connection before each such operation. Capacity does not equal configured count |
 | get_system_status | 1A | Local wall-clock time encoded in BCD and basic status flags; invalid clock is null, not an inferred date |
 | get_temperature | 7D | Celsius from one compatible zone, 0xFFFF is undetermined. A non-temperature zone may return no reply |
 | get_output_power | 7B | Watts from one compatible output, 0xFFFF is undetermined |
 | get_device | EE | Label and function for one partition, zone, output, timer or object. ID 256 encodes as zero |
 | get_troubles | 1B–1F, 20–24 | Current or historical blocks 1–5 according to `memory`. Part 1 names selected system faults; unmapped bit positions remain explicit. Historical block 2 separates its numeric CME codes from bitmap flags |
-| get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
+| get_event | 8C, optionally 8F | Enable describe=true only after verifying 8F support and SATEL_ENCODING on the target firmware. If the optional lookup fails, description is null and the original record and previous cursor remain available. The optional lookup uses the same connection when requested. One record per call. Standard log, newest first. Stop at end=true. Year is modulo four. Do not infer the full date from this field alone |
 | configure_profile, list_profiles, run_profile | local SQLite | Only run_profile contacts the panel |
 
 ## Additional status and trouble history
@@ -26,6 +26,10 @@ The existing group names retain their meanings. Discover the supported report na
 
 ## Optional module information
 
+Each panel-backed MCP tool holds one serialized TCP connection, one encryption
+handler when encrypted, and a nine-second overall request budget including queue
+time. Compound reads send commands sequentially on that connection; if it closes,
+the operation does not reconnect or retry. Socket cleanup is also bounded.
 The public SATEL command reference marks module-version queries as firmware-dependent.
 A successful panel inventory is not proof that the module supports the optional query.
 With `include_module=true`, `panel_info` returns the inventory together with:
