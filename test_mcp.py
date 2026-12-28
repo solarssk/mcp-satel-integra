@@ -176,13 +176,13 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                     result = await client.call_tool(name, {"number": 2})
                     self.assertTrue(result.is_error)
                     self.assertIn(code, str(result))
-                for name, arguments, value in (
-                    ("get_status", {"group": "zone_no_violation_trouble"}, "[1]"),
-                    ("get_troubles", {"part": 5, "memory": True}, "384"),
+                for name, arguments, field, value in (
+                    ("get_status", {"group": "zone_no_violation_trouble"}, "active", [1]),
+                    ("get_troubles", {"part": 5, "memory": True}, "set_bits", [384]),
                 ):
                     result = await client.call_tool(name, arguments)
                     self.assertFalse(result.is_error)
-                    self.assertIn(value, str(result))
+                    self.assertEqual(result.structured_content[field], value)
         self.assertEqual(requests, list(replies))
 
     async def test_http(self):

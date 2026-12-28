@@ -353,7 +353,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(caps["configured"])
             self.assertFalse(caps["panel_writes"])
             self.assertEqual(set(caps["groups"]), set(panel.MAPS))
-        self.assertEqual(set(get_args(server.Group)), set(panel.MAPS))
+            self.assertEqual(set(get_args(server.Group)), set(panel.MAPS))
             self.assertEqual(caps["telemetry"], ["get_system_status", "get_temperature", "get_output_power"])
 
 
