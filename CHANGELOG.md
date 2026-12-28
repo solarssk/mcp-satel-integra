@@ -31,6 +31,8 @@ validation must be recorded before the stable release is published.
 - Run the container without root or published host ports, and require a bearer
   token on the HTTP endpoint. Reject untrusted hosts and browser origins.
 - Keep credentials in files and require independent authentication at the gateway.
+- Pin the Python base image to a verified multi-platform digest; track updates
+  with Dependabot.
 
 ### 📋 Adopter action
 
