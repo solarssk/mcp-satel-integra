@@ -105,9 +105,11 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         ):
             key = bytes([variant, number])
             data = key + bytes([function]) + b"Fixture".ljust(16) + extra
-            with mock_query(AsyncMock(return_value=data)) as query:
+            replies = [b"\x03" + bytes(13), data] if kind == "partition" else [data]
+            with mock_query(AsyncMock(side_effect=replies)) as query:
                 item = await server.get_device(kind, number, details=bool(extra), explain=True)
-                query.assert_awaited_once_with(0xEE, len(data), key)
+                query.assert_awaited_with(0xEE, len(data), key)
+                self.assertEqual(query.await_count, len(replies))
                 self.assertEqual(item["name"], "Fixture")
                 self.assertEqual(item["function"], function)
                 for field, value in expected.items():
@@ -129,7 +131,8 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
             query.assert_not_awaited()
         for kind, variant, invalid in (("zone", 5, 33), ("partition", 16, 0)):
             data = bytes([variant, 1]) + bytes(17) + bytes([invalid])
-            with mock_query(AsyncMock(return_value=data)), self.assertRaisesRegex(ValueError, "assignment"):
+            replies = [b"\x03" + bytes(13), data] if kind == "partition" else [data]
+            with mock_query(AsyncMock(side_effect=replies)), self.assertRaisesRegex(ValueError, "assignment"):
                 await server.get_device(kind, 1, details=True)
         with mock_query(AsyncMock(return_value=bytes([1, 1]) + bytes(18))):
             with self.assertRaisesRegex(ValueError, "Wrong device"):

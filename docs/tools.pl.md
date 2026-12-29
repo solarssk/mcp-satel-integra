@@ -18,6 +18,8 @@ Pierwsze cztery narzędzia działają lokalnie. Pozostałe wymagają [stanowiska
 
 W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to partycja. Drzwi kontroli dostępu mają osobną numerację. W obsługiwanych odczytach `explain=true` dodaje opis po polsku w polu `meaning` bez kolejnego połączenia. `get_device` zwraca nazwę urządzenia. Jeśli jej nie potrzebujesz, wybierz `get_inventory` bez `include_names`.
 
+W `panel_info` pole `max_partitions` określa limit stref, a `max_objects` limit partycji. Dla central INTEGRA 24 i 32 limit partycji wynosi odpowiednio 1 i 4. Przed odczytem strefy lub partycji przez `get_device` serwer sprawdza model centrali.
+
 ## Bez połączenia z centralą
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |

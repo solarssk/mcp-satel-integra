@@ -31,7 +31,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `panel_info` | `{"include_module":true, "explain":true}` | Inspect model, capacity and `module_status`. Capacity includes unused slots. |
+| `panel_info` | `{"include_module":true, "explain":true}` | Inspect model, capacity and `module_status`. Capacity includes unused slots. Compare `max_partitions` with `max_objects` (subsystems). Partition and object lookups check the model first. |
 | `get_system_status` | `{"explain":true}` | Check the panel clock and trouble and service flags. The memory setting alone cannot confirm a fault. |
 | `get_status` | `{"group":"armed_partitions", "explain":true}` | List active IDs in one group. Pick a key below. |
 | `get_status_report` | `{"groups":["outputs", "alarms"]}` | Read up to 32 distinct groups and retain `baseline` for comparison. |

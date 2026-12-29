@@ -16,7 +16,7 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 
 | MCP operation | Commands (hex) | Interpretation |
 |---|---|---|
-| panel_info | 7E, optionally 7C | Physical resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. Optional module availability is reported separately. |
+| panel_info | 7E, optionally 7C | Programmable resource limits, panel firmware, optional module version and support for 32-byte masks. Unknown limits are null. Optional module availability is reported separately. |
 | get_status | 00–08, 0A–19, 25–2B | One-based IDs, least significant bit first. Extended requests and IDs above 128 require both a 256-resource panel and an extended module. Two extra read requests verify support on the same connection before each such operation. Capacity does not equal configured count |
 | get_system_status | 1A | Local wall-clock time encoded in BCD and basic status flags; invalid clock is null, not an inferred date |
 | get_temperature | 7D | Celsius from one compatible zone, 0xFFFF is undetermined. A non-temperature zone may return no reply |
@@ -55,6 +55,13 @@ that every module implements every command. See the SATEL
 | Events | 8C, 8F and Appendices 1–3 | 383 documented (code, R) pairs over 258 numbers, 8 classes and 19 description kinds. Missing pairs yield null. |
 | Result | EF, page 20 | Offline only. 0xFF acknowledges receipt. Only 0x00 reports success. 0x80–0x8F share the documented general error. |
 | Faults | Part 1, pages 7–10, commands 1B–24 | Use block, history selection and bit position together. Device-dependent flags list alternatives. |
+
+For partition and object requests, `get_device` and `get_inventory` first read
+7E in the same session. `panel_info.max_objects` reports subsystem capacity,
+distinct from `max_partitions`. INTEGRA 24 supports 1 object and 4 partitions,
+32 supports 4 and 16, and 64, 128 and 128-WRL support 8 and 32. Unknown models
+return null limits and cannot be used for these lookups. A partition's object
+must fit the detected capacity even when object names are omitted.
 
 On `get_device`, `details=true` selects **one** alternate EE request. Type 5
 returns the zone's partition (1–32), type 16 the partition's object (1–8) and
@@ -296,3 +303,14 @@ This table compares the server with the [SATEL integration description dated 202
 `requested` counts attempted slots and `count` counts valid rows. A verified EF 08 in response to EE adds an entry to `errors` with the requested number and result code and sets `partial=true`. The next page starts after the last attempted address, even when every address failed. The response means a generic error (p. 20). It cannot distinguish an unused address from an unavailable request. Other result codes, invalid replies and transport errors stop the page.
 
 Type 12 on the expander bus denotes the ACU-100 protocol type. The [ACU-280 guide, p. 31](https://alarmserwis.pl/instrukcje-satel/acu-280_pl_d3cf1b03.pdf#page=33) shows an ACU-220/280 module with an ACU-100 designation. Keep the name and type separate. EE points to DLOADX for partition types. For code 0 the catalog gives a verification hint without guessing the configured behavior from the order of the manual.
+
+## Cross-checks against panel manuals
+
+The [SATEL manuals catalog](https://www.satel.pl/instrukcje/) identifies each edition below. These manuals describe panel behavior. The integration reference determines the request and response bytes.
+
+| Manual and section | Impact on readouts |
+|---|---|
+| INTEGRA 24/32/64/128 installer manual, PL 07/26, §2, pp. 3–4 | Separate objects from partitions. The 24 has 24 programmable outputs including four virtual positions. A returned slot does not prove a relay exists. |
+| INTEGRA 128-WRL installer manual, EN 11/22, §2, pp. 3–4 | The panel supports eight objects and 32 partitions. Its 21,503-event log capacity differs from the server's 64-page walk. Grade 2 records have separate storage. |
+| INTEGRA programming, EN 11/22, pp. 47–48, 89–91 | Partition behavior is described without a complete numbered EE mapping. One ATD-100/200 detector can occupy two positions with separate thresholds. Do not count readings as physical sensors. |
+| INTEGRA user manual, EN 08/26, pp. 15–16 and §§5.11, 5.13 | Grade 2 event viewing is role-restricted on the panel. Keep it outside ordinary history. Thermostat thresholds differ from live temperatures. Keypad voltage, wireless signal and module diagnostics do not establish corresponding integration commands. |
