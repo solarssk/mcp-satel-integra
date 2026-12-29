@@ -103,6 +103,8 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
             with session() as wire, patch.object(control, "inspect_target", return_value=state):
                 result = await control.check_resource(kind, 1, True)
                 self.assertEqual(result["actions"], expected)
+                self.assertFalse(result["rights_checked"])
+                self.assertEqual(result["right_to_check"], "bypass_zones" if kind == "zone" else "control_outputs")
                 self.assertFalse(result["sent"])
                 wire.assert_not_awaited()
         self.approve.assert_not_called()
@@ -130,14 +132,18 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
                     raise panel.PanelResultError(255)
                 if cmd == status:
                     self.assertEqual(args, b"" if width == 16 else b"\0")
-                    return mask if initial != bool(writes) else bytes(size)
+                    return mask if initial != (applied and bool(writes)) else bytes(size)
                 return bytes(size)
 
-            with self.subTest(action=action), session() as wire:
-                wire.side_effect = reply
-                result = await control.execute(action, number, True)
-                self.assertEqual(result["result"], "confirmed")
-                self.assertEqual(writes, [(command, CODE + mask)])
+            for applied in (True, False):
+                with self.subTest(action=action, applied=applied), session() as wire:
+                    writes.clear()
+                    wire.side_effect = reply
+                    result = await control.execute(action, number, True)
+                    self.assertEqual(result["ef"], "FF")
+                    self.assertEqual(result["result"], "confirmed" if applied else "unknown")
+                    self.assertEqual(result["observation"], "target_observed" if applied else "unconfirmed")
+                    self.assertEqual(writes, [(command, CODE + mask)])
 
     async def test_resource_guards(self):
         def state(function=5, active=(), trouble=False):
