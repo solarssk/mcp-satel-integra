@@ -150,6 +150,44 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([(r["code"], r["restore"]) for r in page["items"]], variants)
         self.approve.assert_not_called()
 
+    async def test_two_page_events(self):
+        frames = []
+        cursor = bytes.fromhex("ffffff")
+        for index in range(1, 33):
+            prior = index.to_bytes(3, "big")
+            frames.append(record(570, index <= 16)[:8] + prior + cursor)
+            cursor = prior
+        for limit in (16, 17, 32):
+            with self.subTest(limit=limit), session(*frames) as wire:
+                page = await control.recent_events(limit, True)
+                self.assertEqual(wire.await_count, limit)
+                self.assertEqual(page["scanned"], limit)
+                self.assertFalse(page["end"])
+                self.assertNotIn("next_cursor", page)
+                self.assertEqual(page["control_counts"]["zone_unbypassed"], 16)
+                self.assertEqual(page["control_counts"].get("zone_bypassed", 0), limit - 16)
+                self.assertEqual([x["item_index"] for x in page["control_timeline"]], list(reversed(range(limit))))
+                for index, request in enumerate(wire.await_args_list):
+                    key = index.to_bytes(3, "big") if index else bytes.fromhex("ffffff")
+                    self.assertEqual(request, call(0x8C, 14, key))
+
+        for count in (0, 16, 19):
+            key = count.to_bytes(3, "big") if count else bytes.fromhex("ffffff")
+            with session(*frames[:count], bytes(11) + key) as wire:
+                page = await control.recent_events(32, True)
+                self.assertTrue(page["end"])
+                self.assertEqual(page["scanned"], count)
+                self.assertEqual(wire.await_count, count + 1)
+
+        cycle = frames[16][:8] + frames[1][11:] + frames[16][11:]
+        with session(*frames[:16], cycle) as wire, self.assertRaisesRegex(ValueError, "did not advance"):
+            await control.recent_events(32, True)
+        self.assertEqual(wire.await_count, 17)
+        with patch.object(control.reports, "history", return_value={"items": [], "end": False, "next_cursor": None}):
+            with self.assertRaisesRegex(ValueError, "Missing history"):
+                await control.recent_events(17, True)
+        self.approve.assert_not_called()
+
     async def test_recent_events(self):
         a = record(421, True, source=87)
         b = record(454, False)[:8] + bytes.fromhex("020304010203")
@@ -171,7 +209,7 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(page["items"][0]["hint"])
             self.assertIsNone(page["items"][0]["label"])
             wire.assert_awaited_once()
-        for limit, allowed in ((0, True), (17, True), (1, False)):
+        for limit, allowed in ((0, True), (33, True), (1, False)):
             with session() as wire, self.assertRaises(ValueError):
                 await control.recent_events(limit, allowed)
             wire.assert_not_awaited()

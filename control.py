@@ -293,9 +293,19 @@ def control_timeline(items):
 
 async def recent_events(limit, allow_plaintext=False):
     endpoint(allow_plaintext)
-    page = await reports.history(None, limit, limit, {}, False, False)
+    reports.bounded(limit, 1, 2 * reports.HISTORY_SIZE)
+    size = min(limit, reports.HISTORY_SIZE)
+    page = await reports.history(None, size, size, {}, False, False)
+    rows = list(page["items"])
+    if limit > size and not page["end"]:
+        cursor = page["next_cursor"]
+        if not cursor:
+            raise ValueError("Missing history continuation")
+        remaining = limit - size
+        page = await reports.history(cursor, remaining, remaining, {}, False, False)
+        rows.extend(page["items"])
     items = []
-    for row in page["items"]:
+    for row in rows:
         variant = row["code"], row["restore"]
         items.append({
             **{k: row[k] for k in ("year_mod_4", "month", "day", "code", "restore")},
@@ -303,7 +313,7 @@ async def recent_events(limit, allow_plaintext=False):
             "hint": EVENT_HINTS.get(variant),
         })
     timeline = control_timeline(items)
-    return {"sent": False, "result": "checked", "scope": "panel", "scanned": page["scanned"],
+    return {"sent": False, "result": "checked", "scope": "panel", "scanned": len(rows),
             "end": page["end"], "items": items,
             "control_timeline": timeline, "control_counts": dict(Counter(step["event"] for step in timeline))}
 
@@ -330,7 +340,7 @@ def diagnose(action, result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["events", "check", "check_zone", "check_output", *COMMANDS, *RESOURCES])
-    parser.add_argument("number", type=int, help="Target number, or number of recent events (1–16)")
+    parser.add_argument("number", type=int, help="Target number, or number of recent events (1–32)")
     parser.add_argument("--accept-cleartext", action="store_true", help="Code travels unencrypted")
     args = parser.parse_args()
     try:

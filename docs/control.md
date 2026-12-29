@@ -130,12 +130,18 @@ and permissions before any further action. Never resend based on FF alone.
 ## Recent events and refusals
 
 Run `python control.py events 8` to read up to eight recent standard log
-records, newest first. The number is a limit (1–16), independent of any
+records, newest first. The number is a limit (1–32), independent of any
 target. The same transport flags apply. No user code is requested. The
 client reads 8C only and omits sources, panel text and raw frames. Labels
 come from the local Polish catalog. Interpret the decimal event code
 together with `restore`. The year is modulo four. `end=False` means the
 end marker was not seen within the limit. Use MCP history for paging.
+
+For 17–32 entries the CLI opens a second read session only if the first
+page has not reached the end. It resumes with the signed cursor and builds
+one timeline across both pages. If continuation fails, the command fails
+without printing a partial timeline. The log can change between reads.
+The two-page CLI view has synthetic coverage only.
 
 Hints highlight access denial (421), failed or interrupted arming (454,
 988, 1003) and invalid-code events (83, 461). Missing hints are normal.
