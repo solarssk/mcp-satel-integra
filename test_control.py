@@ -47,6 +47,14 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(control.main(), 0)
             self.assertEqual(control.main(), 1)
 
+    def test_check_cli(self):
+        with patch.object(sys, "argv", ["control.py", "check", "1"]), patch.object(
+                control, "check_partition", return_value={"result": "checked"}) as check, patch.object(
+                control, "execute") as execute:
+            self.assertEqual(control.main(), 0)
+            check.assert_awaited_once_with(1, False)
+            execute.assert_not_called()
+
     def test_guards(self):
         for state, action, reason in (
             (snapshot(service=True), "disarm", "service_or_trouble"),
@@ -64,6 +72,18 @@ class LocalTests(unittest.TestCase):
 
 @patch.dict(os.environ, ENV)
 class ExchangeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_check_only(self):
+        for state in (snapshot(), snapshot([control.ARMED]), snapshot(["partition_alarms"], flags=1)):
+            with session() as wire, patch.object(control, "observe", return_value=state) as observe:
+                result = await control.check_partition(1, True)
+                observe.assert_awaited_once_with(wire, 1)
+                wire.assert_not_awaited()
+                self.assertFalse(result["sent"])
+                self.assertEqual(result["indicators"], sorted(state[-1]))
+                self.assertEqual(result["actions"], {
+                    name: control.refusal(state, name) or "no_local_blocker" for name in control.COMMANDS})
+        self.approve.assert_not_called()
+
     def setUp(self):
         self.approve = self.enterContext(patch.object(control, "authorize", return_value=CODE))
         self.enterContext(patch("asyncio.sleep", AsyncMock()))

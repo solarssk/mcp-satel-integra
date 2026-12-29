@@ -21,6 +21,17 @@ to `encrypted` z plikiem `SATEL_KEY_FILE`. Zachowaj istniejące szyfrowanie.
 Na stanowisku z trybem `isolated-plaintext` program wymaga dodatkowo
 `--accept-cleartext`. Osoba obserwująca ruch może wtedy odczytać kod.
 
+## Sprawdzenie bez sterowania
+
+Polecenie `python control.py check 1` sprawdza strefę 1. Obowiązują te same
+zasady połączenia. Na podstawie jednego zestawu odczytów program pokazuje
+aktywne wskaźniki strefy i pierwszą lokalną przeszkodę dla każdej operacji.
+Kod zakończenia 0 oznacza ukończenie sprawdzenia, nawet gdy wszystkie
+operacje są zablokowane. `no_local_blocker` nie potwierdza uprawnień,
+nieobecności domowników ani zgody centrali. Program nie pyta o kod
+użytkownika i nie wysyła poleceń sterujących. Każda późniejsza operacja
+wymaga ponownego sprawdzenia i potwierdzenia.
+
 ## Jedna operacja
 
 Składnię pokazuje `python control.py --help`. Podaj jedną akcję i numer jednej
@@ -66,5 +77,5 @@ Aktywny alarm ma pierwszeństwo przed zgodnym stanem czuwania. Tryb
 serwisowy, awaria przy załączaniu, zmiana ustawień lub błąd odczytu
 także kończą weryfikację. Program nie anuluje odliczania ani nie kasuje
 alarmów. Powiązane automatyzacje mogą wpłynąć na inne urządzenia.
-Kod zakończenia 0 oznacza potwierdzenie, 1 brak potwierdzenia, 2 błąd.
+Przy sterowaniu kod 0 oznacza potwierdzenie, 1 brak potwierdzenia, 2 błąd.
 Zweryfikuj stan końcowy niezależnie.

@@ -117,6 +117,19 @@ async def readback(number, action, original):
     return state
 
 
+async def check_partition(number, allow_plaintext=False):
+    reports.bounded(number, 1, 32)
+    endpoint(allow_plaintext)
+    async with panel.query_session() as request:
+        state = await observe(request, number)
+    return {
+        "sent": False,
+        "result": "checked",
+        "indicators": sorted(state[-1]),
+        "actions": {name: refusal(state, name) or "no_local_blocker" for name in COMMANDS},
+    }
+
+
 async def execute(action, number, allow_plaintext=False):
     if action not in COMMANDS or type(number) is not int:
         raise ValueError("Invalid action or partition")
@@ -164,11 +177,14 @@ async def send_once(action, number, original, address, allow_plaintext, expires,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=COMMANDS)
+    parser.add_argument("action", choices=["check", *COMMANDS])
     parser.add_argument("partition", type=int)
     parser.add_argument("--accept-cleartext", action="store_true", help="Code travels unencrypted")
     args = parser.parse_args()
     try:
+        if args.action == "check":
+            print(asyncio.run(check_partition(args.partition, args.accept_cleartext)))
+            return 0
         result = asyncio.run(execute(args.action, args.partition, args.accept_cleartext))
     except (Exception, KeyboardInterrupt):
         print("Stopped. Check the keypad before any further action. No automatic retry.")
