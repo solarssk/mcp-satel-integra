@@ -151,3 +151,33 @@ command. The client never reads events automatically after a write.
 
 EF codes are hexadecimal. A hint about a right indicates what to inspect.
 The client does not infer a missing right from a log entry or from EF FF.
+
+## Standard event log hardware check
+
+The CLI read 16 recent records over 8C. A separate history walk returned
+32 records across two pages. All 16 overlapping entries agreed in order,
+date fields, time, code, restore flag and label. All 32 entries had local
+catalog labels. The CLI omitted source identifiers and raw frames. Both
+paths share a decoder, so this checks consistency. The paused client
+recovered after the test.
+
+The sample included exit delay, arming, disarming, bypass and unbypass.
+There were no refusal hints in the sample. This cannot exclude a refusal
+or establish which command produced an event. The test covered the
+standard log only. The timeline below was added later and tested with
+synthetic records.
+
+### Reading the control timeline
+
+`events` keeps `items` newest first. `control_timeline` shows selected
+events oldest first in log order, preserving repeated entries even within
+one minute. Each `item_index` points into `items` starting at zero. Use it
+to look up the date and code. `control_counts` counts those entries by
+event within the requested window. Both fields reuse the same read.
+
+The timeline includes the diagnostic hints above, exit delay (985, 1007,
+1008), arming and disarming (401, 407), arming without interior zones
+(441 with R set) and zone bypass changes (570). For 570, R clear means
+bypass and R set means unbypass. Other records remain in `items`.
+Adjacent entries may refer to different targets. Verify current state
+separately before acting.

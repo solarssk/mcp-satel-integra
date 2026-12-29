@@ -9,6 +9,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch, AsyncMock, call
 
+import catalog
 import control
 import panel
 from test_meanings import record
@@ -126,6 +127,29 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
         self.approve = self.enterContext(patch.object(control, "authorize", return_value=CODE))
         self.enterContext(patch("asyncio.sleep", AsyncMock()))
 
+    async def test_control_timeline(self):
+        self.assertLessEqual(control.CONTROL_EVENTS.keys(), catalog.EVENTS.keys())
+        variants = [(570, True), (570, False), (570, False), (441, False), (401, False),
+                    (441, True), (1008, False), (401, False), (401, True), (421, True)]
+        frames = []
+        cursor = bytes.fromhex("ffffff")
+        for index, (code, restore) in enumerate(variants, 1):
+            prior = index.to_bytes(3, "big")
+            frames.append(record(code, restore, source=77)[:8] + prior + cursor)
+            cursor = prior
+        with session(*frames) as wire:
+            page = await control.recent_events(len(frames), True)
+            self.assertEqual(wire.await_count, len(frames))
+        expected = ["access_denied", "armed", "disarmed", "exit_delay_started",
+                    "armed_without_interior", "disarmed", "zone_bypassed", "zone_bypassed", "zone_unbypassed"]
+        self.assertEqual(page["control_timeline"], [
+            {"item_index": i, "event": kind, "time": "12:45"}
+            for i, kind in zip([9, 8, 7, 6, 5, 4, 2, 1, 0], expected, strict=True)])
+        self.assertEqual(page["control_counts"]["zone_bypassed"], 2)
+        self.assertEqual(sum(page["control_counts"].values()), len(expected))
+        self.assertEqual([(r["code"], r["restore"]) for r in page["items"]], variants)
+        self.approve.assert_not_called()
+
     async def test_recent_events(self):
         a = record(421, True, source=87)
         b = record(454, False)[:8] + bytes.fromhex("020304010203")
@@ -142,6 +166,8 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
         with session(record(454, True)) as wire:
             page = await control.recent_events(1, True)
             self.assertFalse(page["end"])
+            self.assertEqual(page["control_timeline"], [])
+            self.assertEqual(page["control_counts"], {})
             self.assertIsNone(page["items"][0]["hint"])
             self.assertIsNone(page["items"][0]["label"])
             wire.assert_awaited_once()
