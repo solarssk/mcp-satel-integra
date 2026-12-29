@@ -313,7 +313,13 @@ The [source-only operator client](docs/control.md) implements normal 80–84
 operations outside the MCP process and Docker image. It uses EE/19, 1A,
 the preview masks, 27 and 2B before approval, immediately before sending and
 for readback. The target uses one bit in a four-byte little-endian mask.
-No force, bypass command or exit-delay override is available.
+No force or exit-delay override is available.
+
+The operator CLI also supports 86–89 for one zone or output. The eight-byte
+code precedes one little-endian bit mask (16 bytes, or 32 for a 256-zone
+panel with extended mask support). EE types 5 and 17 identify the target.
+Readback uses 06 and 26 for temporary bypass and 17 for output state.
+Only synthetic tests cover these four commands. Neither 90 nor 91 is exposed.
 
 ## Configuration roadmap
 

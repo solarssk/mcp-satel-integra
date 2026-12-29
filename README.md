@@ -99,7 +99,7 @@ These IDs are fictional. [Read the sample answers](docs/recipes.md) to see how t
 - [Reading reports](docs/recipes.md) covers alarms, history, measurements and comparisons.
 - [Private MCP gateway](docs/http.md) covers HTTP, tokens and connecting ChatGPT.
 
-[Local partition control](docs/control.md) is a separate experimental terminal client. It can change alarm state. The MCP image remains read-only.
+[Local alarm control](docs/control.md) is a separate experimental terminal client. It can change alarm state. The MCP image remains read-only.
 
 ## 🔒 Security
 
