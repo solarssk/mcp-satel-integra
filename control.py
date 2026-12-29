@@ -1,4 +1,4 @@
-"""One partition, one operator, at most one write. Excluded from the MCP image."""
+"""One target, one operator, at most one write. Excluded from the MCP image."""
 
 import argparse
 import asyncio
@@ -15,6 +15,13 @@ import reports
 
 COMMANDS = {"arm_mode_0": 0x80, "arm_mode_1": 0x81, "arm_mode_2": 0x82,
             "arm_mode_3": 0x83, "disarm": 0x84}
+RESOURCES = {
+    "zone_bypass": (0x86, "zone", "bypassed", True),
+    "zone_unbypass": (0x87, "zone", "bypassed", False),
+    "output_on": (0x88, "output", "outputs", True),
+    "output_off": (0x89, "output", "outputs", False),
+}
+ZONE_CHECKS = ("isolated_zones", "violations", "tamper", "alarms", "tamper_alarms", "masked_zones")
 MODES = tuple(f"partitions_armed_mode_{i}" for i in range(1, 4))
 CHECKS = (*insights.PARTITION_CHECKS, "partitions_verified_alarms", "partition_warning_alarms")
 REFUSALS = {0x01, 0x02}
@@ -89,11 +96,49 @@ def observed(active, action):
     return "target_observed" if matches else "unconfirmed"
 
 
+async def inspect_target(request, number, action):
+    if action not in RESOURCES:
+        return await observe(request, number)
+    _, kind, group, _ = RESOURCES[action]
+    info = await reports.identity(request)
+    reports.bounded(number, 1, info[reports.LIMITS[kind]])
+    system = panel.decode_system(await request(0x1A, 9))
+    checks = (group, *ZONE_CHECKS) if kind == "zone" else (group,)
+    groups = await reports.read_groups(request, info, (*checks, *CHECKS))
+    item = await reports.slot(request, kind, number, True, True)
+    if kind == "zone":
+        reports.bounded(item["partition"], 1, info["max_partitions"])
+    active = {key for key in checks if number in groups[key]["active"]}
+    active.update(key for key in CHECKS if groups[key]["active"])
+    return info, item, system["service_mode"], system["troubles"], active
+
+
+def resource_blocker(state, action):
+    _, item, service, trouble, active = state
+    _, kind, group, _ = RESOURCES[action]
+    if service or trouble:
+        return "service_or_trouble"
+    allowed = {3, 5} if kind == "zone" else {25}
+    if item["function"] not in allowed:
+        return "unsupported_function"
+    if active - {group}:
+        return "active_indicators"
+    return None
+
+
+def resource_ready(state, action):
+    _, _, group, desired = RESOURCES[action]
+    return (group in state[-1]) == desired
+
+
 async def sample(number, action, original):
     async with panel.query_session() as request:
-        current = await observe(request, number)
+        current = await inspect_target(request, number, action)
     if current[:2] != original[:2]:
         return "identity_or_settings_changed"
+    if action in RESOURCES:
+        return resource_blocker(current, action) or (
+            "target_observed" if resource_ready(current, action) else "unconfirmed")
     if current[2] or (current[3] and action != "disarm"):
         return "service_or_trouble"
     return observed(current[-1], action)
@@ -130,34 +175,58 @@ async def check_partition(number, allow_plaintext=False):
     }
 
 
+def resource_refusal(state, action):
+    return resource_blocker(state, action) or ("already_target" if resource_ready(state, action) else None)
+
+
+async def check_resource(kind, number, allow_plaintext=False):
+    endpoint(allow_plaintext)
+    actions = [name for name, spec in RESOURCES.items() if spec[1] == kind]
+    async with panel.query_session() as request:
+        state = await inspect_target(request, number, actions[0])
+    return {
+        "sent": False,
+        "result": "checked",
+        "function": state[1]["function"],
+        "indicators": sorted(state[-1]),
+        "actions": {name: resource_refusal(state, name) or "no_local_blocker" for name in actions},
+    }
+
+
 async def execute(action, number, allow_plaintext=False):
-    if action not in COMMANDS or type(number) is not int:
+    if action not in (*COMMANDS, *RESOURCES) or type(number) is not int:
         raise ValueError("Invalid action or partition")
-    reports.bounded(number, 1, 32)
+    reports.bounded(number, 1, 256 if action in RESOURCES else 32)
     address = endpoint(allow_plaintext)
     async with panel.query_session() as request:
-        original = await observe(request, number)
-    reason = refusal(original, action)
+        original = await inspect_target(request, number, action)
+    if action in RESOURCES:
+        reason = resource_refusal(original, action)
+        width = 32 if original[0]["max_zones"] == 256 else 16
+    else:
+        reason = refusal(original, action)
+        width = 4
     if reason:
         return {"sent": False, "result": reason}
     expires = time.monotonic() + 60
     code = authorize(f"{address} {action} {number}")
-    payload = code + (1 << (number - 1)).to_bytes(4, "little")
+    payload = code + (1 << (number - 1)).to_bytes(width, "little")
     return await send_once(action, number, original, address, allow_plaintext, expires, payload)
 
 
 async def send_once(action, number, original, address, allow_plaintext, expires, payload):
     result = {"sent": False, "result": "state_changed_or_expired"}
-    refusals = REFUSALS if action == "disarm" else ARM_REFUSALS
+    refusals = ARM_REFUSALS if action.startswith("arm_mode_") else REFUSALS
+    command = RESOURCES[action][0] if action in RESOURCES else COMMANDS[action]
     try:
         async with panel.query_session() as request:
-            current = await observe(request, number)
+            current = await inspect_target(request, number, action)
             if current != original or endpoint(allow_plaintext) != address or time.monotonic() >= expires:
                 return result
             result = {"sent": None, "result": "unknown"}
             try:
                 # The decoder surfaces every checksum-verified EF as PanelResultError.
-                await request(COMMANDS[action], 1, payload)
+                await request(command, 1, payload)
             except panel.PanelResultError as reply:
                 result.update(sent=True, ef=f"{reply.code:02X}")
                 if reply.code in refusals:
@@ -177,15 +246,18 @@ async def send_once(action, number, original, address, allow_plaintext, expires,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", *COMMANDS])
-    parser.add_argument("partition", type=int)
+    parser.add_argument("action", choices=["check", "check_zone", "check_output", *COMMANDS, *RESOURCES])
+    parser.add_argument("number", type=int, help="Partition, zone or output number for this action")
     parser.add_argument("--accept-cleartext", action="store_true", help="Code travels unencrypted")
     args = parser.parse_args()
     try:
-        if args.action == "check":
-            print(asyncio.run(check_partition(args.partition, args.accept_cleartext)))
+        if args.action.startswith("check_"):
+            print(asyncio.run(check_resource(args.action[6:], args.number, args.accept_cleartext)))
             return 0
-        result = asyncio.run(execute(args.action, args.partition, args.accept_cleartext))
+        if args.action == "check":
+            print(asyncio.run(check_partition(args.number, args.accept_cleartext)))
+            return 0
+        result = asyncio.run(execute(args.action, args.number, args.accept_cleartext))
     except (Exception, KeyboardInterrupt):
         print("Stopped. Check the keypad before any further action. No automatic retry.")
         return 2

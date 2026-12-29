@@ -1,4 +1,4 @@
-# Lokalne sterowanie strefą
+# Lokalne sterowanie centralą
 
 [English](control.md) · [Protokół](../PROTOCOL.md#partition-control-preview)
 
@@ -79,3 +79,38 @@ także kończą weryfikację. Program nie anuluje odliczania ani nie kasuje
 alarmów. Powiązane automatyzacje mogą wpłynąć na inne urządzenia.
 Przy sterowaniu kod 0 oznacza potwierdzenie, 1 brak potwierdzenia, 2 błąd.
 Zweryfikuj stan końcowy niezależnie.
+
+## Wyniki testów sprzętowych 80–84
+
+Centrala odpowiedziała EF 00 dla wszystkich czterech trybów. Po 80 odczyt
+potwierdził czuwanie bez flag trybów 1–3, a po 81, 82 i 83 pokazał flagę
+właściwego trybu. Każdy cykl kończył się poleceniem 84. We wszystkich
+czterech przypadkach po EF FF osobny odczyt potwierdził rozbrojenie.
+Lokalny skrypt wykonał wcześniej zatwierdzone operacje. Próba nie obejmowała
+interaktywnego wpisywania kodu, szyfrowania, reakcji czujek, odmów ani utraty łączności.
+
+## Czasowa blokada wejść i sterowanie wyjściami
+
+Zacznij od `python control.py check_zone 1` lub `python control.py check_output 1`.
+Te odczyty pokazują funkcję, aktywne wskaźniki i pierwszą przeszkodę dla
+każdej operacji. Wskaźniki stref obejmują tutaj **wszystkie** strefy.
+Sprawdź okablowanie, powiązane urządzenia i sposób przywrócenia ich stanu.
+Blokada wejścia ogranicza ochronę. Przełącznik BI może uruchomić urządzenie.
+Program nie przywraca stanu automatycznie. Do sterowania wybierz samodzielnie
+zweryfikowany numer.
+
+| Akcja | Hex | Cel | Potwierdzenie |
+|---|---|---|---|
+| `zone_bypass` | 86 | Jedno wejście wewnętrzne lub zwykłe (3 lub 5) | Bit 06 ustawiony, 26 wyzerowany |
+| `zone_unbypass` | 87 | Te same typy | Bity 06 i 26 wyzerowane |
+| `output_on` | 88 | Jeden przełącznik BI (25) | Bit 17 ustawiony |
+| `output_off` | 89 | Ten sam typ | Bit 17 wyzerowany |
+
+Podaj akcję i numer wejścia lub wyjścia zamiast numeru strefy. Obowiązują
+te same zasady połączenia i potwierdzania w terminalu. Program odmawia
+przy trybie serwisowym, awarii, aktywnym wskaźniku dowolnej strefy
+(w tym czuwaniu) lub już osiągniętym stanie. Odrzuca też wejścia trwale
+zablokowane, naruszone, sabotowane, w alarmie lub zamaskowane. Po zmianie
+sprawdź stan. Aby przywrócić ochronę, jawnie zdejmij blokadę i potwierdź
+wynik niezależnie. Program nie obsługuje trwałej blokady, odwracania stanu
+ani otwierania drzwi. Testy 86–89 wykorzystują tylko odpowiedzi syntetyczne.

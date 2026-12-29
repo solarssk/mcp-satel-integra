@@ -1,4 +1,4 @@
-# Local partition control
+# Local alarm control
 
 [Polski](control.pl.md) · [Protocol](../PROTOCOL.md#partition-control-preview)
 
@@ -76,3 +76,36 @@ trouble, changed settings or a read failure also stops verification.
 The client never cancels pending arming or clears alarms. A single target bit cannot prevent linked automation
 from affecting other devices. For live control, exit status 0 denotes confirmation, 1 a
 nonconfirmed result and 2 an error. Verify the final state independently.
+
+## Hardware results for 80–84
+
+All four normal arming requests returned EF 00. Readback showed armed with
+no alternate mode flag for 80 and the matching flag for 81, 82 and 83.
+Each cycle ended with 84. All four replies were EF FF and independent
+reads confirmed disarming. A pre-authorized local harness exercised the
+execution path. This test did not cover interactive input, encrypted
+transport, detector response, denials or connection loss.
+
+## Temporary zone bypass and output control
+
+Start with `python control.py check_zone 1` or `python control.py check_output 1`.
+These read-only checks show the function, indicators and first blocker per action.
+Partition indicators here cover **all** partitions. Confirm the wiring, linked
+devices and recovery plan independently. Bypassing a zone reduces protection.
+A BI switch may operate physical equipment. The CLI never restores a target
+automatically. Never use a number from an example as a live selection.
+
+| Action | Hex | Target | Verification |
+|---|---|---|---|
+| `zone_bypass` | 86 | One interior or instant zone (3 or 5) | 06 set, 26 clear |
+| `zone_unbypass` | 87 | Same types | 06 and 26 clear |
+| `output_on` | 88 | One BI switch (25) | 17 set |
+| `output_off` | 89 | Same type | 17 clear |
+
+For live use supply the action and the target number instead of the partition.
+The same transport and interactive approval rules apply. The client refuses
+service mode, trouble, any monitored partition indicator (including arming),
+an already matching target, and isolated, violated, tampered, alarmed or
+masked zones. Recheck after each change. Restore protection with an explicit
+unbypass and verify independently. No permanent isolation, toggle or door
+operation is available. Tests for 86–89 use synthetic responses only.

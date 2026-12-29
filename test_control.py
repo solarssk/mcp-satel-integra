@@ -11,7 +11,7 @@ from unittest.mock import patch, AsyncMock
 
 import control
 import panel
-from test_reports import model, session, slot
+from test_reports import model, module, session, slot
 
 ENV = dict(SATEL_MODE="isolated-plaintext", SATEL_HOST="127.0.0.1", SATEL_PORT="7094", SATEL_KEY_FILE="")
 CODE = bytes.fromhex("1234ffffffffffff")
@@ -55,6 +55,12 @@ class LocalTests(unittest.TestCase):
             check.assert_awaited_once_with(1, False)
             execute.assert_not_called()
 
+    def test_output_check_cli(self):
+        with patch.object(sys, "argv", ["control.py", "check_output", "2"]), patch.object(
+                control, "check_resource", return_value={"result": "checked"}) as check:
+            self.assertEqual(control.main(), 0)
+            check.assert_awaited_once_with("output", 2, False)
+
     def test_guards(self):
         for state, action, reason in (
             (snapshot(service=True), "disarm", "service_or_trouble"),
@@ -87,6 +93,76 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.approve = self.enterContext(patch.object(control, "authorize", return_value=CODE))
         self.enterContext(patch("asyncio.sleep", AsyncMock()))
+
+    async def test_resource_check(self):
+        for kind, function, expected in (
+            ("output", 1, {"output_on": "unsupported_function", "output_off": "unsupported_function"}),
+            ("zone", 5, {"zone_bypass": "no_local_blocker", "zone_unbypass": "already_target"}),
+        ):
+            state = (panel.decode_inventory(model()), {"function": function}, False, False, set())
+            with session() as wire, patch.object(control, "inspect_target", return_value=state):
+                result = await control.check_resource(kind, 1, True)
+                self.assertEqual(result["actions"], expected)
+                self.assertFalse(result["sent"])
+                wire.assert_not_awaited()
+        self.approve.assert_not_called()
+
+    async def test_resource_wire(self):
+        for action, command, number, width, status in (
+            ("zone_bypass", 0x86, 128, 16, 6), ("zone_unbypass", 0x87, 256, 32, 6),
+            ("output_on", 0x88, 9, 16, 0x17), ("output_off", 0x89, 129, 32, 0x17),
+        ):
+            mask = (1 << (number - 1)).to_bytes(width, "little")
+            writes = []
+            initial = command in (0x87, 0x89)
+
+            async def reply(cmd, size, args=b""):
+                if cmd == 0x7E:
+                    return model(72 if width == 32 else 3)
+                if cmd == 0x7C:
+                    return module(1)
+                if cmd == 0xEE:
+                    variant = 5 if status == 6 else 17
+                    self.assertEqual(args, bytes([variant, number % 256]))
+                    return slot(*args, 5 if status == 6 else 25, bytes([1]) if status == 6 else bytes(2))
+                if cmd >= 0x80:
+                    writes.append((cmd, args))
+                    raise panel.PanelResultError(255)
+                if cmd == status:
+                    self.assertEqual(args, b"" if width == 16 else b"\0")
+                    return mask if initial != bool(writes) else bytes(size)
+                return bytes(size)
+
+            with self.subTest(action=action), session() as wire:
+                wire.side_effect = reply
+                result = await control.execute(action, number, True)
+                self.assertEqual(result["result"], "confirmed")
+                self.assertEqual(writes, [(command, CODE + mask)])
+
+    async def test_resource_guards(self):
+        def state(function=5, active=(), trouble=False):
+            return panel.decode_inventory(model()), {"function": function}, False, trouble, set(active)
+        for before, reason in (
+            (state(9), "unsupported_function"), (state(trouble=True), "service_or_trouble"),
+            (state(active=["bypassed"]), "already_target"),
+            *((state(active=[key]), "active_indicators") for key in (*control.ZONE_CHECKS, *control.CHECKS)),
+        ):
+            with session() as wire, patch.object(control, "inspect_target", return_value=before):
+                self.assertEqual(await control.execute("zone_bypass", 1, True), {"sent": False, "result": reason})
+                wire.assert_not_awaited()
+        self.approve.assert_not_called()
+        with session(model(0)) as wire, self.assertRaises(ValueError):
+            await control.execute("output_on", 25, True)
+        for after, observation in (
+            (state(active=["isolated_zones"]), "active_indicators"),
+            (state(), "unconfirmed"), (state(3), "identity_or_settings_changed"),
+        ):
+            with session(TimeoutError()) as wire, patch.object(
+                    control, "inspect_target", side_effect=[state(), state(), after, after, after]):
+                result = await control.execute("zone_bypass", 1, True)
+                self.assertEqual(result["result"], "unknown")
+                self.assertEqual(result["observation"], observation)
+                self.assertEqual(wire.await_count, 1)
 
     async def test_invalid(self):
         for action, number in (("force", 1), ("disarm", True), ("disarm", 33)):
