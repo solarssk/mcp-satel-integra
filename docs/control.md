@@ -141,7 +141,19 @@ For 17–32 entries the CLI opens a second read session only if the first
 page has not reached the end. It resumes with the signed cursor and builds
 one timeline across both pages. If continuation fails, the command fails
 without printing a partial timeline. The log can change between reads.
-The two-page CLI view has synthetic coverage only.
+Filter the records already read with `--event-code` (decimal 0–1023),
+`--restore 0` or `--restore 1`, and `--diagnostics-only` for entries with
+diagnostic hints. Repeated codes are alternatives. Other filters must
+all match. Keep the transport flags required by your connection.
+
+    python control.py events 32 --event-code 570 --restore 1
+    python control.py events 32 --event-code 454 --event-code 988 --event-code 1003
+    python control.py events 32 --diagnostics-only
+
+`scanned` counts records examined and `matched` counts records retained.
+Filters do not fetch older entries to fill the limit. The timeline and
+counts use the filtered list. Zero matches say nothing about older pages.
+These options apply only to `events` and have synthetic coverage.
 
 Hints highlight access denial (421), failed or interrupted arming (454,
 988, 1003) and invalid-code events (83, 461). Missing hints are normal.
@@ -170,8 +182,13 @@ recovered after the test.
 The sample included exit delay, arming, disarming, bypass and unbypass.
 There were no refusal hints in the sample. This cannot exclude a refusal
 or establish which command produced an event. The test covered the
-standard log only. The timeline below was added later and tested with
-synthetic records.
+standard log only.
+
+A follow-up hardware run of `events 32` matched a second 8C walk at all
+32 positions. The check verified distinct keys and their echoes and decoded
+the date fields, time, code and R flag separately. Timeline order, indices
+and counts matched across both pages using the same classification catalog.
+The CLI returned no cursor or source identifiers.
 
 ### Reading the control timeline
 

@@ -68,7 +68,19 @@ class LocalTests(unittest.TestCase):
                 control, "recent_events", return_value={"result": "checked"}) as events, patch.object(
                 control, "execute") as execute:
             self.assertEqual(control.main(), 0)
-            events.assert_awaited_once_with(8, True)
+            events.assert_awaited_once_with(8, True, codes=[], restore=None, diagnostics=False)
+            execute.assert_not_called()
+
+    def test_event_options(self):
+        flags = ["--event-code", "0", "--event-code", "421", "--restore", "0", "--diagnostics-only"]
+        with patch.object(sys, "argv", ["control.py", "events", "32", *flags]), patch.object(
+                control, "recent_events", return_value={}) as events:
+            self.assertEqual(control.main(), 0)
+            events.assert_awaited_once_with(32, False, codes=[0, 421], restore=0, diagnostics=True)
+        for option in (flags[:2], flags[4:6], flags[-1:]):
+            with patch.object(sys, "argv", ["control.py", "disarm", "1", *option]), patch.object(
+                    control, "execute") as execute, patch("sys.stderr"), self.assertRaises(SystemExit):
+                control.main()
             execute.assert_not_called()
 
     def test_read_refusal(self):
@@ -187,6 +199,32 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "Missing history"):
                 await control.recent_events(17, True)
         self.approve.assert_not_called()
+
+    async def test_event_filters(self):
+        frames = []
+        cursor = bytes.fromhex("ffffff")
+        for index, variant in enumerate([(570, False), (421, True)] * 8 + [(421, False)], 1):
+            prior = index.to_bytes(3, "big")
+            frames.append(record(*variant)[:8] + prior + cursor)
+            cursor = prior
+        for codes, restore, diagnostics, count in (
+            ([421, 570], 0, True, 1), ([421], 1, False, 8), ([421, 570], 0, False, 9),
+            ([0], None, False, 0), ([], None, True, 9),
+        ):
+            with self.subTest(codes=codes, restore=restore, diagnostics=diagnostics), session(*frames) as wire:
+                page = await control.recent_events(17, True, codes=codes, restore=restore, diagnostics=diagnostics)
+                self.assertEqual((page["scanned"], page["matched"], len(page["items"])), (17, count, count))
+                self.assertEqual(wire.await_count, 17)
+                self.assertFalse(page["end"])
+                self.assertEqual(sum(page["control_counts"].values()), count)
+                self.assertEqual([x["item_index"] for x in page["control_timeline"]], list(reversed(range(count))))
+                if count == 1:
+                    self.assertEqual(page["items"][0]["code"], 421)
+                    self.assertFalse(page["items"][0]["restore"])
+        for code in (-1, 1024):
+            with session() as wire, self.assertRaises(ValueError):
+                await control.recent_events(8, True, codes=[code])
+            wire.assert_not_awaited()
 
     async def test_recent_events(self):
         a = record(421, True, source=87)
