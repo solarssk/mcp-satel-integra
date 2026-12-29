@@ -390,14 +390,20 @@ class ReadCoverageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(panel.decode_system(bytes(7) + bytes([0x83, 0xF8]))["panel_type_nibble"], 8)
 
     async def test_short_description(self):
-        reply = bytes.fromhex("0401") + bytes(3) + b"Fixture".ljust(16)
+        reply = bytes.fromhex("0401") + bytes.fromhex("ff 8001") + b"Fixture".ljust(16)
         with session(record(1, True), reply) as wire:
             event = await server.get_event(describe=True, text_format="short")
             self.assertEqual(event["description"], "Fixture")
+            self.assertEqual(event["description_meta"], {
+                "long_kind": 255, "long_label": None, "catalog_match": None,
+                "short_mask": 32769, "short_fields": ["partition", "monitoring"],
+            })
+            self.assertEqual(wire.await_count, 2)
             wire.assert_awaited_with(0x8F, 21, bytes.fromhex("0401"))
         with session(record(1, True), bytes(21)):
             event = await server.get_event(describe=True, text_format="short")
             self.assertIsNone(event["description"])
+            self.assertIsNone(event["description_meta"])
             self.assertEqual(event["previous"], "010203")
 
 

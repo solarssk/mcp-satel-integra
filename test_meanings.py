@@ -18,6 +18,21 @@ def record(code, restore=False, source=3, extension=0, minutes=765, flags=0x39):
 
 
 class CatalogueTests(unittest.TestCase):
+    def test_description_types(self):
+        for bit, name in enumerate((
+            "partition", "zone_or_expander_or_keypad", "user", "expander", "lcd_keypad",
+            "output_or_expander", "timer", "card_reader", "telephone", "ram_error_number",
+            "data_bus", "callback", "telephone_relay", "tcp_ip_pair", "abax_io", "monitoring",
+        )):
+            with self.subTest(bit=bit):
+                meta = meanings.description_meta(401, False, 2, 1 << bit)
+                self.assertEqual(meta["short_fields"], [name])
+                self.assertIs(meta["catalog_match"], True)
+                self.assertEqual(meta["long_label"], catalog.CONTEXTS[2])
+        mismatch = meanings.description_meta(401, False, 0, 0)
+        self.assertIs(mismatch["catalog_match"], False)
+        self.assertEqual(mismatch["short_fields"], [])
+
     def test_domain_boundaries(self):
         self.assertEqual(set(get_args(server.Domain)), set(meanings.FUNCTIONS) | {"event"})
         self.assertEqual(set(get_args(server.Kind)), set(panel.DEVICES))
@@ -187,6 +202,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         with mock_query(AsyncMock(side_effect=[record(301), TimeoutError()])):
             result = await server.get_event(describe=True, explain=True)
             self.assertIsNone(result["description"])
+            self.assertIsNone(result["description_meta"])
             self.assertIn("zasilania", result["meaning"]["label"])
             self.assertEqual(result["previous"], "010203")
         with mock_query(AsyncMock(return_value=record(0, minutes=1440))):

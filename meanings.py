@@ -25,6 +25,25 @@ SPECIAL_USERS = {
 }
 
 
+# Appendix 3, least significant bit first (wire order MrIRoDnT gtwmkues).
+SHORT_FIELDS = (
+    "partition", "zone_or_expander_or_keypad", "user", "expander", "lcd_keypad",
+    "output_or_expander", "timer", "card_reader", "telephone", "ram_error_number",
+    "data_bus", "callback", "telephone_relay", "tcp_ip_pair", "abax_io", "monitoring",
+)
+
+
+def description_meta(code, restore, kind, mask):
+    expected = catalog.EVENTS.get((code, restore))
+    return {
+        "long_kind": kind,
+        "long_label": catalog.CONTEXTS.get(kind),
+        "catalog_match": None if expected is None else expected[0] == kind,
+        "short_mask": mask,
+        "short_fields": [name for bit, name in enumerate(SHORT_FIELDS) if mask & (1 << bit)],
+    }
+
+
 def event_code(code, restore):
     kind, title = catalog.EVENTS.get((code, restore), (None, None))
     return {"restore": restore, "label": title, "context_code": kind,

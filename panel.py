@@ -485,13 +485,13 @@ async def described_event(key, explain=False, short=False):
         async with query_session() as request:
             record = decode_event(await request(0x8C, 14, key), key, explain)
             if not record.get("end"):
-                record["description"] = await event_text(
+                record.update(await event_text(
                     record["code"], record["restore"], request, short
-                )
+                ))
     except (ValueError, OSError, LookupError, RuntimeError):
         if record is None or record.get("end"):
             raise
-        record["description"] = None
+        record.update(description=None, description_meta=None)
     return record
 
 
@@ -501,7 +501,9 @@ async def event_text(code, restore, request=None, short=False):
     data = await read(0x8F, 21 if short else 51, key)
     if data[:2] != key:
         raise ValueError("Wrong event description returned")
-    return data[5:].decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace").rstrip(" \0")
+    text = data[5:].decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace").rstrip(" \0")
+    meta = meanings.description_meta(code, restore, data[2], int.from_bytes(data[3:5], "big"))
+    return {"description": text, "description_meta": meta}
 
 
 SYSTEM_BITS = {
