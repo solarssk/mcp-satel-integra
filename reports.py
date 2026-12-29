@@ -202,17 +202,21 @@ def grade_enabled():
     return os.getenv("SATEL_GRADE_HISTORY") == "1"
 
 
-async def history(cursor, limit, scan_limit, filters, oldest_first, sources, window=None, resource=None, grade=False):
+def history_cursor(cursor, grade):
     if grade and not grade_enabled():
         raise ValueError("Grade history disabled")
+    domain = "grade" if grade else "standard"
     if cursor is None:
         cursor = "00ffff" if grade else "ffffff"
+    return panel.open_cursor(cursor, domain), domain
+
+
+async def history(cursor, limit, scan_limit, filters, oldest_first, sources, window=None, resource=None, grade=False):
+    cursor, domain = history_cursor(cursor, grade)
     if resource:
         bounded(resource[1], 1, 256)
     bounded(limit, 1, HISTORY_SIZE)
     bounded(scan_limit, 1, SCAN_SIZE)
-    domain = "grade" if grade else "standard"
-    cursor = panel.open_cursor(cursor, domain)
     key, seen, page = history_keys(cursor, grade)
     rows: list[dict] = []
     visited: list[bytes] = []
