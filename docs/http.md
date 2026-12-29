@@ -53,7 +53,7 @@ The [test client](../examples/check_http.py) runs inside the service, checks den
 
 ```text
 unauthenticated=401
-tools=27
+tools=28
 groups=32
 configured=false
 panel_writes=false

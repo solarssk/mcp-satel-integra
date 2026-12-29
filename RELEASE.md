@@ -29,10 +29,11 @@ candidate. Compatibility is limited to the hardware and operations actually test
 | --- | --- | --- |
 | Python and containers | Python 3.14; native linux/amd64 and linux/arm64; prior staging host smoke | Exact release candidate deployment verification |
 | ETHM integration | Plaintext and encrypted fixtures, wrong/missing keys, fragmented frames, failures and both transport modes through both native images | Confirm read-only plaintext interoperability and decoding on the intended isolated hardware; encrypted hardware is deferred |
-| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; all 27 read-only tools exercised end-to-end through both MCP transports and both ETHM modes; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
+| MCP | STDIO, authenticated Streamable HTTP, mocked gateway, rejected requests; all 28 read-only tools exercised end-to-end through both MCP transports and both ETHM modes; prior deployed gateway checks | Repeat deployed gateway and Cloudflare Access/Code Mode checks for the accepted index |
 | Simultaneous ETHM clients | Serialized queries within one process; two independent encrypted STDIO clients against a synthetic single-owner TCP peer, including Busy and recovery | Conservative single-owner operation; simultaneous physical clients are not supported until separately verified |
 | RTC and telemetry | Synthetic valid, invalid and undetermined readings; checked resource IDs | Verify supported basic clock status; separately verify optional temperature and power hardware before claiming compatibility |
 | Status and trouble history | Synthetic report groups, extended masks, historical block lengths and BCD values | Verify supported commands and read-only outcomes against known bench observations |
+| Account reads | Synthetic encrypted MCP tests and isolated plaintext framing tests | [Direct hardware observations](PROTOCOL.md#account-hardware-observations) cover E0, E2 and E3 replies and E1 denial. Encrypted hardware remains unverified. |
 | Configuration | Named report profiles, read-only by default | Installer programming is outside the release |
 
 See [GATEWAY.md](GATEWAY.md) and [PROTOCOL.md](PROTOCOL.md) for the staging

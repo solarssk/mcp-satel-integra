@@ -58,9 +58,9 @@ See [gateway verification](GATEWAY.md) for the offline test and staging checklis
 
 CI builds native Alpine-based amd64 and arm64 images, runs both MCP transports offline as UID
 10001 on a read-only filesystem and attaches CycloneDX reports with Trivy findings.
-The image smoke test checks all 27 read-only tools, report schema parity, historical
+The image smoke test checks all 28 read-only tools, report schema parity, historical
 trouble discovery, disabled panel/profile writes, and HTTP authorization/Host/Origin checks.
-Both native images also execute all 27 tools over plaintext and encrypted loopback-only synthetic
+Both native images also execute all 28 tools over plaintext and encrypted loopback-only synthetic
 ETHM peers through STDIO and authenticated HTTP, validating decoded results, local report
 filtering, transport parity and the exact read-request sequence.
 The base image is pinned to a multi-platform digest and tracked by Dependabot.

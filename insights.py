@@ -196,3 +196,34 @@ async def fault_report(parts, memory):
         current = await fault_scope(request, parts, False)
         saved = await fault_scope(request, parts, True) if memory else None
     return {"current": current, "memory": saved, "parts_read": parts, "sequential": True}
+
+
+PARTITION_CHECKS = (
+    "armed_partitions", "partitions_armed_mode_1", "partitions_armed_mode_2",
+    "partitions_armed_mode_3", "partitions_first_code_entered", "partition_entry_time",
+    "partition_exit_time_long", "partition_exit_time_short", "partitions_temporarily_blocked",
+    "partitions_guard_round_blocked", "partition_alarms", "partition_fire_alarms",
+    "partitions_with_violated_zones",
+)
+PARTITION_ACTIONS = {"arm_mode_0", "arm_mode_1", "arm_mode_2", "arm_mode_3", "disarm"}
+
+
+async def partition_preview(action, partitions):
+    """Compare intent with observations. Never authorize, encode or send a control command."""
+    if action not in PARTITION_ACTIONS or not 1 <= len(partitions) <= 32:
+        raise ValueError("Select an action and 1 to 32 partitions")
+    if any(type(number) is not int for number in partitions):
+        raise ValueError("Expected integer partition IDs")
+    check_numbers(partitions, 32)
+    async with panel.query_session() as request:
+        info = await reports.identity(request)
+        check_numbers(partitions, info["max_partitions"])
+        groups = await reports.read_groups(request, info, PARTITION_CHECKS)
+    rows = []
+    for number in partitions:
+        active = [name for name, group in groups.items() if number in group["active"]]
+        armed = "armed_partitions" in active
+        rows.append({"partition": number, "armed": armed, "indicators": active,
+                     "armed_bit_differs": armed != (action != "disarm")})
+    return {"action": action, "preview_only": True, "executed": False, "sequential": True,
+            "items": rows}

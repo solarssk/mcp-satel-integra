@@ -1,4 +1,4 @@
-<h1 align="center">27 read-only tools</h1>
+<h1 align="center">28 read-only tools</h1>
 
 <p align="center">
   🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="tools.pl.md">Polski</a>
@@ -14,7 +14,7 @@
 
 Ask in natural language. If your client shows a tool call, use these tables to check its name and arguments. `{}` means no required arguments. All IDs are fictional. Pick the **one** operation needed for your question.
 
-The first four tools are local. The rest need an [ETHM bench](setup.md#ethm) and compatible hardware. An additional `configure_profile` tool appears only when [local profile editing](setup.md#profiles) is enabled. It is separate from the 27.
+The first four tools are local. The rest need an [ETHM bench](setup.md#ethm) and compatible hardware. An additional `configure_profile` tool appears only when [local profile editing](setup.md#profiles) is enabled. It is separate from the 28.
 
 A zone is an input. A partition groups zones and belongs to an object. Access-control doors use separate IDs. For supported readings `explain=true` adds Polish `meaning` without another panel query. `get_device` returns a panel label. For a lookup without names choose `get_inventory` with its defaults.
 
@@ -44,6 +44,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
+| `preview_partition_control` | `{"action":"arm_mode_0","partitions":[1]}` | Read 13 indicators for each selected partition. Use `arm_mode_0` through `arm_mode_3` or `disarm`. No state change. `armed_bit_differs` ignores mode. |
 | `get_alarm_report` | `{"include_memory":true}` | Separate zone and partition IDs for current and stored indicators. Multiple indicators can refer to one ID. |
 | `get_fault_report` | `{"parts":[2, 3], "include_memory":true}` | Choose blocks 1–5. Read flags separately from SIM codes and numeric interference levels. |
 | `get_troubles` | `{"part":1, "memory":false, "explain":true}` | Read one current or stored block. The meaning depends on `part` and `memory`. Blocks 6–8 require compatible hardware. |
@@ -149,3 +150,5 @@ overlay and recreate the service to disable account access.
 A credential rejection (EF 01 or 05) blocks further authenticated reads in this process, including queued calls. Run a single worker without automatic restart. Verify the code, prefix and GUARDX permission before manually restarting the service. A new process clears this block.
 
 Encryption for `get_account` is a [server policy](../PROTOCOL.md#restricted-account-reads). A plaintext frame exposes the code on the network.
+
+A direct hardware test returned valid E0, E2 and E3 responses. E1 returned EF 02 for the requesting account even with Users editing enabled. See [the scope of the test](../PROTOCOL.md#account-hardware-observations).

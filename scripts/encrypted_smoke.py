@@ -76,6 +76,7 @@ CALLS = {
     "get_zone_map": {"numbers": [1]},
     "get_alarm_report": {"include_memory": True},
     "get_fault_report": {"parts": [2, 3], "include_memory": True},
+    "preview_partition_control": {"action": "disarm", "partitions": [1]},
 }
 PROFILE = {"group": "armed_partitions", "numbers": [1], "extended": False}
 EXPECTED = {
@@ -107,6 +108,7 @@ EXPECTED = {
     "get_zone_map": {"object_ids": [1], "object_details": []},
     "get_alarm_report": {"sequential": True},
     "get_fault_report": {"parts_read": [2, 3]},
+    "preview_partition_control": {"preview_only": True, "executed": False},
 }
 
 
@@ -384,6 +386,7 @@ async def main(mode):
         [b"\x7e", b"\xee\x05\x01", b"\xee\x10\x02"],
         [bytes([c]) for c in (126, 2, 3, 19, 20, 39, 43, 4, 5, 21, 22)],
         [bytes([c]) for c in (28, 29, 33, 34)],
+        [bytes([c]) for c in (126, 10, 42, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 37)],
         [bytes([9])], [bytes.fromhex("8c00ffff"), bytes.fromhex("8c010203")],
     ]
     if mode == "encrypted":

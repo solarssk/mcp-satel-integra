@@ -40,13 +40,13 @@ docker run --rm --network none --read-only -i \
   --entrypoint python mcp-satel-integra:local - < examples/first_read.py
 ```
 
-The [sample client](examples/first_read.py) starts the server with networking disabled. It should find **27 tools and 32 status groups**, then look up both meanings of event 401.
+The [sample client](examples/first_read.py) starts the server with networking disabled. It should find **28 tools and 32 status groups**, then look up both meanings of event 401.
 
 <details>
 <summary>Expected output with the original Polish labels</summary>
 
 ```text
-tools=27
+tools=28
 groups=32
 configured=false
 panel_writes=false
@@ -95,7 +95,7 @@ These IDs are fictional. [Read the sample answers](docs/recipes.md) to see how t
 ## 📚 Documentation
 
 - [Installation and troubleshooting](docs/setup.md) covers ETHM setup, profiles and connection errors.
-- [Tool reference](docs/tools.md) lists arguments for all 27 tools and explains 32 status groups.
+- [Tool reference](docs/tools.md) lists arguments for all 28 tools and explains 32 status groups.
 - [Reading reports](docs/recipes.md) covers alarms, history, measurements and comparisons.
 - [Private MCP gateway](docs/http.md) covers HTTP, tokens and connecting ChatGPT.
 

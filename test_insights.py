@@ -212,3 +212,36 @@ class InvestigationTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(ValueError):
                     await server.get_fault_report(parts)
             wire.assert_not_awaited()
+
+
+class PartitionPreviewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_status_reads(self):
+        commands = [10, 42, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 37]
+        replies = [mask(1, 2, size=4), mask(1, size=4)] + [bytes(4)] * 10 + [mask(32, size=4)]
+        for action in ("arm_mode_0", "arm_mode_1", "arm_mode_2", "arm_mode_3", "disarm"):
+            with self.subTest(action=action), session(model(), *replies) as wire:
+                preview = await server.preview_partition_control(action, [32, 1])
+                self.assertEqual(wire.await_args_list, [call(126, 14)] +
+                                 [call(cmd, 4, b"") for cmd in commands])
+                self.assertTrue(preview["preview_only"])
+                self.assertFalse(preview["executed"])
+                self.assertEqual(preview["items"], [
+                    {"partition": 32, "armed": False, "armed_bit_differs": action != "disarm",
+                     "indicators": ["partitions_with_violated_zones"]},
+                    {"partition": 1, "armed": True, "armed_bit_differs": action == "disarm",
+                     "indicators": ["armed_partitions", "partitions_armed_mode_1"]},
+                ])
+
+    async def test_reject_invalid_targets(self):
+        with session() as wire:
+            for ids in ([], [0], [33], [True], [1, 1], list(range(1, 34))):
+                with self.assertRaises(ValueError):
+                    await server.preview_partition_control("disarm", ids)
+            with self.assertRaises(ValueError):
+                await server.preview_partition_control("force_arm", [1])
+            wire.assert_not_awaited()
+        with session(model(0)) as wire, self.assertRaises(ValueError):
+            await server.preview_partition_control("arm_mode_0", [5])
+        wire.assert_awaited_once_with(126, 14)
+        with session(model(), TimeoutError()), self.assertRaises(server.ToolError):
+            await server.preview_partition_control("disarm", [1])

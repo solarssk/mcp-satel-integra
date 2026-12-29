@@ -35,7 +35,7 @@ def check(call):
         "get_inventory", "get_partition_settings", "get_event_history",
         "get_status_report", "get_diagnostics", "get_changed_reports", "search_catalog",
         "get_resource_report", "get_active_devices", "get_measurements", "get_status_delta",
-        "get_resource_history", "get_zone_map", "get_alarm_report", "get_fault_report",
+        "get_resource_history", "get_zone_map", "get_alarm_report", "get_fault_report", "preview_partition_control",
     }
     assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
     status = tools["get_status"]["inputSchema"]["properties"]["group"]["enum"]
@@ -122,7 +122,7 @@ def http(token, previous=None):
         root = Path(__file__).resolve().parents[1]
         example = (root / "examples/check_http.py").read_text(encoding="utf-8")
         output = run("docker", "exec", "-i", cid, "python", "-", data=example)
-        assert "unauthenticated=401" in output and "tools=27" in output
+        assert "unauthenticated=401" in output and "tools=28" in output
         for guide in ("docs/http.md", "docs/http.pl.md"):
             assert output in (root / guide).read_text(encoding="utf-8")
     finally:

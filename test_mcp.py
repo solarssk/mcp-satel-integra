@@ -285,7 +285,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             "get_inventory", "get_partition_settings", "get_event_history",
             "get_status_report", "get_diagnostics", "get_changed_reports", "search_catalog",
             "get_resource_report", "get_active_devices", "get_measurements", "get_status_delta",
-            "get_resource_history", "get_zone_map", "get_alarm_report", "get_fault_report",
+            "get_resource_history", "get_zone_map", "get_alarm_report", "get_fault_report", "preview_partition_control",
             "get_system_status", "get_temperature", "get_output_power",
         }
         self.assertEqual({tool["name"] for tool in tools}, expected)
@@ -347,6 +347,6 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             stdout=subprocess.PIPE, encoding="utf-8", timeout=30,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
-        self.assertIn("tools=27", demo.stdout)
+        self.assertIn("tools=28", demo.stdout)
         for path in ("README.md", "README.pl.md"):
             self.assertIn(demo.stdout.strip(), Path(path).read_text(encoding="utf-8"))
