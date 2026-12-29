@@ -150,3 +150,5 @@ jako UID 10001. Dla samych nazw wystarczy pusty plik. Aby wyłączyć dostęp,
 usuń nakładkę kont i odtwórz usługę.
 
 Odrzucenie kodu (EF 01 lub 05) zatrzymuje dalsze odczyty wymagające kodu w tym procesie, także te w kolejce. Użyj jednego procesu bez automatycznych restartów. Sprawdź kod, prefiks i uprawnienie GUARDX przed ręcznym restartem usługi. Nowy proces usuwa blokadę.
+
+Wymóg szyfrowania dla `get_account` wynika z [polityki serwera](../PROTOCOL.md#restricted-account-reads). Kod w ramce jawnej można odczytać z ruchu sieciowego.
