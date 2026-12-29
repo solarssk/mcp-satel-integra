@@ -90,6 +90,54 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
                 await control.execute("arm_mode_0", 1, True)
             wire.assert_not_awaited()
 
+    async def test_verified_alarm_alone_blocks_control(self):
+        for action in ("arm_mode_0", "disarm"):
+            async def reply(command, size, args=b"", armed=action == "disarm"):
+                if command == 126:
+                    return model()
+                if command == 238:
+                    return slot(19, 1, suffix=bytes([1]) + bytes(8))
+                active = command == 0x27 or (armed and command == 10)
+                return int(active).to_bytes(size, "little")
+
+            with session() as wire:
+                wire.side_effect = reply
+                result = await control.execute(action, 1, True)
+                self.assertEqual(result, {"sent": False, "result": "active_indicators"})
+                self.assertIn(0x27, [c.args[0] for c in wire.await_args_list])
+                self.approve.assert_not_called()
+
+    async def test_verified_alarm_read_failure_stops_before_prompt(self):
+        for error in (TimeoutError(), panel.PanelResultError(8)):
+            async def reply(command, size, args=b"", failure=error):
+                if command == 126:
+                    return model()
+                if command == 238:
+                    return slot(19, 1, suffix=bytes([1]) + bytes(8))
+                if command == 0x27:
+                    raise failure
+                return bytes(size)
+
+            with session() as wire, self.assertRaises(type(error)):
+                wire.side_effect = reply
+                await control.execute("arm_mode_0", 1, True)
+            self.approve.assert_not_called()
+            self.assertEqual(wire.await_args.args[0], 0x27)
+
+    async def test_ambiguous_reply_never_confirms(self):
+        for action, code in (("arm_mode_0", 0x08), ("arm_mode_0", 0x80), ("arm_mode_0", 0x05),
+                             ("arm_mode_0", 0x77), ("disarm", 0x11), ("disarm", 0x12)):
+            before, after = snapshot(), snapshot([control.ARMED])
+            if action == "disarm":
+                before, after = after, before
+            with self.subTest(action=action, code=code), session(panel.PanelResultError(code)) as wire, \
+                    patch.object(control, "observe", side_effect=[before, before, after]) as observe:
+                result = await control.execute(action, 1, True)
+                self.assertEqual(result, {"sent": True, "ef": f"{code:02X}", "result": "unknown",
+                                          "observation": "target_observed"})
+                self.assertEqual(observe.await_count, 3)
+                wire.assert_awaited_once()
+
     async def test_no_retry(self):
         for answer, after, expected, observation in (
             (TimeoutError(), [snapshot([control.ARMED])], "unknown", "target_observed"),
@@ -103,7 +151,7 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
                 result = await control.execute("arm_mode_0", 1, True)
                 self.assertEqual((result["result"], result["observation"]), (expected, observation))
                 wire.assert_awaited_once_with(128, 1, CODE + bytes([1, 0, 0, 0]))
-        for code in (1, 2, 5, 17, 18):
+        for code in (1, 2, 17, 18):
             with session(panel.PanelResultError(code)) as wire, patch.object(control, "observe", return_value=snapshot()):
                 result = await control.execute("arm_mode_0", 1, True)
                 self.assertEqual(result["result"], "refused")

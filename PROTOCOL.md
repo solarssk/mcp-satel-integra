@@ -311,7 +311,7 @@ or a guaranteed outcome. No code, approval token or write frame is produced.
 
 The [source-only operator client](docs/control.md) implements normal 80–84
 operations outside the MCP process and Docker image. It uses EE/19, 1A,
-the preview masks and 2B before approval, immediately before sending and
+the preview masks, 27 and 2B before approval, immediately before sending and
 for readback. The target uses one bit in a four-byte little-endian mask.
 No force, bypass command or exit-delay override is available.
 

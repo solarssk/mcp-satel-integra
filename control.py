@@ -16,7 +16,9 @@ import reports
 COMMANDS = {"arm_mode_0": 0x80, "arm_mode_1": 0x81, "arm_mode_2": 0x82,
             "arm_mode_3": 0x83, "disarm": 0x84}
 MODES = tuple(f"partitions_armed_mode_{i}" for i in range(1, 4))
-CHECKS = (*insights.PARTITION_CHECKS, "partition_warning_alarms")
+CHECKS = (*insights.PARTITION_CHECKS, "partitions_verified_alarms", "partition_warning_alarms")
+REFUSALS = {0x01, 0x02}
+ARM_REFUSALS = REFUSALS | {0x11, 0x12}
 ARMED = "armed_partitions"
 DELAY = {"partition_exit_time_long", "partition_exit_time_short"}
 
@@ -113,6 +115,7 @@ async def execute(action, number, allow_plaintext=False):
 
 async def send_once(action, number, original, address, allow_plaintext, expires, payload):
     result = {"sent": False, "result": "state_changed_or_expired"}
+    refusals = REFUSALS if action == "disarm" else ARM_REFUSALS
     try:
         async with panel.query_session() as request:
             current = await observe(request, number)
@@ -124,7 +127,7 @@ async def send_once(action, number, original, address, allow_plaintext, expires,
                 await request(COMMANDS[action], 1, payload)
             except panel.PanelResultError as reply:
                 result.update(sent=True, ef=f"{reply.code:02X}")
-                if reply.code not in (0, 255):
+                if reply.code in refusals:
                     result["result"] = "refused"
                     return result
     except (OSError, ValueError, RuntimeError):
@@ -134,7 +137,7 @@ async def send_once(action, number, original, address, allow_plaintext, expires,
         result["observation"] = await readback(number, action, original)
     except (OSError, ValueError, RuntimeError):
         result["observation"] = "unavailable"
-    if result["sent"] and result["observation"] == "target_observed":
+    if result.get("ef") in ("00", "FF") and result["observation"] == "target_observed":
         result["result"] = "confirmed"
     return result
 

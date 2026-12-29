@@ -36,7 +36,7 @@ opisuje polecenia.
 | `disarm` | 84 | Wyłączenie czuwania |
 
 Program sprawdza model, ustawienia strefy EE/19, tryb serwisowy, awarie
-i 14 masek stref. Zatrzymuje się m.in. przy niezgodnym stanie początkowym,
+i 15 masek stref, w tym alarmy zweryfikowane (0x27). Zatrzymuje się m.in. przy niezgodnym stanie początkowym,
 wymogu dwóch kodów, alarmie lub odliczaniu. Nie zmienia trybu czuwającej
 strefy. Przepisz potwierdzenie zawierające adres, port, tryb połączenia,
 akcję i strefę. Kod z ewentualnym prefiksem wpisz tylko w ukrytym polu.
@@ -46,7 +46,9 @@ może się jeszcze zmienić między ostatnim odczytem a wysłaniem polecenia.
 ## Wynik
 
 - `sent=false` oznacza zatrzymanie przed wysłaniem.
-- `refused` zawiera szesnastkowy kod EF. Program nie wymusza czuwania ani
+- `refused` oznacza EF 01 lub 02, a przy załączaniu także EF 11 lub 12.
+  Inne odpowiedzi poza EF 00 i FF wymagają odczytu kontrolnego. Wynik
+  pozostaje `unknown`, nawet jeśli strefa osiągnęła żądany stan. Program nie wymusza czuwania ani
   nie ponawia polecenia.
 - `confirmed` wymaga EF 00 lub FF i zgodnego odczytu stanu oraz trybu.
   Samo FF potwierdza odbiór. Tryb 0 program rozpoznaje po czuwaniu bez

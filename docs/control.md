@@ -36,7 +36,7 @@ defines these commands.
 | `disarm` | 84 | Disarm |
 
 The client checks the panel model, EE/19 partition data, service and trouble
-flags and 14 partition masks. It refuses incompatible initial states,
+flags and 15 partition masks, including verified alarms (27 hex). It refuses incompatible initial states,
 two-code operations and active alarm or countdown indications. It does not
 change modes on an armed partition. Type the displayed destination, transport,
 action and target exactly. Enter the panel code with any required prefix at the
@@ -46,7 +46,10 @@ after 60 seconds. A race remains between the last read and transmission.
 ## Results
 
 - `sent=false` means the client stopped before the write.
-- `refused` includes the EF result in hex. No automatic force arming or retry.
+- `refused` covers EF 01 and 02, plus EF 11 and 12 for arming only.
+  No automatic force arming or retry.
+- Other EF codes outside 00 and FF trigger readback and remain `unknown`
+  even if the requested state is later observed.
 - `confirmed` requires EF 00 or FF and observation of the requested state
   and mode. FF alone only acknowledges receipt. Mode 0 is inferred from
   armed status with all three alternate mode masks clear.
