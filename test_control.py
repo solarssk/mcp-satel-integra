@@ -7,10 +7,11 @@ import sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import unittest
-from unittest.mock import patch, AsyncMock
+from unittest.mock import patch, AsyncMock, call
 
 import control
 import panel
+from test_meanings import record
 from test_reports import model, module, session, slot
 
 ENV = dict(SATEL_MODE="isolated-plaintext", SATEL_HOST="127.0.0.1", SATEL_PORT="7094", SATEL_KEY_FILE="")
@@ -61,6 +62,37 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(control.main(), 0)
             check.assert_awaited_once_with("output", 2, False)
 
+    def test_event_cli(self):
+        with patch.object(sys, "argv", ["control.py", "events", "8", "--accept-cleartext"]), patch.object(
+                control, "recent_events", return_value={"result": "checked"}) as events, patch.object(
+                control, "execute") as execute:
+            self.assertEqual(control.main(), 0)
+            events.assert_awaited_once_with(8, True)
+            execute.assert_not_called()
+
+    def test_read_refusal(self):
+        with patch.object(sys, "argv", ["control.py", "events", "4"]), patch.object(
+                control, "recent_events", side_effect=panel.PanelResultError(2)), patch("builtins.print") as output:
+            self.assertEqual(control.main(), 2)
+            output.assert_called_once_with({"result": "read_failed", "ef": "02", "reason": "Brak uprawnień"})
+
+    def test_diagnosis(self):
+        for ef in ("01", "02", "11", "12"):
+            result = {"result": "refused", "ef": ef, "sent": True}
+            detail = control.diagnose("arm_mode_1", result)["diagnosis"]
+            self.assertEqual(detail["stage"], "panel")
+            self.assertNotIn("right_to_check", detail)
+            self.assertTrue(detail["reason"])
+        for action, right in (("zone_bypass", "bypass_zones"), ("output_off", "control_outputs")):
+            detail = control.diagnose(action, {"result": "refused", "ef": "02"})["diagnosis"]
+            self.assertEqual(detail["right_to_check"], right)
+        local = control.diagnose("disarm", {"result": "active_indicators", "sent": False})
+        self.assertEqual(local["diagnosis"]["stage"], "local")
+        unknown = control.diagnose("disarm", {"result": "unknown", "ef": "FF", "observation": "unconfirmed"})
+        self.assertEqual(unknown["diagnosis"]["stage"], "verification")
+        self.assertIn("Receipt only", unknown["diagnosis"]["hint"])
+        self.assertEqual(unknown["result"], "unknown")
+
     def test_guards(self):
         for state, action, reason in (
             (snapshot(service=True), "disarm", "service_or_trouble"),
@@ -93,6 +125,31 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.approve = self.enterContext(patch.object(control, "authorize", return_value=CODE))
         self.enterContext(patch("asyncio.sleep", AsyncMock()))
+
+    async def test_recent_events(self):
+        a = record(421, True, source=87)
+        b = record(454, False)[:8] + bytes.fromhex("020304010203")
+        end = bytes(11) + bytes.fromhex("020304")
+        with session(a, b, end) as wire:
+            page = await control.recent_events(3, True)
+            self.assertEqual([row["hint"] for row in page["items"]], ["access_denied", "arming_failed"])
+            self.assertEqual(page["scanned"], 2)
+            self.assertTrue(page["end"])
+            self.assertEqual(set(page["items"][0]), {
+                "code", "restore", "label", "hint", "year_mod_4", "month", "day", "time"})
+            self.assertEqual(wire.await_args_list, [
+                call(0x8C, 14, bytes.fromhex(k)) for k in ("ffffff", "010203", "020304")])
+        with session(record(454, True)) as wire:
+            page = await control.recent_events(1, True)
+            self.assertFalse(page["end"])
+            self.assertIsNone(page["items"][0]["hint"])
+            self.assertIsNone(page["items"][0]["label"])
+            wire.assert_awaited_once()
+        for limit, allowed in ((0, True), (17, True), (1, False)):
+            with session() as wire, self.assertRaises(ValueError):
+                await control.recent_events(limit, allowed)
+            wire.assert_not_awaited()
+        self.approve.assert_not_called()
 
     async def test_resource_check(self):
         for kind, function, expected in (

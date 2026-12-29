@@ -126,3 +126,28 @@ An earlier 86 without the bypass right also returned EF FF, but the bit
 never changed during verification. The result was `unknown` with observation
 `unconfirmed`. This alone cannot identify the cause. Check the actual state
 and permissions before any further action. Never resend based on FF alone.
+
+## Recent events and refusals
+
+Run `python control.py events 8` to read up to eight recent standard log
+records, newest first. The number is a limit (1–16), independent of any
+target. The same transport flags apply. No user code is requested. The
+client reads 8C only and omits sources, panel text and raw frames. Labels
+come from the local Polish catalog. Interpret the decimal event code
+together with `restore`. The year is modulo four. `end=False` means the
+end marker was not seen within the limit. Use MCP history for paging.
+
+Hints highlight access denial (421), failed or interrupted arming (454,
+988, 1003) and invalid-code events (83, 461). Missing hints are normal.
+The log covers the whole panel. Timing alone cannot link a record to a
+command. The client never reads events automatically after a write.
+
+| Result or diagnosis stage | Interpretation |
+|---|---|
+| `local` | No command sent. Review current indicators or target configuration. |
+| `panel` | EF 01 means unrecognized code, 02 means denied access. For arming only, 11 and 12 indicate refusal. The client never forces arming. |
+| `verification` | Outcome unknown. Inspect actual state before any further action. Even a matching state cannot resolve a lost acknowledgement. |
+| `read_failed` | An EF reply interrupted a read. Exit status 2. This does not establish a write refusal. |
+
+EF codes are hexadecimal. A hint about a right indicates what to inspect.
+The client does not infer a missing right from a log entry or from EF FF.
