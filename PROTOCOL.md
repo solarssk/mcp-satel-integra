@@ -247,6 +247,32 @@ anything. Set SATEL_EDIT_PROFILES=1 on a trusted instance to create profiles.
 After saving, restart without that setting to remove the editing tool.
 Resource selections are filters. They never restrict access to get_status.
 
+## Restricted account reads
+
+Use one dedicated instance per authorized operator. All holders of its MCP token
+share the same panel identity and selectors. See [setup and examples](docs/tools.md#account-reads).
+The server checks selectors before loading credentials or contacting the panel.
+EE label reads return only the selected number and untrusted text. EE type 2
+accepts slots 1–255 and discards the serial byte. Type 7 accepts 1–16.
+E0–E3 use the eight-byte packed decimal credential with trailing F padding.
+The optional prefix precedes the code. E0 requires GUARDX access. E1–E3
+verify the requested ID (1–248) against the response. No automatic retries.
+A verified EF 01 or 05 stops all E0–E3 reads in that process before the next
+queued call can send a code. EE labels remain independent. Only a fresh
+process clears the guard. Use one process per operator and disable automatic
+restarts. Check the code, prefix and GUARDX permissions before restarting.
+
+| View | Payload after command | Returned data |
+|---|---|---|
+| self (E0) | 29 bytes | Profile without the two telephone-code or service bytes and without code status flags |
+| user (E1) | 28 bytes | Profile with temporary time only for a schedule user |
+| users (E2) | 61 bytes | Two 240-bit sets for existing and editable ordinary users |
+| locks (E3) | 9 bytes | Set positions 1–64. Device mapping is unverified |
+
+Profiles expose partitions, type, raw time, name, 24 rights and the isolation,
+simple-user and master flags. Object indices 0–7 are reported as 1–8.
+A service profile has no object. A reported right does not enable a write tool.
+
 ## Configuration roadmap
 
 | Area | Documented capability | Implementation gate |
@@ -309,8 +335,8 @@ This table compares the server with the [SATEL integration description dated 202
 | 7F, pp. 5–6 | Five, six or seven bytes of pending indications | A new connection can return many set bits. Use two explicit status snapshots for actual differences. Automatic notification configuration changes module behavior and is excluded. |
 | 8C, p. 12 | Standard and opt-in Grade 2/3 history | Grade starts at 00ffff and ends on a zero first byte regardless of Z. Require E on nonempty slots. Verify echo before testing end. Both walks reject the opposite marker. Raw actor revision and object bits are not returned as general identifiers. |
 | 8F, p. 13 | With `describe=true`, select `text_format="short"` (16 bytes) or default long (46 bytes) | After echo validation, both formats return description_meta. On lookup failure both description fields are null and the event is retained. |
-| EE, pp. 19–20 | Types 0, 1, 3–6 and 15–19 | Types 2 and 7 expose user and telephone labels. They remain outside general discovery. Timer labels do not give schedules. Output duration does not give the time remaining. |
-| E0–E3 and E8, pp. 14–18 | No account queries | Self information, users, permissions, locks and credential-related records require separate access controls. Do not mix them into anonymous inventory. |
+| EE, pp. 19–20 | Types 0, 1, 3–6 and 15–19 | Restricted get_account reads types 2 and 7 by individual slot. General discovery excludes them. Timer labels do not give schedules. Output duration does not give the time remaining. |
+| E0–E3 and E8, pp. 14–18 | Restricted get_account reads E0–E3 only | E8 remains excluded. Account views require encrypted mode and explicit authorization. Do not mix them into anonymous inventory. |
 | 80–8B, 8D–8E, 90–91, A0–A3, E4–EA | No control or programming tools | These include state changes and credential management. E8 mixes reads and writes. No arbitrary command passthrough is provided. |
 
 ### Incomplete inventory pages

@@ -184,14 +184,31 @@ def request(method, params=None, number=None):
     return value
 
 
-async def exercise(call):
+ACCOUNT_ARGS = [
+    {"view": "self"}, {"view": "user", "number": 1}, {"view": "users", "number": 1},
+    {"view": "locks", "number": 1}, {"view": "user_label", "number": 1},
+    {"view": "telephone_label", "number": 1},
+]
+FIXTURE_CODE = bytes.fromhex("1234ffffffffffff")
+ACCOUNT_RESPONSES = {
+    bytes([224]) + FIXTURE_CODE: bytes.fromhex("e0 01 9876") + bytes(9) + b"Fixture".ljust(16) + bytes(1),
+    bytes([225]) + FIXTURE_CODE + bytes([1]): bytes([225, 1]) + bytes(10) + b"Fixture".ljust(16) + bytes(1),
+    bytes([226]) + FIXTURE_CODE + bytes([1]): bytes([226, 1, 1]) + bytes(59),
+    bytes([227]) + FIXTURE_CODE + bytes([1]): bytes([227, 1, 1]) + bytes(7),
+    bytes([238, 2, 1]): bytes([238, 2, 1, 0]) + b"Fixture".ljust(16) + bytes([128]),
+    bytes([238, 7, 1]): bytes([238, 7, 1, 0]) + b"Fixture".ljust(16),
+}
+
+
+async def exercise(call, restricted):
     result = await call(request("initialize", INIT, 1))
     assert "serverInfo" in result["result"]
     await call(request("notifications/initialized"))
     result = await call(request("tools/list", {}, 2))
     tools = result["result"]["tools"]
-    assert len(tools) == len(CALLS)
-    assert {tool["name"] for tool in tools} == set(CALLS)
+    expected = set(CALLS) | ({"get_account"} if restricted else set())
+    assert len(tools) == len(expected)
+    assert {tool["name"] for tool in tools} == expected
     assert all(tool["annotations"]["readOnlyHint"] for tool in tools)
     payloads = {}
     for number, (name, arguments) in enumerate(CALLS.items(), 3):
@@ -237,6 +254,15 @@ async def exercise(call):
     assert payloads[101]["log"] == "grade_2_3" and payloads[101]["matched"] == 1 and payloads[101]["end"]
     # Each transport launches a separate process with its own cursor key.
     assert payloads["get_event"].pop("previous").startswith("030201:")
+    if restricted:
+        for index, args in enumerate(ACCOUNT_ARGS, 110):
+            reply = await call(request("tools/call", {"name": "get_account", "arguments": args}, index))
+            result = reply["result"]
+            assert not result.get("isError") and "9876" not in json.dumps(result)
+            payloads[index] = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+        assert payloads[110]["name"] == payloads[111]["name"] == "Fixture"
+        assert payloads[112]["existing"] == payloads[113]["lock_bits"] == [1]
+        assert payloads[114]["name"] == payloads[115]["name"] == "Fixture"
     return payloads
 
 
@@ -266,7 +292,7 @@ async def stdio(env):
         return reply
 
     try:
-        return await exercise(call)
+        return await exercise(call, env["SATEL_MODE"] == "encrypted")
     finally:
         await stop(process)
 
@@ -305,7 +331,7 @@ async def http(env, token_file):
                 assert reply["id"] == value["id"]
                 return reply
 
-            return await exercise(call)
+            return await exercise(call, env["SATEL_MODE"] == "encrypted")
     finally:
         await stop(process)
 
@@ -333,6 +359,11 @@ async def main(mode):
             }
             if mode == "encrypted":
                 env["SATEL_KEY_FILE"] = "/run/ethm-key"
+                RESPONSES.update(ACCOUNT_RESPONSES)
+                fixture = directory / "code"
+                fixture.write_bytes(b"1234")
+                env["SATEL_ACCOUNT_CODE_FILE"] = str(fixture)
+                env["SATEL_ACCOUNT_READS"] = "self,user:1,users:1,locks:1,user_label:1,telephone_label:1"
             else:
                 env.pop("SATEL_KEY_FILE", None)
             first = await stdio(env)
@@ -354,11 +385,14 @@ async def main(mode):
         [bytes([c]) for c in (126, 2, 3, 19, 20, 39, 43, 4, 5, 21, 22)],
         [bytes([c]) for c in (28, 29, 33, 34)],
         [bytes([9])], [bytes.fromhex("8c00ffff"), bytes.fromhex("8c010203")],
-    ] * 2
+    ]
+    if mode == "encrypted":
+        expected_sessions.extend([key] for key in ACCOUNT_RESPONSES)
+    expected_sessions *= 2
     expected_requests = [request for session in expected_sessions for request in session]
     assert peer.requests == expected_requests, "Unexpected ETHM request sequence"
     assert peer.sessions == expected_sessions, "Unexpected ETHM session grouping"
-    print(f"{mode} image smoke passed: {len(CALLS)} tools per transport, "
+    print(f"{mode} image smoke passed: {len(CALLS) + int(mode == 'encrypted')} tools per transport, "
           f"{len(peer.requests)} synthetic read exchanges over {len(peer.sessions)} sessions.")
 
 

@@ -302,7 +302,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(path=path):
                 rows = [
                     line.split(" | ") for line in Path(path).read_text(encoding="utf-8").splitlines()
-                    if line.startswith("| `")
+                    if line.startswith("| `") and '{"view":' not in line
                 ]
                 examples = {}
                 groups = set()
