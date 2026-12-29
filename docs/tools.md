@@ -147,3 +147,5 @@ recreating the dedicated service. The overlay mounts `./secrets/account_code`
 overlay and recreate the service to disable account access.
 
 A credential rejection (EF 01 or 05) blocks further authenticated reads in this process, including queued calls. Run a single worker without automatic restart. Verify the code, prefix and GUARDX permission before manually restarting the service. A new process clears this block.
+
+Encryption for `get_account` is a [server policy](../PROTOCOL.md#restricted-account-reads). A plaintext frame exposes the code on the network.

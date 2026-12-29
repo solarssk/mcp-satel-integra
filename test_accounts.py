@@ -146,3 +146,57 @@ class Accounts(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["lock_bits"], [1, 64])
         with mock_query(AsyncMock(return_value=bytes(9))), self.assertRaises(ValueError):
             await server.get_account("locks", 1)
+
+
+class PlaintextFramingTests(unittest.IsolatedAsyncioTestCase):
+    """Test the wire layer on loopback. Keep the MCP account gate intact."""
+
+    async def test_plaintext_account_frames(self):
+        # Fixed synthetic frames, including a final EF 01 for E0.
+        requests = [bytes.fromhex(value) for value in (
+            "fefee01234ffffffffffff9d40fe0d", "fefee11234ffffffffffff01c43cfe0d",
+            "fefee21234ffffffffffff01c230fe0d", "fefee31234ffffffffffff01c028fe0d",
+        )]
+        replies = iter((
+            bytes.fromhex("fefee00198760000000000000000004669787475726520202020202020202000e02ffe0d"),
+            bytes.fromhex("fefee101000000000000000000004669787475726520202020202020202000a8eafe0d"),
+            bytes.fromhex("fefee20101") + bytes(59) + bytes.fromhex("1062fe0d"),
+            bytes.fromhex("fefee30101000000000000009e07fe0d"),
+            bytes.fromhex("fefeef014eabfe0d"),
+        ))
+        received = []
+
+        async def respond(reader, writer):
+            try:
+                received.append(await reader.readuntil(bytes.fromhex("fe0d")))
+                writer.write(next(replies))
+                await writer.drain()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        listener = await asyncio.start_server(respond, "127.0.0.1", 0)
+        env = dict(SATEL_MODE="isolated-plaintext", SATEL_HOST="127.0.0.1",
+                   SATEL_PORT=str(listener.sockets[0].getsockname()[1]),
+                   SATEL_KEY_FILE="", SATEL_ACCOUNT_READS="self", SATEL_ACCOUNT_CODE_FILE="fixture")
+        guard = accounts.AccountGuard()
+        with patch.dict(os.environ, env), \
+                patch("accounts.Path.read_bytes", return_value=b"1234"):
+            async with listener:
+                self.assertFalse(accounts.enabled())
+                with self.assertRaisesRegex(ValueError, "not enabled"):
+                    await server.get_account("self")
+                self.assertEqual(received, [])
+                own = accounts.profile(await guard.query(0xE0, 29), True)
+                self.assertEqual(own["number"], 1)
+                self.assertNotIn("9876", json.dumps(own))
+                suffix = bytes([own["number"]])
+                for cmd, size in ((0xE1, 28), (0xE2, 61), (0xE3, 9)):
+                    reply = await guard.query(cmd, size, suffix)
+                    self.assertEqual((len(reply), reply[0]), (size, own["number"]))
+                self.assertEqual(received, requests)
+                with self.assertRaisesRegex(ValueError, "Credential rejected"):
+                    await guard.query(0xE0, 29)
+                with self.assertRaisesRegex(ValueError, "reads stopped"):
+                    await guard.query(0xE1, 28, suffix)
+                self.assertEqual(received, [*requests, requests[0]])

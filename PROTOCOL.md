@@ -249,6 +249,19 @@ Resource selections are filters. They never restrict access to get_status.
 
 ## Restricted account reads
 
+Encrypted ETHM is an application requirement for `get_account`. The
+[SATEL module manual](https://www.satel.eu/en/download/instrukcje/ethm1_plus_en_76066256.pdf#page=16)
+describes integration encryption as a module option. The
+[2023 integration protocol](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf#page=14)
+specifies a code for E0–E3 and GUARDX permission for E0. Pages 14–15 do
+not specify a separate encryption prerequisite for those four requests.
+
+The loopback test exercises the four frames with synthetic data below the
+MCP layer. It cannot establish acceptance by any particular firmware.
+Without encryption, the packed decimal code is readable on the network
+and E0 can also expose telephone code bytes before local redaction.
+Never disable existing encryption for a test.
+
 Use one dedicated instance per authorized operator. All holders of its MCP token
 share the same panel identity and selectors. See [setup and examples](docs/tools.md#account-reads).
 The server checks selectors before loading credentials or contacting the panel.
