@@ -137,6 +137,8 @@ Dla maksymalnie czterech znanych punktów możesz wybrać `separate=true` w `get
 
 `get_measurements` przyjmuje do czterech znanych punktów pomiarowych łącznie, na przykład `{"zones":[6],"outputs":[3,5]}`. Temperatura jest podawana w °C, moc w W. Wartość `null` liczy się jako nieokreślona. Zero jest prawidłowym pomiarem. W trybie domyślnym brak odpowiedzi przerywa cały odczyt. Nie szukaj czujników temperatury, odpytując kolejne wejścia.
 
+Jeden czujnik ATD-100 lub ATD-200 może zajmować dwie pozycje z różnymi progami. Dwa identyczne odczyty nie potwierdzają liczby urządzeń. Parametry T1 i T2 wyjścia termostatycznego to nastawy, odrębne od bieżącego pomiaru temperatury.
+
 ## Jak znaleźć zdarzenie
 
 Przykładowe argumenty `get_event_history` do wyszukania zdarzeń o kodzie 401 w wariancie R=1.

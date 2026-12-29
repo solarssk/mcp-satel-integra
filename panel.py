@@ -264,15 +264,15 @@ def bits(data):
     return [i + 1 for i in range(len(data) * 8) if data[i // 8] & (1 << (i % 8))]
 
 
-# Type code -> physical resource limits (zones/outputs, partitions).
+# Type code -> programmable limits (zones/outputs, partitions, objects).
 LIMITS = {
-    0: (24, 4), 1: (32, 16), 2: (64, 32), 3: (128, 32), 4: (128, 32),
-    66: (64, 32), 67: (128, 32), 72: (256, 32), 132: (128, 32),
+    0: (24, 4, 1), 1: (32, 16, 4), 2: (64, 32, 8), 3: (128, 32, 8), 4: (128, 32, 8),
+    66: (64, 32, 8), 67: (128, 32, 8), 72: (256, 32, 8), 132: (128, 32, 8),
 }
 
 
 def decode_inventory(data):
-    width, partitions = LIMITS.get(data[0], (None, None))
+    width, partitions, objects = LIMITS.get(data[0], (None, None, None))
     return {
         "model_code": data[0],
         "firmware": data[1:4].decode("ascii"),
@@ -282,6 +282,7 @@ def decode_inventory(data):
         "max_zones": width,
         "max_outputs": width,
         "max_partitions": partitions,
+        "max_objects": objects,
     }
 
 
@@ -346,10 +347,10 @@ async def status(group, extended=False):
     return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
 
 
-def device_details(kind, data):
+def device_details(kind, data, max_objects):
     if kind == "output":
         return {"duration_seconds": int.from_bytes(data[19:], "big") / 10}
-    field, limit = ("partition", 32) if kind == "zone" else ("object", 8)
+    field, limit = ("partition", 32) if kind == "zone" else ("object", max_objects)
     if not 1 <= data[19] <= limit:
         raise ValueError("Invalid resource assignment")
     return {field: data[19]}
@@ -365,18 +366,26 @@ async def device(kind, number, details=False):
     # EE bus IDs above 128 are not extended zone/output numbers.
     read = extended_query if number > 128 and kind not in DEVICE_MIN else query
     key = bytes([code, number % 256])
+    if kind in ("partition", "object"):
+        async with query_session() as request:
+            info = decode_inventory(await request(0x7E, 14))
+            maximum = info["max_objects" if kind == "object" else "max_partitions"]
+            if maximum is None or number > maximum:
+                raise ValueError("Selection exceeds known panel capacity")
+            data = await request(0xEE, size, key)
+            return decode_device(kind, number, key, data, details, info["max_objects"])
     data = await read(0xEE, size, key)
     return decode_device(kind, number, key, data, details)
 
 
-def decode_device(kind, number, key, data, details):
+def decode_device(kind, number, key, data, details, max_objects=8):
     if data[:2] != key:
         raise ValueError("Wrong device returned")
     return {
         "kind": kind,
         "number": number,
         "function": data[2],
-        **(device_details(kind, data) if details else {}),
+        **(device_details(kind, data, max_objects) if details else {}),
         "name": data[3:19]
         .decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace")
         .rstrip(" \0"),

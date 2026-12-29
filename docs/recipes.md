@@ -95,6 +95,8 @@ Read `get_system_status`. `troubles` is the current flag. `troubles_memory` desc
 
 ## Measurements
 
+One ATD-100 or ATD-200 detector can occupy two zone positions with distinct thresholds. Identical readings do not establish the number of physical detectors. Thermostat T1 and T2 are configured targets rather than live temperatures.
+
 Skip temperature calls on installations without temperature sensors. Discovery lists server features. It cannot prove a particular zone measures temperature. Never probe a range of zones.
 
 > Read only the known power meter on output 3. If its value is unknown, say so.

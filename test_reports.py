@@ -399,3 +399,34 @@ class ReadCoverageTests(unittest.IsolatedAsyncioTestCase):
             event = await server.get_event(describe=True, text_format="short")
             self.assertIsNone(event["description"])
             self.assertEqual(event["previous"], "010203")
+
+
+class ObjectLimitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_boundaries(self):
+        for code, maximum in [(0, 1), (1, 4), (2, 8), (3, 8), (4, 8), (132, 8)]:
+            with session(model(code), slot(15, maximum)) as wire:
+                page = await server.get_inventory("object", start=maximum, limit=8)
+                self.assertIsNone(page["next_start"])
+                self.assertEqual(page["last_allowed"], maximum)
+                self.assertEqual(wire.await_count, 2)
+            with session(model(code), slot(15, maximum)):
+                self.assertEqual((await server.get_device("object", maximum))["number"], maximum)
+        for code in (0, 1, 255):
+            with session(model(code)) as wire, self.assertRaises(ValueError):
+                await server.get_inventory("object", numbers=[5])
+            wire.assert_awaited_once_with(0x7E, 14)
+            with session(model(code)) as wire, self.assertRaises(ValueError):
+                await server.get_device("object", 5)
+            wire.assert_awaited_once_with(0x7E, 14)
+
+    async def test_reject_impossible_parent_before_followup(self):
+        wrong = slot(16, 1, suffix=b"\x02")
+        with session(model(0), wrong), self.assertRaisesRegex(ValueError, "assignment"):
+            await server.get_device("partition", 1, details=True)
+        with session(model(0), wrong), self.assertRaisesRegex(ValueError, "assignment"):
+            await server.get_inventory("partition", limit=1, details=True)
+        with session(model(0), slot(18, 1, suffix=b"\x02" + bytes(4))), self.assertRaisesRegex(ValueError, "assignment"):
+            await server.get_partition_settings(1)
+        with session(model(0), slot(5, 1, suffix=b"\x01"), wrong) as wire, self.assertRaisesRegex(ValueError, "assignment"):
+            await server.get_zone_map([1], include_names=True)
+        self.assertEqual(wire.await_count, 3)

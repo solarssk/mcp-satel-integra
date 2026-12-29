@@ -33,7 +33,7 @@ async def resource_report(kind, numbers, labels, details):
         groups = await reports.read_groups(request, info, keys)
         rows = []
         for number in numbers:
-            row = await reports.slot(request, kind, number, details, labels)
+            row = await reports.slot(request, kind, number, details, labels, info["max_objects"])
             row["current"] = indicators(groups, number, False)
             row["memory"] = indicators(groups, number, True)
             rows.append(row)
@@ -57,7 +57,7 @@ async def active_devices(group, start, limit, labels, details):
                 # Status 18/19 addresses access-control doors. EE has no matching resource type.
                 items.append({"kind": kind, "number": number})
             else:
-                items.append(await reports.slot(request, kind, number, details, labels))
+                items.append(await reports.slot(request, kind, number, details, labels, info["max_objects"]))
     return {"group": group, "label": label, "kind": kind, "memory": group in HISTORY,
             "total_active": len(active), "items": items, "sequential": True,
             "next_start": selected[limit] if len(selected) > limit else None}
@@ -131,7 +131,8 @@ async def zone_map(numbers, labels):
         zones = [await reports.slot(request, "zone", n, True, labels) for n in numbers]
         partition_ids = sorted({zone["partition"] for zone in zones})
         check_numbers(partition_ids, info["max_partitions"])
-        partitions = [await reports.slot(request, "partition", n, True, labels) for n in partition_ids]
+        partitions = [await reports.slot(request, "partition", n, True, labels, info["max_objects"])
+                      for n in partition_ids]
         object_ids = sorted({item["object"] for item in partitions})
         objects = [await reports.slot(request, "object", n, False, True) for n in object_ids] if labels else []
     owners = {item["number"]: item["object"] for item in partitions}

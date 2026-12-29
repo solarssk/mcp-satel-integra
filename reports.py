@@ -10,7 +10,7 @@ import panel
 PAGE_SIZE = 8
 HISTORY_SIZE = 16
 SCAN_SIZE = 32
-LIMITS = {"zone": "max_zones", "output": "max_outputs", "partition": "max_partitions"}
+LIMITS = {"zone": "max_zones", "output": "max_outputs", "partition": "max_partitions", "object": "max_objects"}
 OPTIONS = (
     "two_codes_to_arm", "two_codes_to_disarm", "timer_priority",
     "two_codes_on_two_devices", "alarm_verification", "allow_shorter_exit",
@@ -32,11 +32,11 @@ async def identity(request):
     return info
 
 
-async def slot(request, kind, number, details, labels):
+async def slot(request, kind, number, details, labels, max_objects=8):
     code, size = panel.DETAILS[kind] if details else (panel.DEVICES[kind][0], 19)
     key = bytes([code, number % 256])
     data = await request(0xEE, size, key)
-    item = panel.decode_device(kind, number, key, data, details)
+    item = panel.decode_device(kind, number, key, data, details, max_objects)
     if not labels:
         del item["name"]
     return {**item, "meaning": meanings.device(item)}
@@ -60,8 +60,11 @@ def validate_selection(kind, start, limit, details, numbers):
 async def inventory(kind, start, limit, details, labels, numbers):
     low, high, first = validate_selection(kind, start, limit, details, numbers)
     async with panel.query_session() as request:
+        max_objects = 8
         if kind in LIMITS:
-            high = (await identity(request))[LIMITS[kind]]
+            info = await identity(request)
+            high = info[LIMITS[kind]]
+            max_objects = info["max_objects"]
         ids = numbers if numbers is not None else list(range(first, min(first + limit, high + 1)))
         if not ids or max(ids) > high:
             raise ValueError("Selection exceeds panel capacity")
@@ -71,7 +74,7 @@ async def inventory(kind, start, limit, details, labels, numbers):
         errors = []
         for n in ids:
             try:
-                rows.append(await slot(request, kind, n, details, labels))
+                rows.append(await slot(request, kind, n, details, labels, max_objects))
             except panel.PanelResultError as exc:
                 # EF 08 is a generic failure. It does not prove a vacant address.
                 if exc.code != 8:
@@ -105,7 +108,7 @@ async def partition_settings(number, dependencies, labels):
         info = await identity(request)
         bounded(number, 1, info["max_partitions"])
         data = await request(0xEE, 28 if dependencies else 24, key)
-    item = panel.decode_device("partition", number, key, data, True)
+    item = panel.decode_device("partition", number, key, data, True, info["max_objects"])
     if not labels:
         del item["name"]
     result = {**item, **partition_options(data), "meaning": meanings.device(item)}
