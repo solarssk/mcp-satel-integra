@@ -11,7 +11,7 @@
   <a href="https://github.com/solarssk/mcp-satel-integra/issues?q=is%3Aissue%20is%3Aopen"><strong>Otwarte zgłoszenia</strong></a>
 </p>
 
-Pierwsza wersja obejmuje 27 narzędzi do odczytu. Zakładamy jednego klienta ETHM-1 Plus na odizolowanym stanowisku z już działającą integracją bez szyfrowania. Zachowaj istniejące szyfrowanie. Sterowanie czuwaniem, zarządzanie użytkownikami i programowanie centrali pozostają poza zakresem wydania.
+Pierwsza wersja obejmuje 28 narzędzi do odczytu. Zakładamy jednego klienta ETHM-1 Plus na odizolowanym stanowisku z już działającą integracją bez szyfrowania. Zachowaj istniejące szyfrowanie. Sterowanie czuwaniem, zarządzanie użytkownikami i programowanie centrali pozostają poza zakresem wydania.
 
 ## Przed publikacją
 

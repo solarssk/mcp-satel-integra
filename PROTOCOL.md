@@ -286,6 +286,29 @@ Profiles expose partitions, type, raw time, name, 24 rights and the isolation,
 simple-user and master flags. Object indices 0–7 are reported as 1–8.
 A service profile has no object. A reported right does not enable a write tool.
 
+### Account hardware observations
+
+A direct plaintext ETHM protocol check returned EF 01 for E0 before GUARDX
+permission was granted. E0 succeeded with that permission. E2 and E3 each
+succeeded on separate connections before E0 in the same test sequence.
+This does not establish whether either command requires GUARDX.
+
+E1 returned EF 02 (access denied) for the requesting account both before and
+after granting Users editing. E0 confirmed the changed permission. E1 access
+to a subordinate account remains unverified. Do not infer a general access
+rule from the E2 editable set. These checks do not qualify encrypted hardware,
+the MCP account tool or any specific release image.
+
+## Partition control preview
+
+`preview_partition_control` takes explicit, unique partition IDs. It checks
+model capacity with 7E, then reads 0A, 2A, 0B–14 and 25 in one session.
+The result lists active indicators only for the requested partitions.
+`armed_bit_differs` compares 0A with the requested armed state. It cannot
+detect a requested mode change on an already armed partition. A valid slot
+may be unused. Sequential readings do not establish readiness, permission
+or a guaranteed outcome. No code, approval token or write frame is produced.
+
 ## Configuration roadmap
 
 | Area | Documented capability | Implementation gate |

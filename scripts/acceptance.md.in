@@ -30,7 +30,7 @@ Once the service is ready, run the built-in HTTP check.
 docker compose -f compose.yaml -f compose.release.yaml exec -T satel python - < examples/check_http.py
 ```
 
-- [ ] Confirm the running image matches the pinned revision and digest. Require `unauthenticated=401`, `tools=27`, `groups=32`, `configured=false`, `panel_writes=false` and `profile_edit=false`. Stop on any mismatch.
+- [ ] Confirm the running image matches the pinned revision and digest. Require `unauthenticated=401`, `tools=28`, `groups=32`, `configured=false`, `panel_writes=false` and `profile_edit=false`. Stop on any mismatch.
 - [ ] Verify [gateway access](@SOURCE@/GATEWAY.md#staging-acceptance), including standard MCP, Code Mode and denied identities.
 - [ ] Verify [rotation and rollback](@SOURCE@/GATEWAY.md#staging-rotation-and-rollback). Confirm the old token fails and restore this exact candidate before the bench test.
 

@@ -53,7 +53,7 @@ docker compose -f compose.yaml exec -T satel python - < examples/check_http.py
 
 ```text
 unauthenticated=401
-tools=27
+tools=28
 groups=32
 configured=false
 panel_writes=false

@@ -15,7 +15,7 @@ Use SATEL INTEGRA from an MCP client over STDIO or authenticated Streamable HTTP
 
 ### ✨ Added
 
-- **27 read-only tools** covering 32 status groups, panel information, assignments, partition settings, active devices, alarm indications, trouble blocks and event history. Compare two samples with an explicit baseline.
+- **28 read-only tools** covering 32 status groups, panel information, assignments, partition settings, active devices, alarm indications, trouble blocks and event history. Compare two samples with an explicit baseline.
 - **Polish explanations** for codes and supported readings, including event variants. Search the local dictionary without a panel.
 - **Reports** with bounded inventory and history pages, filters for local time and resource, current and stored indicators, and optional measurements on compatible devices.
 - **Client examples** for Codex, Claude Desktop, VS Code and Copilot. The [gateway guide](docs/http.md) covers ChatGPT, private routing and token rotation. Local report profiles are shared and read-only by default.

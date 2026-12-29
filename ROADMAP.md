@@ -11,7 +11,7 @@
   <a href="https://github.com/solarssk/mcp-satel-integra/issues?q=is%3Aissue%20is%3Aopen"><strong>Open issues</strong></a>
 </p>
 
-The first release targets one ETHM-1 Plus integration client on an isolated test network with existing plaintext integration. Keep encryption enabled wherever it is already in use. The server exposes 27 read-only tools by default. A separate encrypted instance can opt into account reads. Arming, disarming, user management and installer programming are outside this release.
+The first release targets one ETHM-1 Plus integration client on an isolated test network with existing plaintext integration. Keep encryption enabled wherever it is already in use. The server exposes 28 read-only tools by default. A separate encrypted instance can opt into account reads. Arming, disarming, user management and installer programming are outside this release.
 
 ## Before publishing
 

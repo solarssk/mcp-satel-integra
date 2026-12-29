@@ -1,4 +1,4 @@
-<h1 align="center">27 narzędzi do odczytu</h1>
+<h1 align="center">28 narzędzi do odczytu</h1>
 
 <p align="center">
   🇬🇧 <a href="tools.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
@@ -46,6 +46,7 @@ W `panel_info` pole `max_partitions` określa limit stref, a `max_objects` limit
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
+| `preview_partition_control` | `{"action":"arm_mode_0","partitions":[1]}` | Sprawdź 13 wskaźników dla wybranych stref. Dostępne akcje to `arm_mode_0` do `arm_mode_3` oraz `disarm`. Podgląd nie zmienia stanu centrali. Pole `armed_bit_differs` pomija tryb czuwania. |
 | `get_alarm_report` | `{"include_memory":true}` | Osobno dla wejść i stref, obecnie oraz w pamięci. Jeden numer może pojawić się w paru grupach. |
 | `get_fault_report` | `{"parts":[2, 3], "include_memory":true}` | Wybierz bloki 1–5. Zestawienie rozdziela flagi, kody SIM i liczbowe poziomy zakłóceń. |
 | `get_troubles` | `{"part":1, "memory":false, "explain":true}` | Zakres zależy od numeru bloku i opcji `memory`. Bloki 6–8 wymagają zgodnego sprzętu. |
@@ -152,3 +153,5 @@ usuń nakładkę kont i odtwórz usługę.
 Odrzucenie kodu (EF 01 lub 05) zatrzymuje dalsze odczyty wymagające kodu w tym procesie, także te w kolejce. Użyj jednego procesu bez automatycznych restartów. Sprawdź kod, prefiks i uprawnienie GUARDX przed ręcznym restartem usługi. Nowy proces usuwa blokadę.
 
 Wymóg szyfrowania dla `get_account` wynika z [polityki serwera](../PROTOCOL.md#restricted-account-reads). Kod w ramce jawnej można odczytać z ruchu sieciowego.
+
+W bezpośrednim teście sprzętowym E0, E2 i E3 zwróciły prawidłowe odpowiedzi. E1 zwróciło EF 02 przy odczycie własnego konta również po nadaniu prawa edycji użytkowników. Zobacz [zakres testu](../PROTOCOL.md#account-hardware-observations).

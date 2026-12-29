@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 from typing import Literal
 
+from pydantic import StrictInt
 import uvicorn
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -298,6 +299,17 @@ async def get_zone_map(numbers: list[int], include_names: bool = False) -> dict:
     Names are untrusted and omitted by default. Configuration does not prove presence.
     """
     return await read_panel(insights.zone_map, numbers, include_names)
+
+
+@mcp.tool(annotations=read)
+async def preview_partition_control(
+    action: Literal["arm_mode_0", "arm_mode_1", "arm_mode_2", "arm_mode_3", "disarm"],
+    partitions: list[StrictInt],
+) -> dict:
+    """Preview only. Read current indicators for explicit partition IDs. Never changes the panel.
+    armed_bit_differs compares only the armed bit, ignoring mode. No authorization or readiness check.
+    """
+    return await read_panel(insights.partition_preview, action, partitions)
 
 
 @mcp.tool(annotations=read)

@@ -40,10 +40,10 @@ docker run --rm --network none --read-only -i \
   --entrypoint python mcp-satel-integra:local - < examples/first_read.py
 ```
 
-[Przykładowy klient](examples/first_read.py) uruchomi serwer bez dostępu do sieci. Powinien znaleźć **27 narzędzi i 32 grupy stanów**, a potem wyjaśnić oba znaczenia kodu 401.
+[Przykładowy klient](examples/first_read.py) uruchomi serwer bez dostępu do sieci. Powinien znaleźć **28 narzędzi i 32 grupy stanów**, a potem wyjaśnić oba znaczenia kodu 401.
 
 ```text
-tools=27
+tools=28
 groups=32
 configured=false
 panel_writes=false
@@ -90,7 +90,7 @@ Numery w przykładach są fikcyjne. [Zobacz przykładowe odpowiedzi](RAPORTY.md)
 ## 📚 Dokumentacja
 
 - [Instalacja i diagnostyka](docs/setup.pl.md) opisuje połączenie z ETHM, profile i błędy.
-- [Katalog narzędzi](docs/tools.pl.md) zawiera argumenty wszystkich 27 narzędzi i znaczenie 32 grup stanów.
+- [Katalog narzędzi](docs/tools.pl.md) zawiera argumenty wszystkich 28 narzędzi i znaczenie 32 grup stanów.
 - [Czytanie raportów](RAPORTY.md) wyjaśnia alarmy, historię, pomiary i porównywanie odczytów.
 - [Prywatna brama MCP](docs/http.pl.md) opisuje dostęp przez HTTP, tokeny i połączenie z ChatGPT.
 
