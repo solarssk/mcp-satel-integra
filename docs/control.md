@@ -1,0 +1,65 @@
+# Local partition control
+
+[Polski](control.pl.md) · [Protocol](../PROTOCOL.md#partition-control-preview)
+
+`control.py` is an experimental operator client in the source checkout. It sends
+real commands. The MCP server and its release image have no execution tool.
+The preview does not grant authorization. Keep sole ownership of the ETHM
+connection for the operation and restore any paused client afterwards.
+
+## Before running
+
+Confirm the site, protected areas, occupants and monitoring arrangements.
+Have a working keypad and an operator who can restore the original state.
+Check the zone types first. Mode 2 can still trigger an alarm on an instant
+zone. Check automatic dependencies and timers separately. Never assume that
+a quiet status snapshot establishes that a building is empty.
+
+Use a trusted local terminal, the repository dependencies and an explicit
+numeric `SATEL_HOST`, `SATEL_PORT` and `SATEL_MODE`. Prefer `encrypted`
+with `SATEL_KEY_FILE`. Keep existing encryption enabled. On an existing
+isolated plaintext test network the additional `--accept-cleartext` flag is
+required. It exposes the panel code to anyone observing that traffic.
+
+## One operation
+
+Run `python control.py --help` for syntax. Supply one action and one partition
+number. The [SATEL integration protocol, page 11](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf#page=11)
+defines these commands.
+
+| Action | Command | Request |
+| --- | --- | --- |
+| `arm_mode_0` | 80 | Full arming |
+| `arm_mode_1` | 81 | Full arming with configured bypasses |
+| `arm_mode_2` | 82 | Without interior zones |
+| `arm_mode_3` | 83 | Without interior zones or entry delay |
+| `disarm` | 84 | Disarm |
+
+The client checks the panel model, EE/19 partition data, service and trouble
+flags and 15 partition masks, including verified alarms (27 hex). It refuses incompatible initial states,
+two-code operations and active alarm or countdown indications. It does not
+change modes on an armed partition. Type the displayed destination, transport,
+action and target exactly. Enter the panel code with any required prefix at the
+hidden prompt only. The client repeats the reads and cancels on change or
+after 60 seconds. A race remains between the last read and transmission.
+
+## Results
+
+- `sent=false` means the client stopped before the write.
+- `refused` covers EF 01 and 02, plus EF 11 and 12 for arming only.
+  No automatic force arming or retry.
+- Other EF codes outside 00 and FF trigger readback and remain `unknown`
+  even if the requested state is later observed.
+- `confirmed` requires EF 00 or FF and observation of the requested state
+  and mode. FF alone only acknowledges receipt. Mode 0 is inferred from
+  armed status with all three alternate mode masks clear.
+- `unknown`, interruption or missing acknowledgement requires a keypad
+  check. Even if the target is observed, a missing reply leaves command
+  attribution unknown. An exit delay may still end in arming. Never resend
+  solely because a reply is missing.
+
+The client makes up to three readbacks, stopping on a target match, exit
+delay, changed configuration or read failure. It does not cancel pending
+arming or clear alarms. A single target bit cannot prevent linked automation
+from affecting other devices. Exit status 0 denotes confirmation, 1 a
+nonconfirmed result and 2 an error. Verify the final state independently.

@@ -94,6 +94,8 @@ Numery w przykładach są fikcyjne. [Zobacz przykładowe odpowiedzi](RAPORTY.md)
 - [Czytanie raportów](RAPORTY.md) wyjaśnia alarmy, historię, pomiary i porównywanie odczytów.
 - [Prywatna brama MCP](docs/http.pl.md) opisuje dostęp przez HTTP, tokeny i połączenie z ChatGPT.
 
+[Lokalne sterowanie strefą](docs/control.pl.md) to osobny eksperymentalny program terminalowy. Może zmienić stan alarmu. Obraz MCP pozostaje tylko do odczytu.
+
 ## 🔒 Bezpieczeństwo
 
 - Serwer pozwala wyłącznie na odczyt z centrali. Nie steruje czuwaniem ani wyjściami i nie kasuje pamięci.

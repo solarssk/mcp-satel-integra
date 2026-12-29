@@ -1,0 +1,228 @@
+"""Operator control tests with a loopback-only panel and synthetic codes."""
+
+import asyncio
+import os
+import runpy
+import sys
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import unittest
+from unittest.mock import patch, AsyncMock
+
+import control
+import panel
+from test_reports import model, session, slot
+
+ENV = dict(SATEL_MODE="isolated-plaintext", SATEL_HOST="127.0.0.1", SATEL_PORT="7094", SATEL_KEY_FILE="")
+CODE = bytes.fromhex("1234ffffffffffff")
+
+
+def snapshot(active=(), flags=0, service=False, trouble=False):
+    return (model(), slot(19, 1, suffix=bytes([1, flags]) + bytes(7)), service, trouble, set(active))
+
+
+@patch.dict(os.environ, ENV)
+class LocalTests(unittest.TestCase):
+    def test_operator(self):
+        with self.assertRaises(ValueError):
+            control.endpoint(False)
+        with patch.dict(os.environ, SATEL_MODE="encrypted"):
+            self.assertIn("encrypted", control.endpoint(False))
+        with patch.object(sys.stdin, "isatty", return_value=False), self.assertRaises(ValueError):
+            control.authorize("test")
+        with patch.object(sys.stdin, "isatty", return_value=True), patch.object(sys.stdout, "isatty", return_value=True):
+            with patch("builtins.input", return_value="no"), self.assertRaises(ValueError):
+                control.authorize("test")
+            with patch("builtins.input", return_value="test"), patch("getpass.getpass", side_effect=["x", "1234"]):
+                with self.assertRaises(ValueError):
+                    control.authorize("test")
+                self.assertEqual(control.authorize("test"), CODE)
+
+    def test_entry(self):
+        with patch.object(sys, "argv", ["control.py", "disarm", "1"]), self.assertRaises(SystemExit) as exc:
+            runpy.run_module("control", run_name="__main__")
+        self.assertEqual(exc.exception.code, 2)
+        with patch.object(sys, "argv", ["control.py", "disarm", "1"]), patch.object(
+                control, "execute", AsyncMock(side_effect=[{"result": "confirmed"}, {"result": "unknown"}])):
+            self.assertEqual(control.main(), 0)
+            self.assertEqual(control.main(), 1)
+
+    def test_guards(self):
+        for state, action, reason in (
+            (snapshot(service=True), "disarm", "service_or_trouble"),
+            (snapshot(trouble=True), "arm_mode_1", "service_or_trouble"),
+            (snapshot(flags=1), "arm_mode_0", "two_codes_required"),
+            (snapshot(flags=2), "disarm", "two_codes_required"),
+            (snapshot(), "disarm", "already_disarmed"),
+            (snapshot([control.ARMED]), "arm_mode_0", "already_armed"),
+            (snapshot(["partition_fire_alarms"]), "arm_mode_2", "active_indicators"),
+        ):
+            self.assertEqual(control.refusal(state, action), reason)
+        self.assertEqual(control.observed({"partition_exit_time_short"}, "arm_mode_1"), "exit_delay")
+        self.assertEqual(control.observed({control.ARMED}, "arm_mode_2"), "unconfirmed")
+
+
+@patch.dict(os.environ, ENV)
+class ExchangeTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.approve = self.enterContext(patch.object(control, "authorize", return_value=CODE))
+        self.enterContext(patch("asyncio.sleep", AsyncMock()))
+
+    async def test_invalid(self):
+        for action, number in (("force", 1), ("disarm", True), ("disarm", 33)):
+            with self.assertRaises(ValueError):
+                await control.execute(action, number, True)
+        with session(model(0)), self.assertRaises(ValueError):
+            await control.execute("disarm", 5, True)
+        self.approve.assert_not_called()
+
+    async def test_recheck(self):
+        for values in ([snapshot([control.ARMED])], [snapshot(), snapshot(service=True)]):
+            with session() as wire, patch.object(control, "observe", side_effect=values):
+                self.assertFalse((await control.execute("arm_mode_0", 1, True))["sent"])
+                wire.assert_not_awaited()
+        with session() as wire, patch.object(control, "observe", return_value=snapshot()):
+            result = await control.send_once("arm_mode_0", 1, snapshot(), control.endpoint(True), True, 0, CODE)
+            self.assertFalse(result["sent"])
+            wire.assert_not_awaited()
+        with session() as wire, patch.object(control, "observe", side_effect=[snapshot(), TimeoutError()]):
+            with self.assertRaises(TimeoutError):
+                await control.execute("arm_mode_0", 1, True)
+            wire.assert_not_awaited()
+
+    async def test_verified_alarm_alone_blocks_control(self):
+        for action in ("arm_mode_0", "disarm"):
+            async def reply(command, size, args=b"", armed=action == "disarm"):
+                if command == 126:
+                    return model()
+                if command == 238:
+                    return slot(19, 1, suffix=bytes([1]) + bytes(8))
+                active = command == 0x27 or (armed and command == 10)
+                return int(active).to_bytes(size, "little")
+
+            with session() as wire:
+                wire.side_effect = reply
+                result = await control.execute(action, 1, True)
+                self.assertEqual(result, {"sent": False, "result": "active_indicators"})
+                self.assertIn(0x27, [c.args[0] for c in wire.await_args_list])
+                self.approve.assert_not_called()
+
+    async def test_verified_alarm_read_failure_stops_before_prompt(self):
+        for error in (TimeoutError(), panel.PanelResultError(8)):
+            async def reply(command, size, args=b"", failure=error):
+                if command == 126:
+                    return model()
+                if command == 238:
+                    return slot(19, 1, suffix=bytes([1]) + bytes(8))
+                if command == 0x27:
+                    raise failure
+                return bytes(size)
+
+            with session() as wire, self.assertRaises(type(error)):
+                wire.side_effect = reply
+                await control.execute("arm_mode_0", 1, True)
+            self.approve.assert_not_called()
+            self.assertEqual(wire.await_args.args[0], 0x27)
+
+    async def test_ambiguous_reply_never_confirms(self):
+        for action, code in (("arm_mode_0", 0x08), ("arm_mode_0", 0x80), ("arm_mode_0", 0x05),
+                             ("arm_mode_0", 0x77), ("disarm", 0x11), ("disarm", 0x12)):
+            before, after = snapshot(), snapshot([control.ARMED])
+            if action == "disarm":
+                before, after = after, before
+            with self.subTest(action=action, code=code), session(panel.PanelResultError(code)) as wire, \
+                    patch.object(control, "observe", side_effect=[before, before, after]) as observe:
+                result = await control.execute(action, 1, True)
+                self.assertEqual(result, {"sent": True, "ef": f"{code:02X}", "result": "unknown",
+                                          "observation": "target_observed"})
+                self.assertEqual(observe.await_count, 3)
+                wire.assert_awaited_once()
+
+    async def test_no_retry(self):
+        for answer, after, expected, observation in (
+            (TimeoutError(), [snapshot([control.ARMED])], "unknown", "target_observed"),
+            (ConnectionError(), [TimeoutError()], "unknown", "unavailable"),
+            (panel.PanelResultError(255), [snapshot()] * 3, "unknown", "unconfirmed"),
+            (panel.PanelResultError(0), [snapshot(flags=1)], "unknown", "identity_or_settings_changed"),
+            (panel.PanelResultError(0), [snapshot(["partition_exit_time_long"])], "unknown", "exit_delay"),
+            (panel.PanelResultError(255), [snapshot(), snapshot([control.ARMED])], "confirmed", "target_observed"),
+        ):
+            with session(answer) as wire, patch.object(control, "observe", side_effect=[snapshot()] * 2 + after):
+                result = await control.execute("arm_mode_0", 1, True)
+                self.assertEqual((result["result"], result["observation"]), (expected, observation))
+                wire.assert_awaited_once_with(128, 1, CODE + bytes([1, 0, 0, 0]))
+        for code in (1, 2, 17, 18):
+            with session(panel.PanelResultError(code)) as wire, patch.object(control, "observe", return_value=snapshot()):
+                result = await control.execute("arm_mode_0", 1, True)
+                self.assertEqual(result["result"], "refused")
+                wire.assert_awaited_once()
+
+    async def test_encrypted_tcp(self):
+        with TemporaryDirectory() as folder:
+            key = Path(folder) / "key"
+            key.write_text("synthetic")
+            peer = Fixture(128, encrypted=True)
+            async with await asyncio.start_server(peer.handle, "127.0.0.1", 0) as listener:
+                os.environ.update(SATEL_MODE="encrypted", SATEL_KEY_FILE=str(key),
+                                  SATEL_PORT=str(listener.sockets[0].getsockname()[1]))
+                result = await control.execute("arm_mode_0", 32)
+            self.assertEqual(result["result"], "confirmed")
+            self.assertEqual(len(peer.writes), 1)
+            self.assertTrue(peer.writes[0].startswith(panel.frame(bytes([128]) + CODE + bytes([0, 0, 0, 128]))))
+
+    async def test_tcp(self):
+        for cmd, action in enumerate(("arm_mode_0", "arm_mode_1", "arm_mode_2", "arm_mode_3", "disarm"), 128):
+            with self.subTest(action=action):
+                peer = Fixture(cmd)
+                async with await asyncio.start_server(peer.handle, "127.0.0.1", 0) as listener:
+                    os.environ["SATEL_PORT"] = str(listener.sockets[0].getsockname()[1])
+                    outcome = await control.execute(action, 32, True)
+                self.assertEqual(outcome, {"sent": True, "ef": "00", "result": "confirmed",
+                                           "observation": "target_observed"})
+                self.assertEqual(peer.writes, [panel.frame(bytes([cmd]) + CODE + bytes([0, 0, 0, 128]))])
+
+
+class Fixture:
+    def __init__(self, cmd, encrypted=False):
+        self.encrypted = encrypted
+        self.cmd = cmd
+        self.writes = []
+
+    async def handle(self, reader, writer):
+        handler = None
+        if self.encrypted:
+            with patch.object(panel.EncryptedCommunicationHandler, "next_id_s", 0):
+                handler = panel.EncryptedCommunicationHandler("synthetic")
+        try:
+            while True:
+                if handler:
+                    length = (await reader.readexactly(1))[0]
+                    data = handler.extract_data_from_pdu(await reader.readexactly(length))
+                else:
+                    data = await reader.readexactly(2) + await reader.readuntil(panel.FRAME_END)
+                cmd = data[2]
+                if cmd == 126:
+                    reply = bytes([126]) + model()
+                elif cmd == 238:
+                    reply = bytes([238]) + slot(19, 32, suffix=bytes([1]) + bytes(8))
+                elif cmd == 26:
+                    reply = bytes.fromhex("1a 20320229123456 00 00")
+                elif cmd == self.cmd:
+                    self.writes.append(data)
+                    reply = bytes([239, 0])
+                else:
+                    active = {10} if self.cmd == 132 else set()
+                    if self.writes:
+                        active = {128: {10}, 129: {10, 42}, 130: {10, 11}, 131: {10, 12}, 132: set()}[self.cmd]
+                    reply = bytes([cmd, 0, 0, 0, 128 if cmd in active else 0])
+                wire = panel.frame(reply)
+                if handler:
+                    packet = handler.prepare_pdu(wire)
+                    wire = bytes([len(packet)]) + packet
+                writer.write(wire)
+                await writer.drain()
+        except asyncio.IncompleteReadError:
+            pass
+        finally:
+            writer.close()
+            await writer.wait_closed()

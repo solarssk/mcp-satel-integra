@@ -309,6 +309,12 @@ detect a requested mode change on an already armed partition. A valid slot
 may be unused. Sequential readings do not establish readiness, permission
 or a guaranteed outcome. No code, approval token or write frame is produced.
 
+The [source-only operator client](docs/control.md) implements normal 80–84
+operations outside the MCP process and Docker image. It uses EE/19, 1A,
+the preview masks, 27 and 2B before approval, immediately before sending and
+for readback. The target uses one bit in a four-byte little-endian mask.
+No force, bypass command or exit-delay override is available.
+
 ## Configuration roadmap
 
 | Area | Documented capability | Implementation gate |
@@ -320,7 +326,7 @@ or a guaranteed outcome. No code, approval token or write frame is produced.
 | Alarm operations | Arming, disarming, bypass and output control | Separate from administration. Require independently authenticated human approval and resource restrictions |
 | Installer settings | ETHM network setup, wiring, zone definitions, response types and output logic | No verified general write interface in reviewed integration commands. Keep DLOADX as the supported setup path |
 
-No panel writes or generic command passthrough are exposed. A future configuration transaction should read current values, validate a proposed diff, bind approval to identity, target and expiry, recheck state, write once and read back. If a timeout occurs after sending, mark outcome unknown and reconcile before retrying. Do not rely on a boolean supplied by the model for authorization.
+MCP exposes no panel writes or generic command passthrough. A future configuration transaction should read current values, validate a proposed diff, bind approval to identity, target and expiry, recheck state, write once and read back. If a timeout occurs after sending, mark outcome unknown and reconcile before retrying. Do not rely on a boolean supplied by the model for authorization.
 
 ## Verification before a release
 
@@ -373,7 +379,7 @@ This table compares the server with the [SATEL integration description dated 202
 | 8F, p. 13 | With `describe=true`, select `text_format="short"` (16 bytes) or default long (46 bytes) | After echo validation, both formats return description_meta. On lookup failure both description fields are null and the event is retained. |
 | EE, pp. 19–20 | Types 0, 1, 3–6 and 15–19 | Restricted get_account reads types 2 and 7 by individual slot. General discovery excludes them. Timer labels do not give schedules. Output duration does not give the time remaining. |
 | E0–E3 and E8, pp. 14–18 | Restricted get_account reads E0–E3 only | E8 remains excluded. Account views require encrypted mode and explicit authorization. Do not mix them into anonymous inventory. |
-| 80–8B, 8D–8E, 90–91, A0–A3, E4–EA | No control or programming tools | These include state changes and credential management. E8 mixes reads and writes. No arbitrary command passthrough is provided. |
+| 80–8B, 8D–8E, 90–91, A0–A3, E4–EA | No MCP control or programming tools | These include state changes and credential management. E8 mixes reads and writes. No arbitrary command passthrough is provided. |
 
 ### Incomplete inventory pages
 
