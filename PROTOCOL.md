@@ -319,7 +319,10 @@ The operator CLI also supports 86–89 for one zone or output. The eight-byte
 code precedes one little-endian bit mask (16 bytes, or 32 for a 256-zone
 panel with extended mask support). EE types 5 and 17 identify the target.
 Readback uses 06 and 26 for temporary bypass and 17 for output state.
-Only synthetic tests cover these four commands. Neither 90 nor 91 is exposed.
+Hardware checks for 86 and 87 verified the selected bit in 06 and an unchanged
+26 mask. An earlier 86 also returned EF FF without changing 06. An unchanged
+readback leaves the result unknown. See the [operator results](docs/control.md#hardware-results-for-8687).
+Only synthetic tests cover 88 and 89. Neither 90 nor 91 is exposed.
 
 ## Configuration roadmap
 

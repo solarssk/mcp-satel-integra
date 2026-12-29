@@ -113,4 +113,23 @@ przy trybie serwisowym, awarii, aktywnym wskaźniku dowolnej strefy
 zablokowane, naruszone, sabotowane, w alarmie lub zamaskowane. Po zmianie
 sprawdź stan. Aby przywrócić ochronę, jawnie zdejmij blokadę i potwierdź
 wynik niezależnie. Program nie obsługuje trwałej blokady, odwracania stanu
-ani otwierania drzwi. Testy 86–89 wykorzystują tylko odpowiedzi syntetyczne.
+ani otwierania drzwi. Polecenia 88 i 89 czekają na test sprzętowy.
+
+Pole `right_to_check` wskazuje uprawnienie do sprawdzenia. Dla wejść jest to
+`bypass_zones` (blokowanie wejść), a dla wyjść `control_outputs` (sterowanie
+wyjściami). Wartość `rights_checked: False` oznacza, że program nie sprawdza
+uprawnień. Diagnostyka nie pyta o kod ani nie odczytuje profilu. Sprawdź
+uprawnienie osobno. Sama flaga Administrator nie potwierdza prawa do blokowania.
+
+## Wyniki testów sprzętowych 86–87
+
+Oba polecenia zwróciły EF FF. Po nadaniu prawa do blokowania osobny odczyt
+po 86 wykazał zmianę tylko jednego bitu w masce 06, odpowiadającego wybranemu
+wejściu. Maska trwałych blokad 26 pozostała bez zmian. Po 87 obie maski były
+identyczne jak przed próbą. Po wznowieniu połączenia klient działał poprawnie.
+
+We wcześniejszej próbie bez prawa do blokowania centrala również odpowiedziała
+EF FF na 86, ale podczas weryfikacji bit nie zmienił się. Program zwrócił
+`unknown` i obserwację `unconfirmed`. Sam wynik nie wskazuje przyczyny.
+Sprawdź stan wejścia i uprawnienia przed dalszym działaniem. Nie ponawiaj
+polecenia na podstawie samego FF.

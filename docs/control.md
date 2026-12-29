@@ -108,4 +108,21 @@ service mode, trouble, any monitored partition indicator (including arming),
 an already matching target, and isolated, violated, tampered, alarmed or
 masked zones. Recheck after each change. Restore protection with an explicit
 unbypass and verify independently. No permanent isolation, toggle or door
-operation is available. Tests for 86–89 use synthetic responses only.
+operation is available. Hardware verification of 88 and 89 is still pending.
+
+The checks report `right_to_check` (`bypass_zones` for zones or
+`control_outputs` for outputs) and `rights_checked: False`. They never
+request a code or read the user profile. Verify the specific right separately.
+The Administrator flag alone does not establish zone bypass permission.
+
+## Hardware results for 86–87
+
+Both commands returned EF FF. With the bypass right present, an independent
+read after 86 showed only the selected bit set **relative to the baseline**
+in 06. The full isolation mask 26 stayed unchanged. After 87 both masks
+matched their original values. The paused client recovered.
+
+An earlier 86 without the bypass right also returned EF FF, but the bit
+never changed during verification. The result was `unknown` with observation
+`unconfirmed`. This alone cannot identify the cause. Check the actual state
+and permissions before any further action. Never resend based on FF alone.

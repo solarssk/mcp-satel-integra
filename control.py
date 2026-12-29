@@ -21,6 +21,7 @@ RESOURCES = {
     "output_on": (0x88, "output", "outputs", True),
     "output_off": (0x89, "output", "outputs", False),
 }
+RESOURCE_RIGHTS = {"zone": "bypass_zones", "output": "control_outputs"}
 ZONE_CHECKS = ("isolated_zones", "violations", "tamper", "alarms", "tamper_alarms", "masked_zones")
 MODES = tuple(f"partitions_armed_mode_{i}" for i in range(1, 4))
 CHECKS = (*insights.PARTITION_CHECKS, "partitions_verified_alarms", "partition_warning_alarms")
@@ -188,6 +189,8 @@ async def check_resource(kind, number, allow_plaintext=False):
         "sent": False,
         "result": "checked",
         "function": state[1]["function"],
+        "right_to_check": RESOURCE_RIGHTS[kind],
+        "rights_checked": False,
         "indicators": sorted(state[-1]),
         "actions": {name: resource_refusal(state, name) or "no_local_blocker" for name in actions},
     }
