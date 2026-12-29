@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from collections import Counter
 import getpass
 import ipaddress
 import os
@@ -255,6 +256,15 @@ EVENT_HINTS = {
     (454, False): "arming_failed", (988, False): "arming_aborted",
     (1003, False): "arming_aborted",
 }
+CONTROL_EVENTS = {
+    **EVENT_HINTS,
+    (985, False): "exit_delay_started", (1007, False): "exit_delay_started",
+    (1008, False): "exit_delay_started",
+    (401, True): "armed", (401, False): "disarmed",
+    (407, True): "armed_remotely", (407, False): "disarmed_remotely",
+    (441, True): "armed_without_interior",
+    (570, False): "zone_bypassed", (570, True): "zone_unbypassed",
+}
 REFUSAL_HINTS = {
     "01": "Verify the user code and prefix locally. Do not retry by guessing.",
     "02": "Check the account rights and assigned resources.",
@@ -270,6 +280,17 @@ LOCAL_HINTS = {
 }
 
 
+def control_timeline(items):
+    # Reverse log order, never sort by a minute-resolution panel clock.
+    timeline = []
+    for index in reversed(range(len(items))):
+        item = items[index]
+        kind = CONTROL_EVENTS.get((item["code"], item["restore"]))
+        if kind:
+            timeline.append({"item_index": index, "event": kind, "time": item["time"]})
+    return timeline
+
+
 async def recent_events(limit, allow_plaintext=False):
     endpoint(allow_plaintext)
     page = await reports.history(None, limit, limit, {}, False, False)
@@ -281,8 +302,10 @@ async def recent_events(limit, allow_plaintext=False):
             "time": row["meaning"]["time"], "label": row["meaning"]["label"],
             "hint": EVENT_HINTS.get(variant),
         })
+    timeline = control_timeline(items)
     return {"sent": False, "result": "checked", "scope": "panel", "scanned": page["scanned"],
-            "end": page["end"], "items": items}
+            "end": page["end"], "items": items,
+            "control_timeline": timeline, "control_counts": dict(Counter(step["event"] for step in timeline))}
 
 
 def diagnose(action, result):

@@ -160,3 +160,35 @@ komendy program nie pobiera automatycznie zdarzeń.
 
 Kody EF są szesnastkowe. Wskazówka dotycząca uprawnienia podpowiada, co
 sprawdzić. Program nie wnioskuje o braku prawa z samego wpisu ani z EF FF.
+
+## Test sprzętowy standardowego dziennika
+
+Program odczytał 16 ostatnich wpisów przez 8C. Osobny odczyt historii
+zwrócił 32 wpisy na dwóch stronach. Dla 16 wspólnych rekordów zgadzały się
+kolejność, pola daty, czas, kod, flaga R i opis. Każdy z 32 wpisów miał
+opis w lokalnym katalogu. Program pominął identyfikatory źródeł i surowe
+ramki. Obie ścieżki korzystają z tego samego dekodera, więc próba sprawdzała
+spójność wyników. Po teście klient wznowił pracę.
+
+W próbce wystąpiły odliczanie czasu na wyjście, załączanie i wyłączanie
+czuwania oraz blokowanie i odblokowanie wejścia. Brak wskazówek o odmowie
+w próbce nie wyklucza odmowy. Dziennik nie rozstrzyga też, które polecenie
+wywołało zdarzenie. Próba objęła tylko standardowy dziennik. Poniższą oś
+czasu dodano później i sprawdzono na danych syntetycznych.
+
+### Jak czytać oś czasu
+
+Polecenie `events` zachowuje w `items` wpisy od najnowszego. Pole
+`control_timeline` pokazuje wybrane zdarzenia od najstarszego według
+kolejności w dzienniku. Zachowuje powtórzenia także w tej samej minucie.
+`item_index` wskazuje pozycję w `items`, licząc od zera. Znajdziesz tam
+datę i kod. Pole `control_counts` podaje liczbę wystąpień każdego rodzaju
+zdarzenia na osi czasu w ramach odczytanej próbki. Oba pola powstają bez
+dodatkowych zapytań do centrali.
+
+Oś czasu obejmuje wcześniejsze wskazówki diagnostyczne, odliczanie czasu
+na wyjście (985, 1007, 1008), załączanie i wyłączanie czuwania (401, 407),
+załączanie bez wejść wewnętrznych (441 z ustawioną flagą R) i zmiany
+blokady wejścia (570). Dla 570 flaga R równa 0 oznacza blokadę, a 1 jej
+zdjęcie. Pozostałe rekordy pozostają w `items`. Sąsiednie zdarzenia mogą
+dotyczyć różnych urządzeń lub stref. Przed działaniem sprawdź bieżący stan.
