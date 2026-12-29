@@ -150,7 +150,7 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(cursor=cursor), self.assertRaises(ValueError):
                 await server.get_event(cursor)
         with mock_query(AsyncMock(return_value=bytes(14))):
-            self.assertEqual(await server.get_event("000000"), {"end": True})
+            self.assertEqual(await server.get_event(panel.sign_cursor("000000", "single")), {"end": True})
             with self.assertRaisesRegex(ValueError, "Wrong event"):
                 await server.get_event()
 
@@ -533,13 +533,13 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             with mock_query(AsyncMock(side_effect=[record, error])):
                 result = await server.get_event(describe=True)
                 self.assertIsNone(result["description"])
-                self.assertEqual(result["previous"], "010203")
+                self.assertEqual(result["previous"], panel.sign_cursor("010203", "single"))
                 self.assertEqual(result["code"], 258)
         with mock_query(AsyncMock(return_value=bytes(51))):
             with self.assertRaisesRegex(ValueError, "Wrong event description"):
                 await panel.event_text(1, False)
         with mock_query(AsyncMock(return_value=bytes(14))):
-            self.assertEqual(await server.get_event("000000", True), {"end": True})
+            self.assertEqual(await server.get_event(panel.sign_cursor("000000", "single"), True), {"end": True})
         with mock_query(AsyncMock(side_effect=ConnectionError())):
             with self.assertRaisesRegex(server.ToolError, "ETHM_UNAVAILABLE"):
                 await server.get_event(describe=True)
@@ -551,7 +551,7 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(panel, "query_session", interrupted_close):
             with self.assertRaisesRegex(server.ToolError, "ETHM_UNAVAILABLE"):
-                await server.get_event("000000", True)
+                await server.get_event(panel.sign_cursor("000000", "single"), True)
 
     async def test_trouble_positions(self):
         payload = b"\x01" + bytes(39) + b"\xc0" + bytes(6)

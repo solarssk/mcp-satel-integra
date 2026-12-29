@@ -211,6 +211,8 @@ async def history(cursor, limit, scan_limit, filters, oldest_first, sources, win
         bounded(resource[1], 1, 256)
     bounded(limit, 1, HISTORY_SIZE)
     bounded(scan_limit, 1, SCAN_SIZE)
+    domain = "grade" if grade else "standard"
+    cursor = panel.open_cursor(cursor, domain)
     key, seen, page = history_keys(cursor, grade)
     rows: list[dict] = []
     visited: list[bytes] = []
@@ -229,6 +231,8 @@ async def history(cursor, limit, scan_limit, filters, oldest_first, sources, win
                 rows.append(history_row(event, sources))
             key = next_key(event["previous"], seen, grade)
     result = history_page(rows, visited, key, page, cursor, oldest_first)
+    if result["next_cursor"] is not None:
+        result["next_cursor"] = panel.sign_cursor(result["next_cursor"], domain)
     if grade:
         result["log"] = "grade_2_3"
     return result

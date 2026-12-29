@@ -129,7 +129,7 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(page["log"], "grade_2_3")
             self.assertEqual(page["matched"], 1)
             self.assertNotIn("source", json.dumps(page))
-            self.assertEqual(page["next_cursor"], "00ffff.010203")
+            self.assertEqual(page["next_cursor"], panel.sign_cursor("00ffff.010203", "grade"))
         with session(bytes(11) + bytes.fromhex("010203")) as wire:
             end = await server.get_event_history(page["next_cursor"], grade=True)
             self.assertTrue(end["end"])
@@ -137,15 +137,44 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
             wire.assert_awaited_once_with(0x8C, 14, bytes.fromhex("010203"))
         with session() as wire:
             for cursor, grade in [(page["next_cursor"], False), ("010203", True),
-                                  ("ffffff", True), ("ffffff.010203", True)]:
+                                  ("ffffff", True), (panel.sign_cursor("ffffff.010203", "standard"), True)]:
                 with self.assertRaises(ValueError):
                     await server.get_event_history(cursor, grade=grade)
             wire.assert_not_awaited()
+        with self.assertRaises(ValueError):
+            await server.get_event_history(panel.sign_cursor("010203", "grade"), grade=True)
         for bad in (record(401), first[:8] + start + start, first[:8] + bytes.fromhex("ffffff") + start,
                     bytes([1]) + first[1:]):
             with session(bad) as wire, self.assertRaises(ValueError):
                 await server.get_event_history(grade=True)
             wire.assert_awaited_once()
+
+    async def test_grade_replay(self):
+        raw = record(401, flags=0x30)[:11] + bytes.fromhex("00ffff")
+        with patch.dict("os.environ", SATEL_GRADE_HISTORY="1"), session(raw):
+            token = (await server.get_event_history(grade=True, limit=1))["next_cursor"]
+        with patch.dict("os.environ", SATEL_GRADE_HISTORY="0"), session(raw) as wire:
+            with self.assertRaisesRegex(ValueError, "disabled"):
+                await server.get_event_history(grade=True, cursor=token)
+            for value in (token, "010203", "ffffff.010203", token.replace("00ffff", "ffffff"), "ź"):
+                with self.assertRaises(ValueError):
+                    await server.get_event(value)
+                with self.assertRaises(ValueError):
+                    await server.get_event_history(value)
+                with self.assertRaises(ValueError):
+                    await server.get_resource_history("zone", 1, cursor=value)
+            wire.assert_not_awaited()
+
+    async def test_single_cursor(self):
+        with session(record(401), bytes(11) + bytes.fromhex("010203")):
+            token = (await server.get_event())["previous"]
+            self.assertTrue((await server.get_event(token))["end"])
+        with session(record(401)[:8] + bytes.fromhex("ffffffffffff")), self.assertRaises(ValueError):
+            await server.get_event()
+        with patch.object(panel, "_CURSOR_KEY", bytes(32)), session() as wire:
+            with self.assertRaises(ValueError):
+                await server.get_event(token)
+            wire.assert_not_awaited()
 
     async def test_order_filters_cursors_and_redaction(self):
         a = record(401, False)
@@ -162,13 +191,13 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
                 call(0x8C, 14, bytes.fromhex(k)) for k in ("ffffff", "010203", "020304")])
         with session(a) as wire:
             page = await server.get_event_history(code=401, restore=True, scan_limit=1)
-            self.assertEqual((page["matched"], page["next_cursor"]), (0, "ffffff.010203"))
+            self.assertEqual((page["matched"], page["next_cursor"]), (0, panel.sign_cursor("ffffff.010203", "standard")))
             self.assertFalse(page["end"])
             wire.assert_awaited_once()
         with session(b) as wire:
-            page = await server.get_event_history(cursor="010203", code=401, restore=True,
+            page = await server.get_event_history(cursor=page["next_cursor"], code=401, restore=True,
                                                   month=5, day=1, category=2, include_sources=True, limit=1)
-            self.assertEqual(page["next_cursor"], "010203.020304")
+            self.assertEqual(page["next_cursor"], panel.sign_cursor("ffffff.010203.020304", "standard"))
             self.assertEqual(page["items"][0]["meaning"]["source"]["number"], 3)
             wire.assert_awaited_once()
         with session(record(58, True, source=87)):
@@ -189,10 +218,10 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ValueError, "advance"):
                     await server.get_event_history(cursor=second["next_cursor"], **settings)
                 self.assertEqual(wire.await_count, 3)
-        cursor = "000000"
+        cursor = "ffffff"
         for page in range(1, 65):
             start = (page - 1) * 16
-            entries = [event_at(f"{n:06x}", f"{n+1:06x}") for n in range(start, start + 16)]
+            entries = [event_at(f"{n:06x}" if n else "ffffff", f"{n+1:06x}") for n in range(start, start + 16)]
             with session(*entries):
                 data = await server.get_event_history(cursor=cursor, limit=16)
             self.assertEqual(data["matched"], 16)
@@ -202,10 +231,10 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
             cursor = data["next_cursor"]
         self.assertIsNone(cursor)
         with session() as wire:
-            for cursor in ["a" * 13000, "000001." * 64 + "000002", ".000001",
+            for cursor in ["a" * 13000, "a" * 12400, "gggggg", "000001." * 64 + "000002", ".000001",
                            "abcdefa.000001", "000001000002.000001", "00ffff.000001"]:
                 with self.assertRaises(ValueError):
-                    await server.get_event_history(cursor)
+                    await server.get_event_history(panel.sign_cursor(cursor, "standard"))
             wire.assert_not_awaited()
 
     async def test_no_retries_on_invalid_slots_or_cycles(self):
@@ -368,7 +397,7 @@ class HistoryFilterTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(kind=kind, number=number, event=event), session(model(72), event) as wire:
                 page = await server.get_resource_history(kind, number, scan_limit=1)
                 self.assertEqual(page["matched"], matched)
-                self.assertEqual(page["next_cursor"], "ffffff.010203")
+                self.assertEqual(page["next_cursor"], panel.sign_cursor("ffffff.010203", "standard"))
                 self.assertNotIn("source", json.dumps(page))
                 self.assertEqual(wire.await_args_list, [call(0x7E, 14), call(0x8C, 14, b"\xff\xff\xff")])
         with session(model(0)) as wire, self.assertRaises(ValueError):
@@ -448,7 +477,7 @@ class ReadCoverageTests(unittest.IsolatedAsyncioTestCase):
             event = await server.get_event(describe=True, text_format="short")
             self.assertIsNone(event["description"])
             self.assertIsNone(event["description_meta"])
-            self.assertEqual(event["previous"], "010203")
+            self.assertEqual(event["previous"], panel.sign_cursor("010203", "single"))
 
 
 class ObjectLimitTests(unittest.IsolatedAsyncioTestCase):

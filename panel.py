@@ -1,6 +1,8 @@
 """Small bounded client for the documented integration channel."""
 
 import asyncio
+import hmac
+import secrets
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 import os
@@ -446,6 +448,27 @@ async def output_power(number, request=None):
     return {"output": number, "watts": None if raw is None else raw / 10}
 
 
+# Continuations are valid only in the issuing process and log domain.
+_CURSOR_KEY = secrets.token_bytes(32)
+
+
+def sign_cursor(value, domain):
+    tag = hmac.digest(_CURSOR_KEY, f"{domain}:{value}".encode(), "sha256")
+    return value + ":" + tag.hex()
+
+
+def open_cursor(cursor, domain):
+    if len(cursor) > 13000:
+        raise ValueError("Oversized event cursor")
+    start = "00ffff" if domain == "grade" else "ffffff"
+    if cursor.lower() == start:
+        return start
+    value = cursor.partition(":")[0]
+    if not cursor.isascii() or not hmac.compare_digest(cursor, sign_cursor(value, domain)):
+        raise ValueError("Invalid or expired event cursor")
+    return value
+
+
 def event_cursor(cursor, grade=False):
     if len(cursor) != 6 or not all(c in "0123456789abcdefABCDEF" for c in cursor):
         raise ValueError("Expected six hexadecimal digits")
@@ -456,10 +479,17 @@ def event_cursor(cursor, grade=False):
 
 
 async def event(cursor, describe=False, explain=False, short=False):
-    key = event_cursor(cursor)
+    key = event_cursor(open_cursor(cursor, "single"))
     if describe:
-        return await described_event(key, explain, short)
-    return decode_event(await query(0x8C, 14, key), key, explain)
+        record = await described_event(key, explain, short)
+    else:
+        record = decode_event(await query(0x8C, 14, key), key, explain)
+    if not record.get("end"):
+        previous = event_cursor(record["previous"])
+        if previous in (key, b"\xff\xff\xff"):
+            raise ValueError("Event cursor did not advance")
+        record["previous"] = sign_cursor(record["previous"], "single")
+    return record
 
 
 def decode_event(d, key, explain=False, grade=False):

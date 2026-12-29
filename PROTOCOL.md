@@ -117,6 +117,14 @@ one-based set positions without inferring the relationship. EE/19 requires
 compatible firmware. Choosing EE/18 deliberately omits the mask.
 
 History applies exact code, restore, category, month and day filters together.
+Only the appropriate start marker may be supplied directly. For subsequent
+reads pass the complete server-issued `previous` or `next_cursor`. A process-local
+HMAC binds the entire continuation to single-record reads, standard history
+(including resource history) or Grade history. Raw indices and unsigned page
+chains are rejected before panel access. Restart the walk after a server
+restart or worker change. These tokens verify provenance without encrypting
+the cursor or authenticating the caller.
+
 The cursor always moves towards older records, including after a page with no
 matches. The opaque continuation carries the bounded list of consumed keys,
 grouped by page, and the next wire key. Pass it unchanged. The server rejects

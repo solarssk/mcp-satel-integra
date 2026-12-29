@@ -204,7 +204,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(result["description"])
             self.assertIsNone(result["description_meta"])
             self.assertIn("zasilania", result["meaning"]["label"])
-            self.assertEqual(result["previous"], "010203")
+            self.assertEqual(result["previous"], panel.sign_cursor("010203", "single"))
         with mock_query(AsyncMock(return_value=record(0, minutes=1440))):
             result = await server.get_event(explain=True)
             self.assertIsNone(result["meaning"]["label"])
