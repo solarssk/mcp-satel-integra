@@ -1,5 +1,6 @@
 """Synthetic account fixtures with no installation data."""
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,40 @@ class Accounts(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(first, f"| `{selector}`")
                     selectors.add(selector)
             self.assertEqual(len(selectors), 6)
+
+    @patch("accounts.Path.read_bytes", return_value=b"12345")
+    async def test_rejection_stops_queued_and_later_requests(self, secret):
+        for code, view, number in ((1, "self", None), (5, "locks", 1)):
+            entered = asyncio.Event()
+            release = asyncio.Event()
+
+            async def reject(*args):
+                entered.set()
+                await release.wait()
+                raise accounts.panel.PanelResultError(code)
+
+            with patch.object(accounts, "guard", accounts.AccountGuard()), mock_query(AsyncMock(side_effect=reject)) as wire:
+                secret.reset_mock()
+                first = asyncio.create_task(server.get_account(view, number))
+                await asyncio.wait_for(entered.wait(), 1)
+                queued = asyncio.create_task(server.get_account("user", 248))
+                await asyncio.sleep(0)
+                release.set()
+                with self.assertRaisesRegex(ValueError, "Credential rejected"):
+                    await first
+                for attempt in (queued, server.get_account("self"), server.get_account("users", 1)):
+                    with self.assertRaisesRegex(ValueError, "reads stopped"):
+                        await attempt
+                wire.assert_awaited_once()
+                secret.assert_called_once()
+
+    @patch("accounts.Path.read_bytes", return_value=b"12345")
+    async def test_unknown_user_does_not_block(self, _):
+        with patch.object(accounts, "guard", accounts.AccountGuard()), mock_query(
+                AsyncMock(side_effect=[accounts.panel.PanelResultError(3), bytes([1]) + bytes(8)])):
+            with self.assertRaises(accounts.panel.PanelResultError):
+                await server.get_account("user", 248)
+            self.assertEqual((await server.get_account("locks", 1))["lock_bits"], [])
 
     def test_registration(self):
         with patch.object(server.mcp, "tool") as tool:

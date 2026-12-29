@@ -24,6 +24,6 @@ token per authorized operator and a dedicated least-privilege panel account.
 Grant only required selectors. A users selector reveals two lists of IDs.
 Keep the panel credential file separate from the ETHM key and MCP token.
 Disable request tracing. Stop after a rejected credential to avoid repeated
-failed attempts. Do not send credentials or account results to public services.
+failed attempts. EF 01 and 05 latch a process-wide stop for E0–E3. Disable automatic restarts and use a single worker. Confirm the credential and permissions before manually restarting. The stop does not survive process replacement. Do not send credentials or account results to public services.
 
 A bearer token grants read access to all data offered by its instance. Use a separate instance per trust boundary. After suspected disclosure, pause access, [rotate the token](docs/http.md#errors) and verify that the old credential fails before restoring traffic.

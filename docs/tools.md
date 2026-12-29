@@ -145,3 +145,5 @@ With Compose, add `-f compose.encrypted.yaml -f compose.accounts.yaml` after
 recreating the dedicated service. The overlay mounts `./secrets/account_code`
 (readable by UID 10001). For labels alone use an empty file. Remove the
 overlay and recreate the service to disable account access.
+
+A credential rejection (EF 01 or 05) blocks further authenticated reads in this process, including queued calls. Run a single worker without automatic restart. Verify the code, prefix and GUARDX permission before manually restarting the service. A new process clears this block.

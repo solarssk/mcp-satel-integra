@@ -257,6 +257,10 @@ accepts slots 1–255 and discards the serial byte. Type 7 accepts 1–16.
 E0–E3 use the eight-byte packed decimal credential with trailing F padding.
 The optional prefix precedes the code. E0 requires GUARDX access. E1–E3
 verify the requested ID (1–248) against the response. No automatic retries.
+A verified EF 01 or 05 stops all E0–E3 reads in that process before the next
+queued call can send a code. EE labels remain independent. Only a fresh
+process clears the guard. Use one process per operator and disable automatic
+restarts. Check the code, prefix and GUARDX permissions before restarting.
 
 | View | Payload after command | Returned data |
 |---|---|---|

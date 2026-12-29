@@ -1,5 +1,6 @@
 """Opt-in account reads for one authorized operator per server instance."""
 
+import asyncio
 import os
 from pathlib import Path
 
@@ -31,6 +32,32 @@ def credential():
     if not 4 <= len(digits) <= 16 or not digits.isdigit():
         raise ValueError("Invalid account credential")
     return bytes.fromhex(digits.decode("ascii").ljust(16, "F"))
+
+
+class AccountGuard:
+    """One credential per process. No MCP operation can clear a rejection."""
+
+    def __init__(self):
+        self.lock = asyncio.Lock()
+        self.blocked = False
+
+    async def query(self, command, size, suffix=b""):
+        async with asyncio.timeout(9), self.lock:
+            if self.blocked:
+                raise ValueError("Account reads stopped. Operator restart required")
+            args = credential() + suffix
+            async with panel.query_session() as request:
+                try:
+                    return await request(command, size, args)
+                except panel.PanelResultError as error:
+                    # Latch before session cleanup, even if closing is interrupted.
+                    if error.code in (0x01, 0x05):
+                        self.blocked = True
+                        raise ValueError("Credential rejected. Operator restart required") from None
+                    raise
+
+
+guard = AccountGuard()
 
 
 def label(data):
@@ -78,7 +105,7 @@ async def read(view, number):
     if view == "self":
         if number is not None:
             raise ValueError("Self does not take a number")
-        return profile(await panel.query(0xE0, 29, credential()), True)
+        return profile(await guard.query(0xE0, 29), True)
     if number is None:
         raise ValueError("Slot required")
     if view in LABELS:
@@ -86,7 +113,7 @@ async def read(view, number):
     if view not in COMMANDS or not 1 <= number <= 248:
         raise ValueError("Invalid account selection")
     command, size = COMMANDS[view]
-    data = await panel.query(command, size, credential() + bytes([number]))
+    data = await guard.query(command, size, bytes([number]))
     if data[0] != number:
         raise ValueError("Wrong account returned")
     if view == "user":
