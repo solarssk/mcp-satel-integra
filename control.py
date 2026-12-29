@@ -20,6 +20,10 @@ CHECKS = (*insights.PARTITION_CHECKS, "partitions_verified_alarms", "partition_w
 REFUSALS = {0x01, 0x02}
 ARM_REFUSALS = REFUSALS | {0x11, 0x12}
 ARMED = "armed_partitions"
+ALARMS = {"partition_alarms", "partition_fire_alarms", "partitions_verified_alarms",
+          "partition_warning_alarms"}
+MAX_READS = 31
+VERIFY_SECONDS = 90
 DELAY = {"partition_exit_time_long", "partition_exit_time_short"}
 
 
@@ -73,6 +77,8 @@ def refusal(snapshot, action):
 
 
 def observed(active, action):
+    if active & ALARMS:
+        return "alarm_active"
     if active & DELAY:
         return "exit_delay"
     if action == "disarm":
@@ -83,18 +89,32 @@ def observed(active, action):
     return "target_observed" if matches else "unconfirmed"
 
 
+async def sample(number, action, original):
+    async with panel.query_session() as request:
+        current = await observe(request, number)
+    if current[:2] != original[:2]:
+        return "identity_or_settings_changed"
+    if current[2] or (current[3] and action != "disarm"):
+        return "service_or_trouble"
+    return observed(current[-1], action)
+
+
 async def readback(number, action, original):
-    for attempt in range(3):
-        if attempt:
-            await asyncio.sleep(1)
-        async with panel.query_session() as request:
-            current = await observe(request, number)
-        if current[:2] != original[:2]:
-            return "identity_or_settings_changed"
-        state = observed(current[-1], action)
-        if state != "unconfirmed":
-            return state
-    return "unconfirmed"
+    # The deadline includes sleep, connection setup and the complete status reads.
+    state = "unconfirmed"
+    remaining = 3
+    async with asyncio.timeout(VERIFY_SECONDS):
+        for attempt in range(MAX_READS):
+            if attempt:
+                await asyncio.sleep(3 if state == "exit_delay" else 1)
+            state = await sample(number, action, original)
+            if state == "exit_delay" and action != "disarm":
+                remaining = 3
+                continue
+            remaining -= 1
+            if state != "unconfirmed" or not remaining:
+                return state
+    return state
 
 
 async def execute(action, number, allow_plaintext=False):

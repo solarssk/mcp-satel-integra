@@ -58,8 +58,12 @@ after 60 seconds. A race remains between the last read and transmission.
   attribution unknown. An exit delay may still end in arming. Never resend
   solely because a reply is missing.
 
-The client makes up to three readbacks, stopping on a target match, exit
-delay, changed configuration or read failure. It does not cancel pending
-arming or clear alarms. A single target bit cannot prevent linked automation
+The client normally checks up to three times. If it sees an exit delay while
+arming, it waits three seconds between observations and allows up to three
+checks after the countdown clears. Verification ends after 31 samples or
+90 seconds, whichever comes first. A deadline reports `unavailable`. An
+active alarm overrides a matching armed state. A service transition, arming
+trouble, changed settings or a read failure also stops verification.
+The client never cancels pending arming or clears alarms. A single target bit cannot prevent linked automation
 from affecting other devices. Exit status 0 denotes confirmation, 1 a
 nonconfirmed result and 2 an error. Verify the final state independently.

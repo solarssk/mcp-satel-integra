@@ -138,13 +138,52 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(observe.await_count, 3)
                 wire.assert_awaited_once()
 
+    async def test_exit_delay_reconciliation(self):
+        countdown = [snapshot(["partition_exit_time_long"])] * 4 + [snapshot(["partition_exit_time_short"])]
+        armed = snapshot([control.ARMED, "partitions_armed_mode_2"])
+        for ef, tail, expected, observation in (
+            (0, [armed], "confirmed", "target_observed"),
+            (255, [snapshot(), armed], "confirmed", "target_observed"),
+            (8, [armed], "unknown", "target_observed"),
+            (0, [snapshot()] * 3, "unknown", "unconfirmed"),
+            (0, [snapshot([control.ARMED])] * 3, "unknown", "unconfirmed"),
+            (0, [snapshot(service=True)], "unknown", "service_or_trouble"),
+            (0, [snapshot(trouble=True)], "unknown", "service_or_trouble"),
+            (0, [TimeoutError()], "unknown", "unavailable"),
+        ):
+            samples = [snapshot(), snapshot(), *countdown, *tail]
+            with session(panel.PanelResultError(ef)) as wire, patch.object(
+                    control, "observe", side_effect=samples) as observe:
+                result = await control.execute("arm_mode_2", 1, True)
+                self.assertEqual((result["result"], result["observation"]), (expected, observation))
+                self.assertEqual(observe.await_count, len(samples))
+                wire.assert_awaited_once_with(130, 1, CODE + bytes([1, 0, 0, 0]))
+
+    async def test_alarm_overrides_matching_state_and_delay(self):
+        for alarm in control.ALARMS:
+            for action, active in (("disarm", set()), ("arm_mode_0", {control.ARMED}),
+                                   ("arm_mode_2", {"partition_exit_time_short"})):
+                with self.subTest(alarm=alarm, action=action):
+                    self.assertEqual(control.observed(active | {alarm}, action), "alarm_active")
+
+    async def test_deadline_cancels_stalled_readback(self):
+        async def stalled(*args):
+            await asyncio.Event().wait()
+
+        with session(panel.PanelResultError(0)) as wire, patch.object(control, "observe", return_value=snapshot()), \
+                patch.object(control, "sample", stalled), patch.object(control, "VERIFY_SECONDS", 0.01):
+            result = await asyncio.wait_for(control.execute("arm_mode_1", 1, True), 1)
+        self.assertEqual(result["observation"], "unavailable")
+        self.assertEqual(result["result"], "unknown")
+        wire.assert_awaited_once()
+
     async def test_no_retry(self):
         for answer, after, expected, observation in (
             (TimeoutError(), [snapshot([control.ARMED])], "unknown", "target_observed"),
             (ConnectionError(), [TimeoutError()], "unknown", "unavailable"),
             (panel.PanelResultError(255), [snapshot()] * 3, "unknown", "unconfirmed"),
             (panel.PanelResultError(0), [snapshot(flags=1)], "unknown", "identity_or_settings_changed"),
-            (panel.PanelResultError(0), [snapshot(["partition_exit_time_long"])], "unknown", "exit_delay"),
+            (panel.PanelResultError(0), [snapshot(["partition_exit_time_long"])] * control.MAX_READS, "unknown", "exit_delay"),
             (panel.PanelResultError(255), [snapshot(), snapshot([control.ARMED])], "confirmed", "target_observed"),
         ):
             with session(answer) as wire, patch.object(control, "observe", side_effect=[snapshot()] * 2 + after):

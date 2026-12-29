@@ -58,8 +58,13 @@ może się jeszcze zmienić między ostatnim odczytem a wysłaniem polecenia.
   Po czasie na wyjście centrala może nadal załączyć czuwanie. Nie powtarzaj
   operacji tylko z powodu braku odpowiedzi.
 
-Program sprawdza stan do trzech razy. Kończy po zaobserwowaniu celu,
-odliczania, zmiany konfiguracji lub błędu. Nie anuluje odliczania i nie
-kasuje alarmów. Powiązane automatyzacje mogą wpłynąć na inne urządzenia.
+Program zwykle sprawdza stan do trzech razy. Podczas odliczania czasu na
+wyjście przy załączaniu czuwania czeka trzy sekundy między odczytami.
+Po zakończeniu odliczania sprawdza stan do trzech razy. Łączny limit to 31
+odczytów lub 90 sekund. Po przekroczeniu czasu zwraca `unavailable`.
+Aktywny alarm ma pierwszeństwo przed zgodnym stanem czuwania. Tryb
+serwisowy, awaria przy załączaniu, zmiana ustawień lub błąd odczytu
+także kończą weryfikację. Program nie anuluje odliczania ani nie kasuje
+alarmów. Powiązane automatyzacje mogą wpłynąć na inne urządzenia.
 Kod zakończenia 0 oznacza potwierdzenie, 1 brak potwierdzenia, 2 błąd.
 Zweryfikuj stan końcowy niezależnie.
