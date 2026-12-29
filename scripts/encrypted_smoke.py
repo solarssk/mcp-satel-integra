@@ -259,7 +259,7 @@ async def exercise(call, restricted):
             reply = await call(request("tools/call", {"name": "get_account", "arguments": args}, index))
             result = reply["result"]
             assert not result.get("isError") and "9876" not in json.dumps(result)
-            payloads[index] = result["structuredContent"]
+            payloads[index] = result.get("structuredContent") or json.loads(result["content"][0]["text"])
         assert payloads[110]["name"] == payloads[111]["name"] == "Fixture"
         assert payloads[112]["existing"] == payloads[113]["lock_bits"] == [1]
         assert payloads[114]["name"] == payloads[115]["name"] == "Fixture"

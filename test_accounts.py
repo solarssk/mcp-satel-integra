@@ -2,7 +2,10 @@
 
 import json
 import os
+from pathlib import Path
 import unittest
+
+import jsonschema
 from unittest.mock import AsyncMock, patch
 
 import accounts
@@ -17,6 +20,24 @@ NAME = b"Example".ljust(16)
 @patch.dict(os.environ, SATEL_MODE="encrypted", SATEL_ACCOUNT_READS=PERMITTED,
             SATEL_ACCOUNT_CODE_FILE="fixture")
 class Accounts(unittest.IsolatedAsyncioTestCase):
+    async def test_optional_examples(self):
+        instance = server.MCPServer("fixture")
+        with patch.object(server, "mcp", instance):
+            server.register_accounts()
+        tool, = await instance.list_tools()
+        self.assertEqual(tool.name, "get_account")
+        for path in ("docs/tools.md", "docs/tools.pl.md"):
+            selectors = set()
+            for row in Path(path).read_text().splitlines():
+                if row.startswith("| `") and '{"view":' in row:
+                    first, second, _ = row.split(" | ")
+                    args = json.loads(second.strip("`"))
+                    jsonschema.validate(args, tool.input_schema)
+                    selector = args["view"] + (f":{args['number']}" if "number" in args else "")
+                    self.assertEqual(first, f"| `{selector}`")
+                    selectors.add(selector)
+            self.assertEqual(len(selectors), 6)
+
     def test_registration(self):
         with patch.object(server.mcp, "tool") as tool:
             server.register_accounts()
