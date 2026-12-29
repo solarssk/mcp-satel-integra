@@ -146,16 +146,19 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
                     await server.get_event_history(cursor=second["next_cursor"], **settings)
                 self.assertEqual(wire.await_count, 3)
         cursor = "000000"
-        for page in range(1, 9):
-            with session(event_at(f"{page-1:06x}", f"{page:06x}")):
-                data = await server.get_event_history(cursor=cursor, limit=1)
+        for page in range(1, 65):
+            start = (page - 1) * 16
+            entries = [event_at(f"{n:06x}", f"{n+1:06x}") for n in range(start, start + 16)]
+            with session(*entries):
+                data = await server.get_event_history(cursor=cursor, limit=16)
+            self.assertEqual(data["matched"], 16)
             self.assertEqual(data["page"], page)
             self.assertFalse(data["end"])
-            self.assertEqual(data["truncated"], page == 8)
+            self.assertEqual(data["truncated"], page == 64)
             cursor = data["next_cursor"]
         self.assertIsNone(cursor)
         with session() as wire:
-            for cursor in ["a" * 1700, "000001." * 8 + "000002", ".000001",
+            for cursor in ["a" * 13000, "000001." * 64 + "000002", ".000001",
                            "abcdefa.000001", "000001000002.000001", "00ffff.000001"]:
                 with self.assertRaises(ValueError):
                     await server.get_event_history(cursor)
@@ -242,7 +245,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
 
     def test_search(self):
         rows = list(reports.catalog_rows())
-        self.assertEqual(len(rows), 747)
+        self.assertEqual(len(rows), 748)
         self.assertTrue(all(x["reference"] for x in rows))
         page = server.search_catalog("  AlArM ", limit=2)
         later = server.search_catalog("alarm", offset=page["next_offset"])
@@ -351,3 +354,48 @@ class HistoryFilterTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 await server.get_resource_history("output", 0)
             wire.assert_not_awaited()
+
+
+class ReadCoverageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_partial_slots(self):
+        with session(model(), slot(1, 4), panel.PanelResultError(8), slot(1, 6)):
+            page = await server.get_inventory("zone", start=4, limit=3)
+            self.assertEqual([x["number"] for x in page["items"]], [4, 6])
+            self.assertEqual(page["errors"], [{"number": 5, "result": "0x08"}])
+            self.assertEqual((page["requested"], page["count"], page["next_start"]), (3, 2, 7))
+        with session(panel.PanelResultError(8)):
+            page = await server.get_inventory("timer", numbers=[54])
+            self.assertTrue(page["partial"])
+            self.assertEqual(page["items"], [])
+        for exc in (panel.PanelResultError(2), ValueError(), panel.BusyError(), TimeoutError()):
+            with session(exc) as wire, self.assertRaises((ValueError, server.ToolError)):
+                await server.get_inventory("timer")
+            wire.assert_awaited_once()
+
+    async def test_independent_readings(self):
+        with session(model(), TimeoutError(), b"\x05\xff\xff", b"\x07\0\0"):
+            result = await server.get_measurements([3, 5], [7], separate=True)
+        self.assertEqual(result["temperatures"], [{"zone": 3, "status": "timeout"},
+                                                  {"zone": 5, "status": "undetermined", "celsius": None}])
+        self.assertEqual(result["output_powers"], [{"output": 7, "watts": 0, "status": "measured"}])
+        self.assertEqual((result["timeouts"], result["undetermined"]), (1, 1))
+        with session(model(), panel.BusyError()) as wire, self.assertRaises(server.ToolError):
+            await server.get_measurements([3, 5], separate=True)
+        self.assertEqual(wire.await_count, 2)
+
+    def test_wire_type_hints(self):
+        self.assertIn("DLOADX", server.explain_code("partition", 0)["label"])
+        self.assertIn("model niepotwierdzony", server.explain_code("expander", 12)["label"])
+        self.assertIsNone(panel.decode_system(bytes(7) + bytes([7, 0]))["weekday_monday_zero"])
+        self.assertEqual(panel.decode_system(bytes(7) + bytes([0x83, 0xF8]))["panel_type_nibble"], 8)
+
+    async def test_short_description(self):
+        reply = bytes.fromhex("0401") + bytes(3) + b"Fixture".ljust(16)
+        with session(record(1, True), reply) as wire:
+            event = await server.get_event(describe=True, text_format="short")
+            self.assertEqual(event["description"], "Fixture")
+            wire.assert_awaited_with(0x8F, 21, bytes.fromhex("0401"))
+        with session(record(1, True), bytes(21)):
+            event = await server.get_event(describe=True, text_format="short")
+            self.assertIsNone(event["description"])
+            self.assertEqual(event["previous"], "010203")

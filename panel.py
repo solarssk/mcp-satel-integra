@@ -85,6 +85,14 @@ def matching_response(body, command, size):
     )
 
 
+class PanelResultError(ValueError):
+    """A checksum-verified EF response, distinct from malformed frames."""
+
+    def __init__(self, code: int):
+        self.code = code
+        super().__init__(f"ETHM result 0x{code:02X} instead of requested data")
+
+
 class Decoder:
     """Incrementally decode a single bounded stream of ETHM frames."""
 
@@ -114,7 +122,7 @@ class Decoder:
         elif self.synced and byte == 0x0D:
             self.synced = False
             if matching_response(self.body, 0xEF, 1):
-                raise ValueError(f"ETHM result 0x{self.body[1]:02X} instead of requested data")
+                raise PanelResultError(self.body[1])
             if matching_response(self.body, self.command, self.size):
                 return bytes(self.body[1:-2])
         elif self.synced and byte == 0xF0:
@@ -354,9 +362,12 @@ def decode_system(data):
         local_time = datetime.strptime(data[:7].hex(), "%Y%m%d%H%M%S").isoformat()
     except ValueError:
         local_time = None
+    weekday = data[7] & 7
     return {
         "local_time": local_time,
         "clock_valid": local_time is not None,
+        "weekday_monday_zero": weekday if weekday < 7 else None,
+        "panel_type_nibble": data[8] & 15,
         "service_mode": bool(data[7] & 0x80),
         "troubles": bool(data[7] & 0x40),
         "acu_100_present": bool(data[8] & 0x80),
@@ -397,10 +408,10 @@ def standard_cursor(cursor):
     return key
 
 
-async def event(cursor, describe=False, explain=False):
+async def event(cursor, describe=False, explain=False, short=False):
     key = standard_cursor(cursor)
     if describe:
-        return await described_event(key, explain)
+        return await described_event(key, explain, short)
     return decode_event(await query(0x8C, 14, key), key, explain)
 
 
@@ -428,14 +439,14 @@ def decode_event(d, key, explain=False):
     return report
 
 
-async def described_event(key, explain=False):
+async def described_event(key, explain=False, short=False):
     record = None
     try:
         async with query_session() as request:
             record = decode_event(await request(0x8C, 14, key), key, explain)
             if not record.get("end"):
                 record["description"] = await event_text(
-                    record["code"], record["restore"], request
+                    record["code"], record["restore"], request, short
                 )
     except (ValueError, OSError, LookupError, RuntimeError):
         if record is None or record.get("end"):
@@ -444,10 +455,10 @@ async def described_event(key, explain=False):
     return record
 
 
-async def event_text(code, restore, request=None):
-    key = (0x8000 | (int(restore) << 10) | code).to_bytes(2, "big")
+async def event_text(code, restore, request=None, short=False):
+    key = ((0 if short else 0x8000) | (int(restore) << 10) | code).to_bytes(2, "big")
     read = query if request is None else request
-    data = await read(0x8F, 51, key)
+    data = await read(0x8F, 21 if short else 51, key)
     if data[:2] != key:
         raise ValueError("Wrong event description returned")
     return data[5:].decode(os.getenv("SATEL_ENCODING", "cp1250"), "replace").rstrip(" \0")

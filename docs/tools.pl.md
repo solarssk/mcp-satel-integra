@@ -53,7 +53,7 @@ W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
 | `get_device` | `{"kind":"zone", "number":1, "details":true, "explain":true}` | Odczytaj nazwę i funkcję. Opcja `details` dodaje przypisanie lub czas działania wyjścia. Chroń prywatne nazwy. |
-| `get_inventory` | `{"kind":"zone", "start":1, "limit":1, "details":true}` | Wybierz do ośmiu pozycji. Przy stronicowaniu użyj `next_start`. Nazwy pozostają domyślnie ukryte. |
+| `get_inventory` | `{"kind":"zone", "start":1, "limit":1, "details":true}` | Wybierz do ośmiu pozycji. Przed przejściem do `next_start` sprawdź `partial` i `errors`. Nazwy pozostają domyślnie ukryte. |
 | `get_partition_settings` | `{"number":2, "dependencies":true}` | Sprawdź wymagania dla kodów i parametry opóźnienia. Wspólna maska zależności może dotyczyć timerów lub stref. |
 | `get_zone_map` | `{"numbers":[3, 7]}` | Śledź drogę od wejścia przez strefę do partycji. Wspólne strefy odczytywane są tylko raz. |
 | `get_resource_report` | `{"kind":"output", "numbers":[3], "details":true}` | Łączy przypisania i funkcje z bieżącymi wskazaniami oraz pamięcią dla konkretnych numerów. |
@@ -63,7 +63,7 @@ W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff", "explain":true}` | Odczytaj jeden najnowszy wpis. Do wielu wpisów użyj `get_event_history` z limitem. Rok zapisano modulo cztery. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Odczytaj jeden najnowszy wpis. Do wielu wpisów użyj `get_event_history` z limitem. Rok zapisano modulo cztery. Użyj `describe=true` i `text_format="short"` dla krótkiego opisu centrali. |
 | `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. |
 | `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Sprawdź wpisy przypisane do wejścia 3 od 8.00 do 8.59 w każdym dniu. Serwer pomija niejednoznaczne źródła. |
 
@@ -73,7 +73,7 @@ W nazewnictwie protokołu `zone` to wejście, `partition` to strefa, `object` to
 | --- | --- | --- |
 | `get_temperature` | `{"number":1}` | Odczyt w °C z jednego znanego wejścia pomiarowego. Nie przeszukuj wszystkich wejść w poszukiwaniu czujnika. |
 | `get_output_power` | `{"number":1}` | Odczytaj moc zgodnego wyjścia w watach. `null` oznacza wartość nieokreśloną. Zero jest prawidłowym pomiarem. |
-| `get_measurements` | `{"zones":[1], "outputs":[1]}` | Odczytaj maksymalnie cztery znane punkty pomiarowe łącznie. Brak odpowiedzi przerywa cały odczyt. |
+| `get_measurements` | `{"zones":[1], "outputs":[1]}` | Odczytaj maksymalnie cztery znane punkty pomiarowe łącznie. Opcja `separate=true` pozwala rozpoznać brak odpowiedzi dla każdego punktu osobno. |
 
 Bez kompatybilnych czujników pomiń pomiary. Sama obecność narzędzia na liście nie potwierdza czujnika. Zobacz [różnicę między zerem, brakiem pomiaru a błędem](../RAPORTY.md#jak-odczytać-temperaturę-i-moc).
 

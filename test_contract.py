@@ -234,6 +234,7 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
                 report = await server.get_system_status()
                 self.assertEqual(report, {
                     "local_time": time, "clock_valid": time is not None,
+                    "weekday_monday_zero": 0, "panel_type_nibble": 0,
                     "service_mode": flags, "troubles": flags,
                     "acu_100_present": flags, "int_rx_present": flags,
                     "troubles_memory": flags, "grade_2_or_3": flags,

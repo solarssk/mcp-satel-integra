@@ -9,7 +9,7 @@ FUNCTIONS = {
     "keypad": catalog.KEYPADS,
     # EE option bits explicitly identify partition type 1. Do not infer the
     # remaining wire values from the order of the manual's unnumbered list.
-    "partition": {1: "Strefa z blokadą czasową"},
+    "partition": {0: "Typ 0 (sprawdź rodzaj strefy w DLOADX)", 1: "Strefa z blokadą czasową"},
     "model": catalog.MODELS,
     "language": catalog.LANGUAGES,
     "result": catalog.RESULTS,

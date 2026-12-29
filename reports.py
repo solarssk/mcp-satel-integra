@@ -67,9 +67,19 @@ async def inventory(kind, start, limit, details, labels, numbers):
             raise ValueError("Selection exceeds panel capacity")
         if kind in ("zone", "output") and max(ids) > 128:
             await panel.require_masks(request)
-        rows = [await slot(request, kind, n, details, labels) for n in ids]
+        rows = []
+        errors = []
+        for n in ids:
+            try:
+                rows.append(await slot(request, kind, n, details, labels))
+            except panel.PanelResultError as exc:
+                # EF 08 is a generic failure. It does not prove a vacant address.
+                if exc.code != 8:
+                    raise
+                errors.append({"number": n, "result": "0x08"})
     more = numbers is None and ids[-1] < high
     return {"kind": kind, "first_allowed": low, "last_allowed": high, "count": len(rows),
+            "partial": bool(errors), "errors": errors, "requested": len(ids),
             "next_start": ids[-1] + 1 if more else None, "items": rows}
 
 
@@ -123,7 +133,7 @@ def history_row(event, sources):
     return {**row, "meaning": context}
 
 
-MAX_PAGES = 8
+MAX_PAGES = 64
 
 
 def history_keys(cursor):

@@ -63,7 +63,15 @@ async def active_devices(group, start, limit, labels, details):
             "next_start": selected[limit] if len(selected) > limit else None}
 
 
-async def measurements(zones, outputs):
+async def point(operation, key, field, number):
+    try:
+        reading = await operation(number)
+    except TimeoutError:
+        return {key: number, "status": "timeout"}
+    return {**reading, "status": "undetermined" if reading[field] is None else "measured"}
+
+
+async def measurements(zones, outputs, separate=False):
     """Only sensors selected by the caller. Never probe for telemetry support."""
     ids = zones + outputs
     reports.bounded(len(ids), 1, MEASUREMENTS)
@@ -75,11 +83,17 @@ async def measurements(zones, outputs):
         check_numbers(outputs, info["max_outputs"])
         if max(ids) > 128:
             await panel.require_masks(request)
-        temperatures = [await panel.temperature(n, request) for n in zones]
-        powers = [await panel.output_power(n, request) for n in outputs]
+        if not separate:
+            temperatures = [await panel.temperature(n, request) for n in zones]
+            powers = [await panel.output_power(n, request) for n in outputs]
+    if separate:
+        # A late reply cannot be consumed by the next measurement.
+        temperatures = [await point(panel.temperature, "zone", "celsius", n) for n in zones]
+        powers = [await point(panel.output_power, "output", "watts", n) for n in outputs]
     return {"temperatures": temperatures, "output_powers": powers, "sequential": True,
-            "undetermined": sum(item["celsius"] is None for item in temperatures)
-            + sum(item["watts"] is None for item in powers)}
+            "timeouts": sum(item.get("status") == "timeout" for item in temperatures + powers),
+            "undetermined": sum("celsius" in item and item["celsius"] is None for item in temperatures)
+            + sum("watts" in item and item["watts"] is None for item in powers)}
 
 
 def difference(group, previous, current):

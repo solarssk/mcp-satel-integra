@@ -248,7 +248,7 @@ OUTPUTS = {
 EXPANDERS = {
     1: "CA-64 PP", 2: "CA-64 E", 3: "CA-64 O", 4: "CA-64 EPS", 5: "CA-64 OPS",
     6: "CA-64 ADR", 7: "INT-ORS", 8: "INT-S/SK", 9: "INT-SZ/SZK", 10: "CA-64 DR",
-    11: "CA-64 SR", 12: "ACU-100", 13: "INT-IORS", 14: "CA-64 Ei", 15: "CA-64 SM",
+    11: "CA-64 SR", 12: "ACU-100 (typ protokołu, także kontrolery ACU-220/280, model niepotwierdzony)", 13: "INT-IORS", 14: "CA-64 Ei", 15: "CA-64 SM",
     16: "INT-AV", 17: "INT-IT", 18: "CA-64 EPSi", 19: "INT-SCR", 20: "INT-ENT",
     21: "INT-RX", 22: "INT-TXM", 23: "INT-VG", 24: "INT-KNX", 25: "INT-PP",
     26: "INT-ORSPS", 27: "INT-IORSPS", 28: "INT-ADR",

@@ -50,7 +50,7 @@ that every module implements every command. See the SATEL
 | Status | Part 1, commands 00–08, 0A–19 and 25–2B | All 32 exposed reports. Count is the number of set IDs. Alarm memory describes the past. |
 | System | 1A | The trouble indicator and the trouble memory option are independent flags. Grade 2/3 is an option, not certification. |
 | Device | EE, both programming manuals §4.3.5 and §5.2 | 98 zone reactions (0–97) and 124 output functions (0–123). Functions 121 and 122 are documented for Plus, and 123 for Plus 1.25. Zero is meaningful in both domains. |
-| Partition | EE options and programming §4.2.3 | Only type 1 is explicitly numbered in these option definitions. Other type IDs remain raw. Timer and object function bytes have no assigned local label. |
+| Partition | EE options and programming §4.2.3 | Only type 1 is explicitly numbered in the option definitions. Type 0 has a verification hint. Other type IDs remain raw. Timer and object function bytes have no assigned local label. |
 | Bus | EE type 3 | Use protocol device IDs 129–192 for expanders, 193–210 for keypad bus devices. The dictionaries have 28 and 12 types respectively. IDs include virtual keypads. Model-specific availability is not inferred. |
 | Events | 8C, 8F and Appendices 1–3 | 383 documented (code, R) pairs over 258 numbers, 8 classes and 19 description kinds. Missing pairs yield null. |
 | Result | EF, page 20 | Offline only. 0xFF acknowledges receipt. Only 0x00 reports success. 0x80–0x8F share the documented general error. |
@@ -84,7 +84,7 @@ block cannot establish the health of the whole system.
 ## Bounded reports
 
 References are to part 1 of the [integration description dated 2023-02-22](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf).
-Every procedure uses one serialized session and the shared nine-second budget, including queue time. No automatic reconnect, fallback, polling or persisted cursor. A mandatory failure aborts the report. Keep individual reads available for devices that lack optional commands.
+Each session has a nine-second budget including queue time. Reports use one serialized session by default. No automatic reconnect, fallback, polling or persisted cursor. A mandatory failure aborts the report. Keep individual reads available for devices that lack optional commands.
 
 | Read | Commands | Bounds and interpretation |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ The cursor always moves towards older records, including after a page with no
 matches. The opaque continuation carries the bounded list of consumed keys,
 grouped by page, and the next wire key. Pass it unchanged. The server rejects
 repeated keys across pages without persisting installation data. Stop on a
-null or repeated cursor, error or eight pages. At the budget boundary
+null or repeated cursor, error or 64 pages (at most 1,024 returned matches across a walk). At the budget boundary
 `truncated=true` with `end=false` distinguishes a cut-off from an observed
 end record. The order switch reverses matches within one page. Category counts
 cover returned matches only. Pages omit raw source and partition octets.
@@ -139,7 +139,11 @@ two endpoints cannot detect intervening transitions.
 `get_measurements` uses only explicitly selected 7D and 7B reads (part 1,
 p. 4). At most four measurement points, unique per kind. IDs above 128 require
 a 256 Plus and extended masks. Null means the panel supplied FFFF. On a
-transport failure discard the batch. The shared deadline still applies.
+transport failure the default batch stops. With `separate=true`, a capacity
+check precedes up to four independent read sessions. Each point reports
+`measured`, `undetermined` or `timeout`. Only a timeout omits the value field.
+No point is retried. Busy, disconnection and invalid responses stop the report.
+Allow up to five session budgets including validation.
 
 ### Optional fault blocks
 
@@ -203,7 +207,7 @@ the mandatory protocol request still produces a tool error.
 Measurement calls validate the returned resource ID and permit 1–256, with
 extended-resource checks above 128. The temperature encoding is in half-degree
 increments starting at −55 °C; output power is in tenths of a watt.
-An explicit undetermined value is null, whereas a timeout, competing session,
+For single-point tools an explicit undetermined value is null, whereas a timeout, competing session,
 unsupported command or malformed response is a tool error. A non-temperature
 zone may not reply at all; do not infer a missing sensor solely from a timeout.
 Firmware and attached-device support must be verified on an isolated bench.
@@ -266,3 +270,25 @@ Use an isolated test installation. Verify the selected existing plaintext integr
   followed by their historical counterparts (20–24). Group labels within one
   block and one scope only. Preserve each bit position including unknowns.
   Numeric jamming levels and SIM codes are never counted as flag positions.
+
+## Read coverage audit
+
+This table compares the server with the [SATEL integration description dated 2023-02-22](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf), parts 1–3. It does not claim coverage of unpublished commands or later firmware additions.
+
+| Reference | What the server can report | Gap or decision |
+|---|---|---|
+| 00–31, pp. 3–10 | 32 named masks, RTC and eight current/stored fault blocks | 09 is omitted. From 1.12 it duplicates 0A. Older panels may suppress 09. Blocks 6–7 describe the upper radio and zone banks. |
+| 1A, p. 7 | Local time, flags, weekday and panel family | `weekday_monday_zero` is 0–6 or null for reserved 7. `panel_type_nibble` is the low four bits. Use 7E to distinguish variants within a family. |
+| 7B–7E, p. 4 | Output watts, module features, temperature and model limits | No list of measurement-capable addresses is defined here. Power requires compatible firmware (module build from 2022-01-20 and panel 1.20 from 2022-01-19 or newer). A label, function or active output bit cannot establish power consumption. |
+| 7F, pp. 5–6 | Five, six or seven bytes of pending indications | A new connection can return many set bits. Use two explicit status snapshots for actual differences. Automatic notification configuration changes module behavior and is excluded. |
+| 8C, p. 12 | Standard event records and bounded paging | Separate Grade 2/3 log support would require the other start marker and its own end test. The standard cursor rejects that marker. Raw actor revision and object bits are not returned as general identifiers. |
+| 8F, p. 13 | With `describe=true`, select `text_format="short"` (16 bytes) or default long (46 bytes) | The three description type bytes remain unexposed. Keep echo validation and return the event even when text is unavailable. |
+| EE, pp. 19–20 | Types 0, 1, 3–6 and 15–19 | Types 2 and 7 expose user and telephone labels. They remain outside general discovery. Timer labels do not give schedules. Output duration does not give the time remaining. |
+| E0–E3 and E8, pp. 14–18 | No account queries | Self information, users, permissions, locks and credential-related records require separate access controls. Do not mix them into anonymous inventory. |
+| 80–8B, 8D–8E, 90–91, A0–A3, E4–EA | No control or programming tools | These include state changes and credential management. E8 mixes reads and writes. No arbitrary command passthrough is provided. |
+
+### Incomplete inventory pages
+
+`requested` counts attempted slots and `count` counts valid rows. A verified EF 08 in response to EE adds an entry to `errors` with the requested number and result code and sets `partial=true`. The next page starts after the last attempted address, even when every address failed. The response means a generic error (p. 20). It cannot distinguish an unused address from an unavailable request. Other result codes, invalid replies and transport errors stop the page.
+
+Type 12 on the expander bus denotes the ACU-100 protocol type. The [ACU-280 guide, p. 31](https://alarmserwis.pl/instrukcje-satel/acu-280_pl_d3cf1b03.pdf#page=33) shows an ACU-220/280 module with an ACU-100 designation. Keep the name and type separate. EE points to DLOADX for partition types. For code 0 the catalog gives a verification hint without guessing the configured behavior from the order of the manual.
