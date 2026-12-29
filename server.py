@@ -94,6 +94,7 @@ def capabilities() -> dict:
             "measurements": insights.MEASUREMENTS, "changes_bytes": [5, 6, 7],
             "basic_fault_blocks": [1, 2, 3, 4, 5], "optional_fault_blocks": [6, 7, 8],
         },
+        "grade_history_enabled": reports.grade_enabled(),
         "panel_writes": False,
         "profile_edit": editable,
         "configured": bool(
@@ -127,9 +128,9 @@ async def panel_info(include_module: bool = False, explain: bool = False) -> dic
 
 
 @mcp.tool(annotations=read)
-async def get_status(group: Group, extended: bool = False, explain: bool = False) -> dict:
-    """Read active IDs. Extended requests 256 zone/output bits. Explain adds a Polish label, kind and count."""
-    return annotate(await read_panel(panel.status, group, extended), explain, meanings.status)
+async def get_status(group: Group, extended: bool = False, explain: bool = False, suppressed: bool = False) -> dict:
+    """Read active IDs. Extended requests 256 zone/output bits. Suppressed selects 09 only for armed_partitions. Older firmware may hide armed IDs."""
+    return annotate(await read_panel(panel.status, group, extended, suppressed), explain, meanings.status)
 
 
 @mcp.tool(annotations=read)
@@ -198,13 +199,14 @@ async def get_partition_settings(number: int, dependencies: bool = False,
 
 
 @mcp.tool(annotations=read)
-async def get_event_history(cursor: str = "ffffff", limit: int = 8, scan_limit: int = 16,
+async def get_event_history(cursor: str | None = None, limit: int = 8, scan_limit: int = 16,
                             code: int | None = None, restore: bool | None = None,
                             category: int | None = None, month: int | None = None,
                             day: int | None = None, oldest_first: bool = False,
                             include_sources: bool = False, from_minute: int | None = None,
-                            through_minute: int | None = None) -> dict:
-    """Page the standard log, newest first. Up to 16 matches in 32 records. Filters use AND.
+                            through_minute: int | None = None, grade: bool = False) -> dict:
+    """Page the standard log or opt into Grade 2/3 with grade=true if enabled on the server,
+    newest first. Omit cursor to start. Keep grade unchanged. Up to 16 matches in 32 records. Filters use AND.
     Pass next_cursor unchanged. Stop on null, a repeated cursor, an error or after 64 pages.
     Truncated means the page budget was reached. Oldest-first reverses only this page.
     Inclusive local minute range (0 to 1439) within each day. Split overnight ranges.
@@ -212,7 +214,7 @@ async def get_event_history(cursor: str = "ffffff", limit: int = 8, scan_limit: 
     """
     filters = reports.event_filters(code, restore, category, month, day)
     return await read_panel(reports.history, cursor, limit, scan_limit, filters,
-                            oldest_first, include_sources, reports.time_window(from_minute, through_minute))
+                            oldest_first, include_sources, reports.time_window(from_minute, through_minute), None, grade)
 
 
 @mcp.tool(annotations=read)

@@ -41,7 +41,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         d = bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff")
         with patch.object(panel, "query", AsyncMock(return_value=d)):
             result = await panel.event("ffffff")
-            self.assertEqual(result["previous"], "010203")
+            self.assertEqual(result["previous"], panel.sign_cursor("010203", "single"))
             self.assertEqual(result["code"], 258)
             self.assertEqual(result["minutes"], 512)
             self.assertTrue(result["restore"])

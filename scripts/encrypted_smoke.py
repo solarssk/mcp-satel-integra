@@ -23,9 +23,11 @@ INIT = {
 RESPONSES = {
     b"\x7e": b"\x7e\x03" + b"12320230101" + b"\x00\xff",
     b"\x7c": b"\x7c" + b"20520250101\x01",
+    b"\x09": bytes.fromhex("09 01 00 00 00"),
+    bytes.fromhex("8c00ffff"): bytes.fromhex("8c 10 41 c2 00 0d 02 07 00 01 02 03 00 ff ff"),
     b"\x0a": b"\x0a\x01\x02\x00\x00",
     b"\xee\x05\x01": b"\xee\x05\x01\x07" + b"Demo sensor".ljust(16) + b"\x02",
-    b"\x8c\xff\xff\xff": b"\x8c" + bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff"),
+    b"\x8c\xff\xff\xff": b"\x8c" + bytes.fromhex("30 41 c2 00 0d 02 07 00 03 02 01 ff ff ff"),
     b"\x8f\x85\x02": b"\x8f\x85\x02" + bytes.fromhex("02 0005") + b"Demo event".ljust(46),
     b"\x1b": b"\x1b" + bytes(47),
     b"\x1a": b"\x1a" + bytes.fromhex("20320229123456 00 00"),
@@ -70,7 +72,7 @@ CALLS = {
     "get_active_devices": {"group": "outputs", "details": True},
     "get_measurements": {"zones": [1], "outputs": [1]},
     "get_status_delta": {"previous": {"outputs": [5]}},
-    "get_resource_history": {"kind": "zone", "number": 1, "cursor": "030201", "from_minute": 510},
+    "get_resource_history": {"kind": "zone", "number": 1, "from_minute": 510},
     "get_zone_map": {"numbers": [1]},
     "get_alarm_report": {"include_memory": True},
     "get_fault_report": {"parts": [2, 3], "include_memory": True},
@@ -92,7 +94,7 @@ EXPECTED = {
     "search_catalog": {"total": 2},
     "get_inventory": {"count": 1, "next_start": 2},
     "get_partition_settings": {"object": 1, "timer_or_partition_bits": [1, 32]},
-    "get_event_history": {"matched": 1, "scanned": 1, "end": True},
+    "get_event_history": {"matched": 1, "scanned": 2, "end": True},
     "get_status_report": {},
     "get_diagnostics": {"reports_read": 32, "sequential": True},
     "get_changed_reports": {"changes": [{"command": "0x00", "report": "violations"}]},
@@ -222,6 +224,19 @@ async def exercise(call):
     assert payloads["get_zone_map"]["zones"][0]["object"] == 1
     assert payloads["get_alarm_report"]["memory"]["zone"]["numbers"] == []
     assert payloads["get_fault_report"]["current"]["indicators"] == 0
+    assert payloads["capabilities"]["grade_history_enabled"]
+    for index, (name, args) in enumerate((
+        ("get_status", {"group": "armed_partitions", "suppressed": True}),
+        ("get_event_history", {"grade": True}),
+    ), 100):
+        reply = await call(request("tools/call", {"name": name, "arguments": args}, index))
+        result = reply["result"]
+        assert not result.get("isError"), name
+        payloads[index] = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+    assert payloads[100]["active"] == [1] and payloads[100]["suppressed_requested"]
+    assert payloads[101]["log"] == "grade_2_3" and payloads[101]["matched"] == 1 and payloads[101]["end"]
+    # Each transport launches a separate process with its own cursor key.
+    assert payloads["get_event"].pop("previous").startswith("030201:")
     return payloads
 
 
@@ -312,7 +327,7 @@ async def main(mode):
             env = {
                 **os.environ, "SATEL_HOST": "127.0.0.1",
                 "SATEL_PORT": str(listener.sockets[0].getsockname()[1]),
-                "SATEL_MODE": mode,
+                "SATEL_MODE": mode, "SATEL_GRADE_HISTORY": "1",
                 "SATEL_EDIT_PROFILES": "0", "SATEL_DB": str(database),
                 "MCP_TRANSPORT": "stdio",
             }
@@ -329,15 +344,16 @@ async def main(mode):
         [b"\x8c\xff\xff\xff", b"\x8f\x85\x02"], [b"\x1b"],
         [b"\x1a"], [b"\x7d\x01"], [b"\x7b\x01"], [b"\x0a"],
         [b"\x7e", b"\xee\x05\x01"], [b"\x7e", PARTITION],
-        [b"\x8c\xff\xff\xff", b"\x8c\x01\x02\x03"], [b"\x7e", b"\x0a", b"\x18"],
+        [b"\x8c\xff\xff\xff", b"\x8c\x03\x02\x01", b"\x8c\x01\x02\x03"], [b"\x7e", b"\x0a", b"\x18"],
         [bytes([c]) for c in [0x7E, 0x1A, *STATUS_IDS, *range(27, 37)]],
         [b"\x7f"],
         [b"\x7e", b"\x17", b"\xee\x11\x03"], [b"\x7e", b"\x17", b"\xee\x11\x03"],
         [b"\x7e", b"\x7d\x01", b"\x7b\x01"], [b"\x7e", b"\x17"],
-        [b"\x7e", b"\x8c\x03\x02\x01", b"\x8c\x01\x02\x03"],
+        [b"\x7e", b"\x8c\xff\xff\xff", b"\x8c\x03\x02\x01", b"\x8c\x01\x02\x03"],
         [b"\x7e", b"\xee\x05\x01", b"\xee\x10\x02"],
         [bytes([c]) for c in (126, 2, 3, 19, 20, 39, 43, 4, 5, 21, 22)],
         [bytes([c]) for c in (28, 29, 33, 34)],
+        [bytes([9])], [bytes.fromhex("8c00ffff"), bytes.fromhex("8c010203")],
     ] * 2
     expected_requests = [request for session in expected_sessions for request in session]
     assert peer.requests == expected_requests, "Unexpected ETHM request sequence"

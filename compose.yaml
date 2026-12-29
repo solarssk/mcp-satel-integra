@@ -13,6 +13,7 @@ services:
       SATEL_PORT:
       SATEL_MODE:
       SATEL_KEY_FILE:
+      SATEL_GRADE_HISTORY: ${SATEL_GRADE_HISTORY:-0}
       SATEL_ENCODING: ${SATEL_ENCODING:-cp1250}
       SATEL_EDIT_PROFILES: "0"
     volumes:

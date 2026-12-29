@@ -33,7 +33,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 | --- | --- | --- |
 | `panel_info` | `{"include_module":true, "explain":true}` | Inspect model, capacity and `module_status`. Capacity includes unused slots. Compare `max_partitions` with `max_objects` (subsystems). Partition and object lookups check the model first. |
 | `get_system_status` | `{"explain":true}` | Check the panel clock and trouble and service flags. The memory setting alone cannot confirm a fault. |
-| `get_status` | `{"group":"armed_partitions", "explain":true}` | List active IDs in one group. Pick a key below. |
+| `get_status` | `{"group":"armed_partitions", "explain":true}` | List active IDs in one group. Pick a key below. For older firmware, `suppressed=true` on `armed_partitions` requests 09. Hidden partitions may still be armed. From 1.12 it matches default 0A. |
 | `get_status_report` | `{"groups":["outputs", "alarms"]}` | Read up to 32 distinct groups and retain `baseline` for comparison. |
 | `get_status_delta` | `{"previous":{"outputs":[5]}}` | Pass `baseline` from the same panel in `previous`. Short changes between samples may be missed. |
 | `get_changed_reports` | `{}` | Check shared pending-data hints. Read the indicated group to confirm its state. |
@@ -63,9 +63,9 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest record once. For multiple entries use `get_event_history` with a limit. The year is modulo four. Use `describe=true` with `text_format="short"` for short panel text. Both formats include `description_meta` with the long context and short flags. If `catalog_match` is false, verify the source on the panel. Null means the local catalog lacks this event pair. |
-| `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filter standard log entries. Preserve filters and pass `next_cursor` unchanged. |
-| `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Read records explicitly attributed to zone 3 from 08:00 through 08:59 on each date. Ambiguous sources are excluded. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest record once. For multiple entries use `get_event_history` with a limit. The year is modulo four. Use `describe=true` with `text_format="short"` for short panel text. Both formats include `description_meta` with the long context and short flags. If `catalog_match` is false, verify the source on the panel. Null means the local catalog lacks this event pair. Only pass the signed `previous` from `get_event` back to `get_event`. Raw continuation indices are rejected. Restart from the latest event after a server restart or worker change. |
+| `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filter standard log entries. Preserve filters and pass `next_cursor` unchanged. Grade 2/3 history is disabled by default. Set `SATEL_GRADE_HISTORY=1` only if every client is authorized to read this log. Restart the server or recreate its container. Start with `{"grade":true,"limit":1}`, then pass `grade=true` with each `next_cursor`. Stop on null. The switch applies to the whole server and does not check keypad roles. Use only the unchanged `next_cursor` from this tool and log. Restart the walk after a server restart or worker change. |
+| `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Read records explicitly attributed to zone 3 from 08:00 through 08:59 on each date. Ambiguous sources are excluded. Use only the unchanged `next_cursor` from this tool and log. Restart the walk after a server restart or worker change. |
 
 ## Optional measurements
 

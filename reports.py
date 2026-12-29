@@ -1,5 +1,6 @@
 """Bounded read-only reports, one ETHM session per request. No client state."""
 
+import os
 from collections import Counter
 
 import catalog
@@ -139,7 +140,7 @@ def history_row(event, sources):
 MAX_PAGES = 64
 
 
-def history_keys(cursor):
+def history_keys(cursor, grade):
     # The final component is the next key. Earlier components are the keys
     # consumed on each prior page. No history is persisted by the server.
     if len(cursor) > MAX_PAGES * (SCAN_SIZE * 6 + 1):
@@ -152,12 +153,14 @@ def history_keys(cursor):
         if not 6 <= len(page) <= 6 * SCAN_SIZE or len(page) % 6:
             raise ValueError("Invalid history cursor")
         for i in range(0, len(page), 6):
-            seen.add(next_key(page[i:i + 6], seen))
-    return next_key(current, seen), seen, len(pages) + 1
+            seen.add(next_key(page[i:i + 6], seen, grade))
+    return next_key(current, seen, grade), seen, len(pages) + 1
 
 
-def next_key(value, seen):
-    key = panel.standard_cursor(value)
+def next_key(value, seen, grade):
+    key = panel.event_cursor(value, grade)
+    if grade and not seen and key != bytes.fromhex("00ffff"):
+        raise ValueError("Grade history requires its start marker")
     if key in seen or (seen and key == b"\xff\xff\xff"):
         raise ValueError("Event cursor did not advance")
     return key
@@ -195,12 +198,26 @@ def event_matches(event, filters, window, resource):
     return all(event[field] == value for field, value in filters.items())
 
 
-async def history(cursor, limit, scan_limit, filters, oldest_first, sources, window=None, resource=None):
+def grade_enabled():
+    return os.getenv("SATEL_GRADE_HISTORY") == "1"
+
+
+def history_cursor(cursor, grade):
+    if grade and not grade_enabled():
+        raise ValueError("Grade history disabled")
+    domain = "grade" if grade else "standard"
+    if cursor is None:
+        cursor = "00ffff" if grade else "ffffff"
+    return panel.open_cursor(cursor, domain), domain
+
+
+async def history(cursor, limit, scan_limit, filters, oldest_first, sources, window=None, resource=None, grade=False):
+    cursor, domain = history_cursor(cursor, grade)
     if resource:
         bounded(resource[1], 1, 256)
     bounded(limit, 1, HISTORY_SIZE)
     bounded(scan_limit, 1, SCAN_SIZE)
-    key, seen, page = history_keys(cursor)
+    key, seen, page = history_keys(cursor, grade)
     rows: list[dict] = []
     visited: list[bytes] = []
     async with panel.query_session() as request:
@@ -208,7 +225,7 @@ async def history(cursor, limit, scan_limit, filters, oldest_first, sources, win
             info = await identity(request)
             bounded(resource[1], 1, info[LIMITS[resource[0]]])
         while len(rows) < limit and len(visited) < scan_limit:
-            event = panel.decode_event(await request(0x8C, 14, key), key, True)
+            event = panel.decode_event(await request(0x8C, 14, key), key, True, grade)
             if event.get("end"):
                 key = None
                 break
@@ -216,8 +233,13 @@ async def history(cursor, limit, scan_limit, filters, oldest_first, sources, win
             seen.add(key)
             if event_matches(event, filters, window, resource):
                 rows.append(history_row(event, sources))
-            key = next_key(event["previous"], seen)
-    return history_page(rows, visited, key, page, cursor, oldest_first)
+            key = next_key(event["previous"], seen, grade)
+    result = history_page(rows, visited, key, page, cursor, oldest_first)
+    if result["next_cursor"] is not None:
+        result["next_cursor"] = panel.sign_cursor(result["next_cursor"], domain)
+    if grade:
+        result["log"] = "grade_2_3"
+    return result
 
 
 def history_page(rows, visited, key, page, cursor, oldest_first):

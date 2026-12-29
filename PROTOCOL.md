@@ -29,7 +29,7 @@ The pinned `satel-integra` library supplies the checksum and wire constants. Syn
 
 ## Additional status and trouble history
 
-The existing group names retain their meanings. Discover the supported report names via `capabilities`; this includes additional zone faults, partition modes and alarm history. Commands 28–2B are firmware-dependent and may reply with a delay. A tool error is unknown, not an empty bitmap. Command 09 is deliberately not duplicated because its arming semantics depend on panel firmware.
+The existing group names retain their meanings. Discover the supported report names via `capabilities`; this includes additional zone faults, partition modes and alarm history. Commands 28–2B are firmware-dependent and may reply with a delay. A tool error is unknown, not an empty bitmap. Only get_status with armed_partitions and suppressed=true selects 09. The response includes suppressed_requested=true. Use default 0A for actual arming state.
 
 `get_troubles(part=1, memory=false)` retains current-fault behavior. Select `memory=true` to read historical faults without clearing them. Parts 2 and 5 have different historical block lengths. Bit numbering is local to the selected block, not a zone ID. For historical part 2, `sim_cme_error` and `sim_cme_error_memory` are numeric BCD codes (zero or nonapplicable, null if invalid); their bytes are excluded from `set_bits`. For blocks 6–8 see [optional fault blocks](#optional-fault-blocks).
 
@@ -117,6 +117,14 @@ one-based set positions without inferring the relationship. EE/19 requires
 compatible firmware. Choosing EE/18 deliberately omits the mask.
 
 History applies exact code, restore, category, month and day filters together.
+Only the appropriate start marker may be supplied directly. For subsequent
+reads pass the complete server-issued `previous` or `next_cursor`. A process-local
+HMAC binds the entire continuation to single-record reads, standard history
+(including resource history) or Grade history. Raw indices and unsigned page
+chains are rejected before panel access. Restart the walk after a server
+restart or worker change. These tokens verify provenance without encrypting
+the cursor or authenticating the caller.
+
 The cursor always moves towards older records, including after a page with no
 matches. The opaque continuation carries the bounded list of consumed keys,
 grouped by page, and the next wire key. Pass it unchanged. The server rejects
@@ -295,11 +303,11 @@ This table compares the server with the [SATEL integration description dated 202
 
 | Reference | What the server can report | Gap or decision |
 |---|---|---|
-| 00–31, pp. 3–10 | 32 named masks, RTC and eight current/stored fault blocks | 09 is omitted. From 1.12 it duplicates 0A. Older panels may suppress 09. Blocks 6–7 describe the upper radio and zone banks. |
+| 00–31, pp. 3–10 | 32 named masks, RTC and eight current/stored fault blocks | 09 is opt-in. From 1.12 it duplicates 0A. Older panels may suppress 09. Blocks 6–7 describe the upper radio and zone banks. |
 | 1A, p. 7 | Local time, flags, weekday and panel family | `weekday_monday_zero` is 0–6 or null for reserved 7. `panel_type_nibble` is the low four bits. Use 7E to distinguish variants within a family. |
 | 7B–7E, p. 4 | Output watts, module features, temperature and model limits | No list of measurement-capable addresses is defined here. Power requires compatible firmware (module build from 2022-01-20 and panel 1.20 from 2022-01-19 or newer). A label, function or active output bit cannot establish power consumption. |
 | 7F, pp. 5–6 | Five, six or seven bytes of pending indications | A new connection can return many set bits. Use two explicit status snapshots for actual differences. Automatic notification configuration changes module behavior and is excluded. |
-| 8C, p. 12 | Standard event records and bounded paging | Separate Grade 2/3 log support would require the other start marker and its own end test. The standard cursor rejects that marker. Raw actor revision and object bits are not returned as general identifiers. |
+| 8C, p. 12 | Standard and opt-in Grade 2/3 history | Grade starts at 00ffff and ends on a zero first byte regardless of Z. Require E on nonempty slots. Verify echo before testing end. Both walks reject the opposite marker. Raw actor revision and object bits are not returned as general identifiers. |
 | 8F, p. 13 | With `describe=true`, select `text_format="short"` (16 bytes) or default long (46 bytes) | After echo validation, both formats return description_meta. On lookup failure both description fields are null and the event is retained. |
 | EE, pp. 19–20 | Types 0, 1, 3–6 and 15–19 | Types 2 and 7 expose user and telephone labels. They remain outside general discovery. Timer labels do not give schedules. Output duration does not give the time remaining. |
 | E0–E3 and E8, pp. 14–18 | No account queries | Self information, users, permissions, locks and credential-related records require separate access controls. Do not mix them into anonymous inventory. |
@@ -320,4 +328,4 @@ The [SATEL manuals catalog](https://www.satel.pl/instrukcje/) identifies each ed
 | INTEGRA 24/32/64/128 installer manual, PL 07/26, §2, pp. 3–4 | Separate objects from partitions. The 24 has 24 programmable outputs including four virtual positions. A returned slot does not prove a relay exists. |
 | INTEGRA 128-WRL installer manual, EN 11/22, §2, pp. 3–4 | The panel supports eight objects and 32 partitions. Its 21,503-event log capacity differs from the server's 64-page walk. Grade 2 records have separate storage. |
 | INTEGRA programming, EN 11/22, pp. 47–48, 89–91 | Partition behavior is described without a complete numbered EE mapping. One ATD-100/200 detector can occupy two positions with separate thresholds. Do not count readings as physical sensors. |
-| INTEGRA user manual, EN 08/26, pp. 15–16 and §§5.11, 5.13 | Grade 2 event viewing is role-restricted on the panel. Keep it outside ordinary history. Thermostat thresholds differ from live temperatures. Keypad voltage, wireless signal and module diagnostics do not establish corresponding integration commands. |
+| INTEGRA user manual, EN 08/26, pp. 15–16 and §§5.11, 5.13 | Grade 2 event viewing is role-restricted on the panel. Enable SATEL_GRADE_HISTORY=1 only on a server restricted to authorized readers. The grade_history_enabled field of capabilities reports this server-wide switch, independent of panel support. Cursors carry the walk origin for validation and do not authenticate the caller. Only get_event_history with grade=true selects this log. Thermostat thresholds differ from live temperatures. Keypad voltage, wireless signal and module diagnostics do not establish corresponding integration commands. |
