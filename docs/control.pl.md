@@ -137,13 +137,19 @@ polecenia na podstawie samego FF.
 ## Ostatnie zdarzenia i odmowy
 
 Polecenie `python control.py events 8` odczytuje do ośmiu ostatnich wpisów
-ze standardowego dziennika, od najnowszego. Liczba określa limit (1–16).
+ze standardowego dziennika, od najnowszego. Liczba określa limit (1–32).
 Obowiązują te same zasady połączenia. Program nie pyta o kod użytkownika.
 Odczytuje tylko 8C i pomija źródła, tekst z centrali oraz surowe ramki.
 Opisy pochodzą z lokalnego katalogu. Dziesiętny kod zdarzenia interpretuj
 łącznie z flagą `restore`. Rok podano modulo cztery. Przy `end=False`
 program nie napotkał znacznika końca w ramach limitu. Kolejne strony
 można odczytać przez MCP.
+
+Przy limicie 17–32 wpisów program otwiera drugą sesję tylko wtedy, gdy
+na pierwszej stronie nie napotkał końca dziennika. Wznawia odczyt za pomocą
+podpisanego kursora i buduje jedną oś czasu dla obu stron. Błąd kontynuacji
+przerywa polecenie bez wyświetlania niepełnej osi. Dziennik może się zmienić
+między odczytami. Łączenie stron w CLI sprawdzono na danych syntetycznych.
 
 Wskazówki wyróżniają odmowę dostępu (421), nieudane lub przerwane załączanie
 czuwania (454, 988, 1003) i zdarzenia dotyczące błędnych haseł (83, 461).
