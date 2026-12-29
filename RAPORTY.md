@@ -125,7 +125,7 @@ Jeżeli w nowej próbce aktywne są wyjścia 3 i 8, w wyniku dla `outputs` znajd
 
 ## Jak odczytać temperaturę i moc
 
-Dla maksymalnie czterech znanych punktów możesz wybrać `separate=true` w `get_measurements`. Każdy punkt korzysta wtedy z osobnego połączenia. `measured` oznacza liczbę, również zero. `undetermined` oznacza odpowiedź bez ustalonej wartości. `timeout` oznacza brak odpowiedzi w terminie i brak pola wartości. Zajęty kanał, rozłączenie i wadliwa odpowiedź przerywają raport.
+Dla maksymalnie czterech znanych punktów możesz wybrać `separate=true` w `get_measurements`. Każdy punkt korzysta wtedy z osobnego połączenia. `measured` oznacza liczbę, również zero. `undetermined` oznacza odpowiedź bez ustalonej wartości. `timeout` oznacza brak odpowiedzi w terminie i brak pola wartości. Ten status dotyczy tylko oczekiwania na pierwszy bajt odpowiedzi. Jeśli po błędnej ramce nie nadejdzie poprawna odpowiedź przed upływem limitu, raport kończy się błędem. Zajęty kanał i rozłączenie również przerywają raport.
 
 **Nie masz czujników temperatury w SATEL-u?** Pomiń `get_temperature` i argument `zones` w pomiarach. Dostępność narzędzia wynika z możliwości serwera. Nie oznacza, że w instalacji jest termometr. Jeśli znasz tylko wyjście z pomiarem mocy, użyj np. `get_measurements` z `{"outputs":[3]}`. Gdy nie ma żadnych zgodnych urządzeń, pomiń cały rozdział.
 

@@ -142,7 +142,11 @@ a 256 Plus and extended masks. Null means the panel supplied FFFF. On a
 transport failure the default batch stops. With `separate=true`, a capacity
 check precedes up to four independent read sessions. Each point reports
 `measured`, `undetermined` or `timeout`. Only a timeout omits the value field.
-No point is retried. Busy, disconnection and invalid responses stop the report.
+Only expiry while waiting for the first reply byte can produce a point timeout.
+The decoder can resynchronize after a bad frame. If the deadline expires after
+any bytes but before a valid reply, the report fails. Connection setup and
+write timeouts also stop the report. No point is retried. Busy, disconnection
+and invalid responses stop the report.
 Allow up to five session budgets including validation.
 
 ### Optional fault blocks

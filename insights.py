@@ -66,7 +66,7 @@ async def active_devices(group, start, limit, labels, details):
 async def point(operation, key, field, number):
     try:
         reading = await operation(number)
-    except TimeoutError:
+    except panel.SilentReplyTimeout:
         return {key: number, "status": "timeout"}
     return {**reading, "status": "undetermined" if reading[field] is None else "measured"}
 

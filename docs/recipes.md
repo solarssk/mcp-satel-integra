@@ -99,6 +99,6 @@ Skip temperature calls on installations without temperature sensors. Discovery l
 
 > Read only the known power meter on output 3. If its value is unknown, say so.
 
-Use `get_output_power` with `{"number":3}` or `get_measurements` with `{"outputs":[3]}`. A compatible output can report 0 W. A `null` value indicates an undetermined measurement. A timeout means no valid reply arrived in time. It cannot establish sensor presence. The batch tool accepts up to four known points in total. By default a failed read stops the batch. Pass `separate=true` to distinguish timeouts per point from zero and null.
+Use `get_output_power` with `{"number":3}` or `get_measurements` with `{"outputs":[3]}`. A compatible output can report 0 W. A `null` value indicates an undetermined measurement. A timeout means no valid reply arrived in time. It cannot establish sensor presence. The batch tool accepts up to four known points in total. By default a failed read stops the batch. Pass `separate=true` to distinguish silence per point from zero and null. After a partial or rejected reply, the deadline stops the report unless a valid replacement arrives in time.
 
 [Connection errors and recovery](setup.md#troubleshooting) · [Wire format and bounds](../PROTOCOL.md#bounded-reports)

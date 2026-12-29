@@ -3,7 +3,6 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
-from functools import partial
 import os
 from pathlib import Path
 
@@ -189,22 +188,54 @@ async def encrypted_reply(reader, handler):
     return decoded
 
 
+class SilentReplyTimeout(TimeoutError):
+    """Deadline expired while waiting for the first byte of a sent request."""
+
+
+class ReplyReader:
+    """Track only the read phase of this exchange, never its wire contents."""
+
+    def __init__(self, reader):
+        self.reader = reader
+        self.waiting = False
+        self.started = False
+
+    async def readexactly(self, size):
+        self.waiting = True
+        data = await self.reader.readexactly(size)
+        self.started = True
+        return data
+
+
 @asynccontextmanager
 async def query_session():
     """Serialize a short sequence of reads under one connection and deadline."""
     handler = session()
     host = os.environ["SATEL_HOST"]
     port = int(os.environ["SATEL_PORT"])
+    reply = None
     try:
-        async with asyncio.timeout(9), lock:
+        async with asyncio.timeout(9) as deadline, lock:
             reader, writer = await asyncio.open_connection(host, port, limit=2048)
+
+            async def request(command, size, args=b""):
+                nonlocal reply
+                reply = ReplyReader(reader)
+                result = await exchange(reply, writer, handler, command, size, args)
+                reply = None
+                return result
+
             try:
-                yield partial(exchange, reader, writer, handler)
+                yield request
             finally:
                 writer.close()
                 with suppress(OSError):
                     await asyncio.wait_for(writer.wait_closed(), timeout=1)
     except TimeoutError:
+        if deadline.expired() and reply is not None and reply.waiting:
+            if reply.started:
+                raise ValueError("No valid matching response before deadline") from None
+            raise SilentReplyTimeout("ETHM did not respond within the query budget") from None
         raise TimeoutError("ETHM did not respond within the query budget") from None
     except BusyError:
         raise

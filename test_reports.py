@@ -373,7 +373,7 @@ class ReadCoverageTests(unittest.IsolatedAsyncioTestCase):
             wire.assert_awaited_once()
 
     async def test_independent_readings(self):
-        with session(model(), TimeoutError(), b"\x05\xff\xff", b"\x07\0\0"):
+        with session(model(), panel.SilentReplyTimeout(), b"\x05\xff\xff", b"\x07\0\0"):
             result = await server.get_measurements([3, 5], [7], separate=True)
         self.assertEqual(result["temperatures"], [{"zone": 3, "status": "timeout"},
                                                   {"zone": 5, "status": "undetermined", "celsius": None}])
