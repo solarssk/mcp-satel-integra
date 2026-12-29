@@ -21,6 +21,15 @@ with `SATEL_KEY_FILE`. Keep existing encryption enabled. On an existing
 isolated plaintext test network the additional `--accept-cleartext` flag is
 required. It exposes the panel code to anyone observing that traffic.
 
+## Read-only check
+
+Run `python control.py check 1` for partition 1. The same transport rules apply.
+One observation lists active partition indicators and the first local blocker
+for each action. Exit 0 means the check completed, even when all actions are
+blocked. `no_local_blocker` does not verify user rights, occupancy or panel
+acceptance. This check never requests a user code, sends a control command
+or approves a later operation. Live operations repeat all checks.
+
 ## One operation
 
 Run `python control.py --help` for syntax. Supply one action and one partition
@@ -65,5 +74,5 @@ checks after the countdown clears. Verification ends after 31 samples or
 active alarm overrides a matching armed state. A service transition, arming
 trouble, changed settings or a read failure also stops verification.
 The client never cancels pending arming or clears alarms. A single target bit cannot prevent linked automation
-from affecting other devices. Exit status 0 denotes confirmation, 1 a
+from affecting other devices. For live control, exit status 0 denotes confirmation, 1 a
 nonconfirmed result and 2 an error. Verify the final state independently.
