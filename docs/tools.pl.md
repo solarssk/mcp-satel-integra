@@ -35,7 +35,7 @@ W `panel_info` pole `max_partitions` określa limit stref, a `max_objects` limit
 | --- | --- | --- |
 | `panel_info` | `{"include_module":true, "explain":true}` | Porównaj wersje, obsługiwane zakresy i wynik sprawdzenia modułu. Pojemność nie określa liczby zainstalowanych urządzeń. |
 | `get_system_status` | `{"explain":true}` | Sprawdź poprawność zegara, sygnał awarii i tryb serwisowy. Włączona pamięć awarii sama nie świadczy o awarii. |
-| `get_status` | `{"group":"armed_partitions", "explain":true}` | Odczytaj aktywne numery z jednej grupy. Identyfikatory grup znajdziesz poniżej. |
+| `get_status` | `{"group":"armed_partitions", "explain":true}` | Odczytaj aktywne numery z jednej grupy. Identyfikatory grup znajdziesz poniżej. Dla starszych central `suppressed=true` w grupie `armed_partitions` wybiera 09. Ukryte strefy mogą nadal czuwać. Od wersji 1.12 wynik odpowiada domyślnemu 0A. |
 | `get_status_report` | `{"groups":["outputs", "alarms"]}` | Wybierz do 32 różnych grup. Odpowiedź zawiera `baseline` do późniejszego porównania. |
 | `get_status_delta` | `{"previous":{"outputs":[5]}}` | Użyj pola `baseline` z tej samej centrali. Porównanie nie rejestruje krótkich zmian pomiędzy próbkami. |
 | `get_changed_reports` | `{}` | Zwraca wskazówki o zmianach. Faktyczny stan potwierdź przez odczyt odpowiedniej grupy. |
@@ -66,7 +66,7 @@ W `panel_info` pole `max_partitions` określa limit stref, a `max_objects` limit
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
 | `get_event` | `{"cursor":"ffffff", "explain":true}` | Odczytaj jeden najnowszy wpis. Do wielu wpisów użyj `get_event_history` z limitem. Rok zapisano modulo cztery. Użyj `describe=true` i `text_format="short"` dla krótkiego opisu centrali. Oba formaty zwracają `description_meta` z typem długiego opisu i flagami krótkiego. Przy `catalog_match=false` zweryfikuj źródło na centrali. Wartość null oznacza brak pary kodu i flagi powrotu w lokalnym katalogu. |
-| `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. |
+| `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. Historia Grade 2/3 jest domyślnie wyłączona. Ustaw `SATEL_GRADE_HISTORY=1` tylko wtedy, gdy wszyscy klienci mają prawo czytać ten dziennik. Uruchom serwer ponownie lub odtwórz kontener. Zacznij od `{"grade":true,"limit":1}`, potem przekazuj `grade=true` razem z każdym `next_cursor`. Zakończ przy null. Przełącznik działa dla całego serwera i nie sprawdza uprawnień użytkownika manipulatora. |
 | `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Sprawdź wpisy przypisane do wejścia 3 od 8.00 do 8.59 w każdym dniu. Serwer pomija niejednoznaczne źródła. |
 
 ## Opcjonalne pomiary

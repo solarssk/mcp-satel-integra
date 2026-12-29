@@ -2,7 +2,7 @@
 
 import json
 import unittest
-from unittest.mock import AsyncMock, call
+from unittest.mock import AsyncMock, call, patch
 
 import panel
 import reports
@@ -103,6 +103,50 @@ class InventoryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class HistoryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_suppressed_status(self):
+        with session(bytes.fromhex("01000080")) as wire:
+            output = await server.get_status("armed_partitions", suppressed=True, explain=True)
+            self.assertTrue(output["suppressed_requested"])
+            self.assertEqual(output["active"], [1, 32])
+            wire.assert_awaited_once_with(9, 4, b"")
+        with session() as wire, self.assertRaises(ValueError):
+            await server.get_status("doors", suppressed=True)
+        wire.assert_not_awaited()
+
+    async def test_grade_disabled(self):
+        with patch.dict("os.environ", SATEL_GRADE_HISTORY="0"), session() as wire:
+            with self.assertRaisesRegex(ValueError, "disabled"):
+                await server.get_event_history(grade=True)
+            wire.assert_not_awaited()
+
+    @patch.dict("os.environ", SATEL_GRADE_HISTORY="1")
+    async def test_grade_history(self):
+        start = bytes.fromhex("00ffff")
+        first = record(401, flags=0x10)[:11] + start
+        with session(first) as wire:
+            page = await server.get_event_history(grade=True, limit=1)
+            wire.assert_awaited_once_with(0x8C, 14, start)
+            self.assertEqual(page["log"], "grade_2_3")
+            self.assertEqual(page["matched"], 1)
+            self.assertNotIn("source", json.dumps(page))
+            self.assertEqual(page["next_cursor"], "00ffff.010203")
+        with session(bytes(11) + bytes.fromhex("010203")) as wire:
+            end = await server.get_event_history(page["next_cursor"], grade=True)
+            self.assertTrue(end["end"])
+            self.assertIsNone(end["next_cursor"])
+            wire.assert_awaited_once_with(0x8C, 14, bytes.fromhex("010203"))
+        with session() as wire:
+            for cursor, grade in [(page["next_cursor"], False), ("010203", True),
+                                  ("ffffff", True), ("ffffff.010203", True)]:
+                with self.assertRaises(ValueError):
+                    await server.get_event_history(cursor, grade=grade)
+            wire.assert_not_awaited()
+        for bad in (record(401), first[:8] + start + start, first[:8] + bytes.fromhex("ffffff") + start,
+                    bytes([1]) + first[1:]):
+            with session(bad) as wire, self.assertRaises(ValueError):
+                await server.get_event_history(grade=True)
+            wire.assert_awaited_once()
+
     async def test_order_filters_cursors_and_redaction(self):
         a = record(401, False)
         b = record(401, True)[:8] + bytes.fromhex("020304010203")

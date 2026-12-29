@@ -23,6 +23,8 @@ INIT = {
 RESPONSES = {
     b"\x7e": b"\x7e\x03" + b"12320230101" + b"\x00\xff",
     b"\x7c": b"\x7c" + b"20520250101\x01",
+    b"\x09": bytes.fromhex("09 01 00 00 00"),
+    bytes.fromhex("8c00ffff"): bytes.fromhex("8c 10 41 c2 00 0d 02 07 00 01 02 03 00 ff ff"),
     b"\x0a": b"\x0a\x01\x02\x00\x00",
     b"\xee\x05\x01": b"\xee\x05\x01\x07" + b"Demo sensor".ljust(16) + b"\x02",
     b"\x8c\xff\xff\xff": b"\x8c" + bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff"),
@@ -222,6 +224,17 @@ async def exercise(call):
     assert payloads["get_zone_map"]["zones"][0]["object"] == 1
     assert payloads["get_alarm_report"]["memory"]["zone"]["numbers"] == []
     assert payloads["get_fault_report"]["current"]["indicators"] == 0
+    assert payloads["capabilities"]["grade_history_enabled"]
+    for index, (name, args) in enumerate((
+        ("get_status", {"group": "armed_partitions", "suppressed": True}),
+        ("get_event_history", {"grade": True}),
+    ), 100):
+        reply = await call(request("tools/call", {"name": name, "arguments": args}, index))
+        result = reply["result"]
+        assert not result.get("isError"), name
+        payloads[index] = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+    assert payloads[100]["active"] == [1] and payloads[100]["suppressed_requested"]
+    assert payloads[101]["log"] == "grade_2_3" and payloads[101]["matched"] == 1 and payloads[101]["end"]
     return payloads
 
 
@@ -312,7 +325,7 @@ async def main(mode):
             env = {
                 **os.environ, "SATEL_HOST": "127.0.0.1",
                 "SATEL_PORT": str(listener.sockets[0].getsockname()[1]),
-                "SATEL_MODE": mode,
+                "SATEL_MODE": mode, "SATEL_GRADE_HISTORY": "1",
                 "SATEL_EDIT_PROFILES": "0", "SATEL_DB": str(database),
                 "MCP_TRANSPORT": "stdio",
             }
@@ -338,6 +351,7 @@ async def main(mode):
         [b"\x7e", b"\xee\x05\x01", b"\xee\x10\x02"],
         [bytes([c]) for c in (126, 2, 3, 19, 20, 39, 43, 4, 5, 21, 22)],
         [bytes([c]) for c in (28, 29, 33, 34)],
+        [bytes([9])], [bytes.fromhex("8c00ffff"), bytes.fromhex("8c010203")],
     ] * 2
     expected_requests = [request for session in expected_sessions for request in session]
     assert peer.requests == expected_requests, "Unexpected ETHM request sequence"

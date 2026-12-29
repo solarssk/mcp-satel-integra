@@ -338,13 +338,20 @@ async def extended_query(command, size, args):
         return await request(command, size, args)
 
 
-async def status(group, extended=False):
+async def status(group, extended=False, suppressed=False):
     cmd, size = MAPS[group]
+    if suppressed:
+        if group != "armed_partitions":
+            raise ValueError("Suppression applies only to armed partitions")
+        cmd = 0x09
     if extended and size != 16:
         raise ValueError("Extended mode applies to zones and outputs only")
     read = extended_query if extended else query
     data = await read(cmd, size * (2 if extended else 1), b"\0" if extended else b"")
-    return {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
+    report = {"group": group, "active": bits(data), "bit_capacity": len(data) * 8}
+    if suppressed:
+        report["suppressed_requested"] = True
+    return report
 
 
 def device_details(kind, data, max_objects):
@@ -439,26 +446,26 @@ async def output_power(number, request=None):
     return {"output": number, "watts": None if raw is None else raw / 10}
 
 
-def standard_cursor(cursor):
+def event_cursor(cursor, grade=False):
     if len(cursor) != 6 or not all(c in "0123456789abcdefABCDEF" for c in cursor):
         raise ValueError("Expected six hexadecimal digits")
     key = bytes.fromhex(cursor)
-    if key == b"\x00\xff\xff":
-        raise ValueError("Only standard log supported")
+    if key == (b"\xff\xff\xff" if grade else b"\x00\xff\xff"):
+        raise ValueError("Wrong log marker")
     return key
 
 
 async def event(cursor, describe=False, explain=False, short=False):
-    key = standard_cursor(cursor)
+    key = event_cursor(cursor)
     if describe:
         return await described_event(key, explain, short)
     return decode_event(await query(0x8C, 14, key), key, explain)
 
 
-def decode_event(d, key, explain=False):
+def decode_event(d, key, explain=False, grade=False):
     if d[11:] != key:
         raise ValueError("Wrong event returned")
-    if not d[0] & 32:
+    if not (d[0] if grade else d[0] & 32):
         return {"end": True}
     report = {
         "year_mod_4": d[0] >> 6,
