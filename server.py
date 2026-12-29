@@ -159,7 +159,7 @@ async def get_output_power(number: int) -> dict:
 @mcp.tool(annotations=read)
 async def get_event(cursor: str = "ffffff", describe: bool = False, explain: bool = False,
                     text_format: Literal["long", "short"] = "long") -> dict:
-    """Read one log record. Pass previous as cursor. Explain decodes locally in Polish. With describe=true, text_format selects long or short untrusted panel text."""
+    """Read one log record. Pass previous as cursor. Explain decodes locally in Polish. With describe=true, text_format selects long or short untrusted panel text. Both include description_meta with context and flags."""
     return await read_panel(panel.event, cursor, describe, explain, text_format == "short")
 
 

@@ -65,7 +65,7 @@ W `panel_info` pole `max_partitions` określa limit stref, a `max_objects` limit
 
 | Narzędzie | Przykładowe argumenty | Jak użyć wyniku |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff", "explain":true}` | Odczytaj jeden najnowszy wpis. Do wielu wpisów użyj `get_event_history` z limitem. Rok zapisano modulo cztery. Użyj `describe=true` i `text_format="short"` dla krótkiego opisu centrali. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Odczytaj jeden najnowszy wpis. Do wielu wpisów użyj `get_event_history` z limitem. Rok zapisano modulo cztery. Użyj `describe=true` i `text_format="short"` dla krótkiego opisu centrali. Oba formaty zwracają `description_meta` z typem długiego opisu i flagami krótkiego. Przy `catalog_match=false` zweryfikuj źródło na centrali. Wartość null oznacza brak pary kodu i flagi powrotu w lokalnym katalogu. |
 | `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filtruj po kodzie, wariancie R, kategorii, miesiącu, dniu i minutach. Klucz `next_cursor` przekaż bez zmian. |
 | `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Sprawdź wpisy przypisane do wejścia 3 od 8.00 do 8.59 w każdym dniu. Serwer pomija niejednoznaczne źródła. |
 

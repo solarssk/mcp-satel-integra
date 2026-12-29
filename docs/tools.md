@@ -63,7 +63,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest record once. For multiple entries use `get_event_history` with a limit. The year is modulo four. Use `describe=true` with `text_format="short"` for short panel text. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest record once. For multiple entries use `get_event_history` with a limit. The year is modulo four. Use `describe=true` with `text_format="short"` for short panel text. Both formats include `description_meta` with the long context and short flags. If `catalog_match` is false, verify the source on the panel. Null means the local catalog lacks this event pair. |
 | `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filter standard log entries. Preserve filters and pass `next_cursor` unchanged. |
 | `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Read records explicitly attributed to zone 3 from 08:00 through 08:59 on each date. Ambiguous sources are excluded. |
 

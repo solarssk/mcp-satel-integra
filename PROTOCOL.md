@@ -70,6 +70,13 @@ Names remain exactly 16 wire bytes. A response with a mismatched echo, size or
 invalid assignment cannot produce a relationship. Firmware may reject optional
 types. No automatic fallback or label scan is performed.
 
+With `describe=true`, `description_meta` contains the panel's `long_kind` and
+its Polish `long_label` (null if unknown). `catalog_match` compares that kind
+with the local (code, restore) pair, or is null for an unknown pair.
+`short_mask` is the big-endian Appendix 3 value. `short_fields` lists set
+bits from low to high. These are formatting hints. They do not identify
+people or reconstruct addresses. A mismatch leaves local explanations unchanged.
+
 On `get_event`, `explain` is local and independent of `describe` (8F).
 A valid record can retain a Polish explanation when the panel text times out.
 An unsupported pair has no inferred source. A source number can denote a user,
@@ -293,7 +300,7 @@ This table compares the server with the [SATEL integration description dated 202
 | 7B–7E, p. 4 | Output watts, module features, temperature and model limits | No list of measurement-capable addresses is defined here. Power requires compatible firmware (module build from 2022-01-20 and panel 1.20 from 2022-01-19 or newer). A label, function or active output bit cannot establish power consumption. |
 | 7F, pp. 5–6 | Five, six or seven bytes of pending indications | A new connection can return many set bits. Use two explicit status snapshots for actual differences. Automatic notification configuration changes module behavior and is excluded. |
 | 8C, p. 12 | Standard event records and bounded paging | Separate Grade 2/3 log support would require the other start marker and its own end test. The standard cursor rejects that marker. Raw actor revision and object bits are not returned as general identifiers. |
-| 8F, p. 13 | With `describe=true`, select `text_format="short"` (16 bytes) or default long (46 bytes) | The three description type bytes remain unexposed. Keep echo validation and return the event even when text is unavailable. |
+| 8F, p. 13 | With `describe=true`, select `text_format="short"` (16 bytes) or default long (46 bytes) | After echo validation, both formats return description_meta. On lookup failure both description fields are null and the event is retained. |
 | EE, pp. 19–20 | Types 0, 1, 3–6 and 15–19 | Types 2 and 7 expose user and telephone labels. They remain outside general discovery. Timer labels do not give schedules. Output duration does not give the time remaining. |
 | E0–E3 and E8, pp. 14–18 | No account queries | Self information, users, permissions, locks and credential-related records require separate access controls. Do not mix them into anonymous inventory. |
 | 80–8B, 8D–8E, 90–91, A0–A3, E4–EA | No control or programming tools | These include state changes and credential management. E8 mixes reads and writes. No arbitrary command passthrough is provided. |

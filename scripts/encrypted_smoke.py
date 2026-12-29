@@ -26,7 +26,7 @@ RESPONSES = {
     b"\x0a": b"\x0a\x01\x02\x00\x00",
     b"\xee\x05\x01": b"\xee\x05\x01\x07" + b"Demo sensor".ljust(16) + b"\x02",
     b"\x8c\xff\xff\xff": b"\x8c" + bytes.fromhex("30 41 c2 00 0d 02 07 00 01 02 03 ff ff ff"),
-    b"\x8f\x85\x02": b"\x8f\x85\x02" + bytes(3) + b"Demo event".ljust(46),
+    b"\x8f\x85\x02": b"\x8f\x85\x02" + bytes.fromhex("02 0005") + b"Demo event".ljust(46),
     b"\x1b": b"\x1b" + bytes(47),
     b"\x1a": b"\x1a" + bytes.fromhex("20320229123456 00 00"),
     b"\x7d\x01": b"\x7d\x01\x00\x87",
@@ -201,6 +201,9 @@ async def exercise(call):
         payloads[name] = payload
     assert payloads["get_device"]["meaning"]["resource"] == "Wejście"
     assert payloads["get_status"]["meaning"]["label"] == "Czuwające strefy"
+    meta = payloads["get_event"]["description_meta"]
+    assert meta["long_kind"] == 2 and meta["catalog_match"] is None
+    assert meta["short_fields"] == ["partition", "user"]
     assert payloads["get_event"]["meaning"]["time"] == "08:32"
     assert payloads["get_event"]["meaning"]["label"] is None
     assert payloads["panel_info"]["meaning"]["model"] == "INTEGRA 128"
