@@ -320,24 +320,28 @@ jobs:
           cmp coverage-revision.txt <(printf '%s\n' "$REVISION" "$(git rev-parse 'HEAD^{tree}')")
           sha256sum coverage.xml coverage.lcov junit.xml > "$RUNNER_TEMP/coverage-reports.sha256"
           cmp coverage-reports.sha256 "$RUNNER_TEMP/coverage-reports.sha256"
-      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+      - name: Upload LCOV coverage to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         env:
           USE_OIDC: ${{ secrets.CODECOV_TOKEN == '' }}
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           use_oidc: ${{ env.USE_OIDC == 'true' }}
           name: python-coverage
+          report_type: coverage
           override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           files: coverage.lcov
           disable_search: true
           fail_ci_if_error: true
-      - uses: codecov/test-results-action@0fa95f0e1eeaafde2c782583b36b28ad0d8c77d3 # v1.2.1
+      - name: Upload JUnit test results to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         env:
           USE_OIDC: ${{ secrets.CODECOV_TOKEN == '' }}
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           use_oidc: ${{ env.USE_OIDC == 'true' }}
           name: python-junit
+          report_type: test_results
           override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           files: junit.xml
           disable_search: true
