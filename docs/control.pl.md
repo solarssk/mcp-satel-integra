@@ -145,7 +145,7 @@ Opisy pochodzą z lokalnego katalogu. Dziesiętny kod zdarzenia interpretuj
 program nie napotkał znacznika końca w ramach limitu. Kolejne strony
 można odczytać przez MCP.
 
-Przy limicie 17–32 wpisów program otwiera drugą sesję tylko wtedy, gdy
+Przy limicie 17–32 wpisów program pobiera drugą stronę tylko wtedy, gdy
 na pierwszej stronie nie napotkał końca dziennika. Wznawia odczyt za pomocą
 podpisanego kursora i buduje jedną oś czasu dla obu stron. Błąd kontynuacji
 przerywa polecenie bez wyświetlania niepełnej osi. Dziennik może się zmienić
@@ -164,7 +164,24 @@ Pole `scanned` podaje liczbę sprawdzonych wpisów, a `matched` liczbę
 pasujących. Filtry nie powodują pobierania starszych stron w celu
 uzupełnienia limitu. Oś czasu i liczniki dotyczą przefiltrowanej listy.
 Brak wyników nie wyklucza zdarzeń na starszych stronach. Opcje te działają
-tylko z `events`. Filtry sprawdzono na danych syntetycznych.
+tylko z `events`.
+
+### Przerwany odczyt zdarzeń
+
+Po błędzie połączenia program czeka sekundę i ponawia odczyt przerwanej
+strony. Na całe wywołanie `events` przypada jedna dodatkowa próba, także
+przy dwóch stronach. Lista `retries` jest pusta przy odczycie bez zakłóceń.
+W razie ponowienia zawiera numer strony i przyczynę. Może to być zajęta
+sesja (`busy`), brak pierwszego bajtu (`no_reply`), upływ limitu czasu
+(`timeout`) lub problem z połączeniem (`connection_interrupted`). Drugi
+błąd połączenia kończy odczyt wynikiem `read_failed` i kodem 2 bez
+częściowych wyników. Sprawdź połączenie i obecność innych klientów.
+
+Program odrzuca niekompletną stronę i zaczyna od jej pierwotnego kursora.
+Dla pierwszej strony jest to najnowszy wpis, który mógł się zmienić.
+Pole `scanned` obejmuje rekordy z ukończonych stron. Odpowiedź EF,
+odrzucenie ramki i błędny kursor nie uruchamiają ponowienia. Mechanizm
+dotyczy tylko lokalnego odczytu zdarzeń. Nie ponawia komend sterujących.
 
 Wskazówki wyróżniają odmowę dostępu (421), nieudane lub przerwane załączanie
 czuwania (454, 988, 1003) i zdarzenia dotyczące błędnych haseł (83, 461).
@@ -202,6 +219,14 @@ i ich echo oraz niezależnie zdekodowano pola daty, czas, kod i flagę R.
 Kolejność, indeksy i liczniki osi czasu zgadzały się na obu stronach przy
 użyciu tego samego katalogu klasyfikacji. Program nie zwrócił kursora
 ani identyfikatorów źródeł.
+
+W próbie sprzętowej wybór kilku kodów na obu stronach i obu wartości
+flagi R dał wyniki zgodne z odczytem bez filtrów. Jedna próba odczytu
+z opcją `--diagnostics-only` zakończyła się błędem przed dodaniem diagnostyki
+połączenia. Osobna próba zwróciła zero dopasowań, zgodnie ze świeżym
+odczytem porównawczym. Pierwotna przyczyna pozostaje nieznana. Dodatnie
+dopasowania diagnostyczne i automatyczne ponowienie sprawdzono tylko
+na danych syntetycznych.
 
 ### Jak czytać oś czasu
 

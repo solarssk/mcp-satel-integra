@@ -83,6 +83,19 @@ class LocalTests(unittest.TestCase):
                 control.main()
             execute.assert_not_called()
 
+    def test_event_failure_output(self):
+        for error, reason in (
+            (control.EventReadFailure(2, "timeout", [{"page": 1, "reason": "busy"}]), "timeout"),
+            (ValueError("private content"), "invalid_input_response_or_interruption"),
+        ):
+            with patch.object(sys, "argv", ["control.py", "events", "32"]), patch.object(
+                    control, "recent_events", side_effect=error), patch("builtins.print") as output:
+                self.assertEqual(control.main(), 2)
+                result = output.call_args.args[0]
+                self.assertEqual(result["reason"], reason)
+                self.assertNotIn("private", str(result))
+                self.assertNotIn("items", result)
+
     def test_read_refusal(self):
         with patch.object(sys, "argv", ["control.py", "events", "4"]), patch.object(
                 control, "recent_events", side_effect=panel.PanelResultError(2)), patch("builtins.print") as output:
@@ -199,6 +212,65 @@ class ExchangeTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "Missing history"):
                 await control.recent_events(17, True)
         self.approve.assert_not_called()
+
+    async def test_event_recovery(self):
+        for error, reason in (
+            (panel.BusyError(), "busy"), (panel.SilentReplyTimeout(), "no_reply"),
+            (TimeoutError(), "timeout"), (ConnectionError("private"), "connection_interrupted"),
+        ):
+            with session(error, record(421)) as wire:
+                page = await control.recent_events(1, True)
+                self.assertEqual(page["retries"], [{"page": 1, "reason": reason}])
+                self.assertEqual(page["matched"], 1)
+                self.assertEqual(wire.await_count, 2)
+        for error in (panel.PanelResultError(2), ValueError("invalid")):
+            with session(error) as wire, self.assertRaises(type(error)):
+                await control.recent_events(1, True)
+            wire.assert_awaited_once()
+        self.approve.assert_not_called()
+
+    async def test_event_peer_disconnect(self):
+        requests = []
+
+        async def peer(reader, writer):
+            try:
+                requests.append(await reader.readuntil(b"\xfe\x0d"))
+                if len(requests) == 2:
+                    writer.write(panel.frame(b"\x8c" + record(570)))
+                    await writer.drain()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        async with await asyncio.start_server(peer, "127.0.0.1", 0) as listener:
+            port = listener.sockets[0].getsockname()[1]
+            with patch.dict(os.environ, SATEL_PORT=str(port)):
+                page = await asyncio.wait_for(control.recent_events(1, True), 4)
+        self.assertEqual(requests, [panel.frame(bytes.fromhex("8cffffff"))] * 2)
+        self.assertEqual(page["retries"], [{"page": 1, "reason": "connection_interrupted"}])
+        self.assertEqual(page["control_counts"], {"zone_bypassed": 1})
+        self.approve.assert_not_called()
+
+    async def test_event_page_budget(self):
+        cursor = bytes.fromhex("ffffff")
+        frames = []
+        for i in range(1, 19):
+            previous = i.to_bytes(3, "big")
+            frames.append(record(570, True)[:8] + previous + cursor)
+            cursor = previous
+        with session(*frames[:17], TimeoutError(), *frames[16:]) as wire:
+            page = await control.recent_events(18, True)
+            self.assertEqual(page["retries"], [{"page": 2, "reason": "timeout"}])
+            self.assertEqual(wire.await_args_list[16], wire.await_args_list[18])
+            self.assertEqual(page["scanned"], 18)
+            self.assertEqual(page["control_counts"], {"zone_unbypassed": 18})
+        with session(panel.BusyError(), *frames[:16], ConnectionError("private")) as wire, self.assertRaises(
+                control.EventReadFailure) as failure:
+            await control.recent_events(18, True)
+        self.assertEqual(wire.await_count, 18)
+        self.assertEqual(failure.exception.detail, {
+            "result": "read_failed", "reason": "connection_interrupted",
+            "page": 2, "retries": [{"page": 1, "reason": "busy"}]})
 
     async def test_event_filters(self):
         frames = []
