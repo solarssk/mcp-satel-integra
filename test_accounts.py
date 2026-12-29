@@ -1,0 +1,92 @@
+"""Synthetic account fixtures with no installation data."""
+
+import json
+import os
+import unittest
+from unittest.mock import AsyncMock, patch
+
+import accounts
+import server
+from test_contract import mock_query
+
+PERMITTED = "self,user:248,user:0,users:1,locks:1,user_label:255,telephone_label:16,telephone_label:17"
+CODE = bytes.fromhex("12345fffffffffff")
+NAME = b"Example".ljust(16)
+
+
+@patch.dict(os.environ, SATEL_MODE="encrypted", SATEL_ACCOUNT_READS=PERMITTED,
+            SATEL_ACCOUNT_CODE_FILE="fixture")
+class Accounts(unittest.IsolatedAsyncioTestCase):
+    def test_registration(self):
+        with patch.object(server.mcp, "tool") as tool:
+            server.register_accounts()
+            tool.return_value.assert_called_once_with(server.get_account)
+        self.assertTrue(server.capabilities()["account_reads_enabled"])
+
+    def test_credentials(self):
+        for bad in (b"", b"123", b"1" * 17, b"12 34", b"1234\n\n"):
+            with patch("accounts.Path.read_bytes", return_value=bad), self.assertRaises(ValueError):
+                accounts.credential()
+        with patch("accounts.Path.read_bytes", side_effect=OSError("private")), self.assertRaisesRegex(
+                ValueError, "^Account credential unavailable$"):
+            accounts.credential()
+
+    async def test_policy(self):
+        with mock_query(AsyncMock()) as wire:
+            with patch.dict(os.environ, SATEL_MODE="isolated-plaintext"), self.assertRaises(ValueError):
+                await server.get_account("self")
+            for view, number in (("user", 2), ("user", 0), ("telephone_label", 17)):
+                with self.assertRaises(ValueError):
+                    await server.get_account(view, number)
+            with patch.dict(os.environ, SATEL_ACCOUNT_READS="user,self:1"):
+                for view, number in (("user", None), ("self", 1)):
+                    with self.assertRaises(ValueError):
+                        await server.get_account(view, number)
+            wire.assert_not_awaited()
+
+    async def test_labels(self):
+        for view, kind, slot, suffix in (("user_label", 2, 255, bytes([129])), ("telephone_label", 7, 16, b"")):
+            key = bytes([kind, slot])
+            with mock_query(AsyncMock(return_value=key + bytes(1) + NAME + suffix)) as wire:
+                result = await server.get_account(view, slot)
+                self.assertEqual(result, {"number": slot, "name": "Example"})
+                wire.assert_awaited_once_with(0xEE, 19 + len(suffix), key)
+        with mock_query(AsyncMock(return_value=bytes(20))), self.assertRaises(ValueError):
+            await server.get_account("user_label", 255)
+
+    @patch("accounts.Path.read_bytes", return_value=b"12345\r\n")
+    async def test_self(self, _):
+        data = bytes.fromhex("01 9876 01000080 20 04 010184") + NAME + bytes([194])
+        with mock_query(AsyncMock(return_value=data)) as wire:
+            result = await server.get_account("self")
+            wire.assert_awaited_once_with(0xE0, 29, CODE)
+            self.assertNotIn("9876", json.dumps(result))
+            self.assertNotIn("12345", json.dumps(result))
+            self.assertEqual(result["partitions"], [1, 32])
+            self.assertEqual(result["object"], 3)
+            self.assertEqual(result["rights"], ["arm", "bypass_zones", "guardx", "clear_latched_outputs",
+                                                "isolate_zones", "simple_user", "master"])
+        with self.assertRaises(ValueError):
+            accounts.profile(bytes(29), True)
+        service = accounts.profile(bytes([255]) + bytes(6) + bytes([15]) + bytes(21), True)
+        self.assertIsNone(service["object"])
+        self.assertIsNone(service["type"])
+
+    @patch("accounts.Path.read_bytes", return_value=b"12345")
+    async def test_account_views(self, _):
+        data = bytes.fromhex("f8 01000000 0a 02 03 ffffff") + NAME + bytes([7])
+        with mock_query(AsyncMock(return_value=data)) as wire:
+            result = await server.get_account("user", 248)
+            wire.assert_awaited_once_with(0xE1, 28, CODE + bytes([248]))
+            self.assertEqual(result["rights"], list(accounts.RIGHTS))
+            self.assertEqual((result["type"], result["time"], result["temporary_time"]), ("schedule", 2, 3))
+        with mock_query(AsyncMock(return_value=bytes([1, 1]) + bytes(58) + bytes([128]))) as wire:
+            result = await server.get_account("users", 1)
+            wire.assert_awaited_once_with(0xE2, 61, CODE + bytes([1]))
+            self.assertEqual(result, {"number": 1, "existing": [1], "editable": [240]})
+        with mock_query(AsyncMock(return_value=bytes([1, 1]) + bytes(6) + bytes([128]))) as wire:
+            result = await server.get_account("locks", 1)
+            wire.assert_awaited_once_with(0xE3, 9, CODE + bytes([1]))
+            self.assertEqual(result["lock_bits"], [1, 64])
+        with mock_query(AsyncMock(return_value=bytes(9))), self.assertRaises(ValueError):
+            await server.get_account("locks", 1)

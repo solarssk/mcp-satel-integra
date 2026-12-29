@@ -1,0 +1,10 @@
+services:
+  satel:
+    environment:
+      SATEL_ACCOUNT_READS: ${SATEL_ACCOUNT_READS:?Select allowed account reads}
+      SATEL_ACCOUNT_CODE_FILE: /run/secrets/account_code
+    secrets:
+      - account_code
+secrets:
+  account_code:
+    file: ./secrets/account_code

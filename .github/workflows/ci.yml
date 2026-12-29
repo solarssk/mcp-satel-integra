@@ -33,7 +33,7 @@ jobs:
           python-version: "3.14"
       - run: python -m pip install -r requirements.txt
       - run: pipx run ruff==0.15.13 check .
-      - run: pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py insights.py
+      - run: pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py insights.py accounts.py
       - run: python -m pip install pytest==9.0.2 coverage==7.13.4
       - name: Test wire protocol and MCP transports
         run: |
@@ -41,6 +41,7 @@ jobs:
           coverage report --show-missing --fail-under=100
       - run: docker compose config --quiet
       - run: docker compose -f compose.yaml -f compose.encrypted.yaml config --quiet
+      - run: SATEL_ACCOUNT_READS=self docker compose -f compose.yaml -f compose.encrypted.yaml -f compose.accounts.yaml config --quiet
       - name: Check Compose transport settings
         shell: bash
         env:

@@ -14,7 +14,7 @@ accepts the wire alias `readOnlyHint` at runtime, while its installed type
 information expects the Python field name.
 
     pipx run ruff==0.15.13 check .
-    pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py insights.py
+    pipx run mypy==1.19.1 --ignore-missing-imports --check-untyped-defs panel.py server.py catalog.py meanings.py reports.py insights.py accounts.py
     python -m unittest -v
     docker compose config --quiet
     actionlint
