@@ -291,19 +291,50 @@ def control_timeline(items):
     return timeline
 
 
+def transport_reason(error):
+    if isinstance(error, panel.BusyError):
+        return "busy"
+    if isinstance(error, panel.SilentReplyTimeout):
+        return "no_reply"
+    if isinstance(error, TimeoutError):
+        return "timeout"
+    return "connection_interrupted"
+
+
+class EventReadFailure(Exception):
+    def __init__(self, page, reason, retries):
+        super().__init__(reason)
+        self.detail = {"result": "read_failed", "page": page, "reason": reason, "retries": retries}
+
+
+async def event_page(cursor, size, retries):
+    # One extra session across the entire read. Discard any partial page.
+    number = 1 if cursor is None else 2
+    while True:
+        try:
+            return await reports.history(cursor, size, size, {}, False, False)
+        except (ConnectionError, TimeoutError) as error:
+            reason = transport_reason(error)
+            if retries:
+                raise EventReadFailure(number, reason, retries) from None
+            retries.append({"page": number, "reason": reason})
+            await asyncio.sleep(1)
+
+
 async def recent_events(limit, allow_plaintext=False, *, codes=(), restore=None, diagnostics=False):
     selected = {reports.bounded(code, 0, 1023) for code in codes}
     endpoint(allow_plaintext)
     reports.bounded(limit, 1, 2 * reports.HISTORY_SIZE)
     size = min(limit, reports.HISTORY_SIZE)
-    page = await reports.history(None, size, size, {}, False, False)
+    retries: list[dict] = []
+    page = await event_page(None, size, retries)
     rows = list(page["items"])
     if limit > size and not page["end"]:
         cursor = page["next_cursor"]
         if not cursor:
             raise ValueError("Missing history continuation")
         remaining = limit - size
-        page = await reports.history(cursor, remaining, remaining, {}, False, False)
+        page = await event_page(cursor, remaining, retries)
         rows.extend(page["items"])
     items = []
     for row in rows:
@@ -321,7 +352,7 @@ async def recent_events(limit, allow_plaintext=False, *, codes=(), restore=None,
         })
     timeline = control_timeline(items)
     return {"sent": False, "result": "checked", "scope": "panel", "scanned": len(rows),
-            "end": page["end"], "matched": len(items), "items": items,
+            "end": page["end"], "retries": retries, "matched": len(items), "items": items,
             "control_timeline": timeline, "control_counts": dict(Counter(step["event"] for step in timeline))}
 
 
@@ -368,12 +399,18 @@ def main():
             print(asyncio.run(check_partition(args.number, args.accept_cleartext)))
             return 0
         result = asyncio.run(execute(args.action, args.number, args.accept_cleartext))
+    except EventReadFailure as error:
+        print(error.detail)
+        return 2
     except panel.PanelResultError as reply:
         # A write reply is consumed inside send_once. This EF interrupted a read.
         print({"result": "read_failed", "ef": f"{reply.code:02X}",
                "reason": catalog.RESULTS.get(reply.code)})
         return 2
     except (Exception, KeyboardInterrupt):
+        if args.action == "events":
+            print({"result": "read_failed", "reason": "invalid_input_response_or_interruption"})
+            return 2
         print("Stopped. Check the keypad before any further action. No automatic retry.")
         return 2
     print(diagnose(args.action, result))

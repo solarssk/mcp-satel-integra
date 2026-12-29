@@ -137,7 +137,7 @@ come from the local Polish catalog. Interpret the decimal event code
 together with `restore`. The year is modulo four. `end=False` means the
 end marker was not seen within the limit. Use MCP history for paging.
 
-For 17–32 entries the CLI opens a second read session only if the first
+For 17–32 entries the CLI requests a second page only if the first
 page has not reached the end. It resumes with the signed cursor and builds
 one timeline across both pages. If continuation fails, the command fails
 without printing a partial timeline. The log can change between reads.
@@ -153,7 +153,23 @@ all match. Keep the transport flags required by your connection.
 `scanned` counts records examined and `matched` counts records retained.
 Filters do not fetch older entries to fill the limit. The timeline and
 counts use the filtered list. Zero matches say nothing about older pages.
-These options apply only to `events` and have synthetic coverage.
+These options apply only to `events`.
+
+### Interrupted event reads
+
+The CLI waits one second and retries the interrupted page once per
+`events` invocation, even when reading two pages. It reports the page
+and transport category in `retries` (empty on a clean read). Categories
+are `busy`, `no_reply` (no first byte), `timeout` and
+`connection_interrupted`. A second transport error returns `read_failed`
+and exit status 2 without partial records. Check for competing clients
+and verify connectivity before starting another read.
+
+The retry discards the incomplete page and reuses its starting cursor.
+The first page starts at the latest record, which may have changed.
+`scanned` counts records from completed pages. EF replies, rejected frames
+and invalid cursors do not trigger recovery. This policy applies only to
+the local event reader. It never repeats a control command.
 
 Hints highlight access denial (421), failed or interrupted arming (454,
 988, 1003) and invalid-code events (83, 461). Missing hints are normal.
@@ -189,6 +205,13 @@ A follow-up hardware run of `events 32` matched a second 8C walk at all
 the date fields, time, code and R flag separately. Timeline order, indices
 and counts matched across both pages using the same classification catalog.
 The CLI returned no cursor or source identifiers.
+
+Hardware filter checks matched an unfiltered reference for multiple codes
+across pages and both R values. One diagnostics-only invocation failed
+before transport diagnostics were available. A separate run returned zero
+matches, consistent with a fresh reference. The original cause remains
+unknown. Positive diagnostic matches and automatic recovery have synthetic
+coverage only.
 
 ### Reading the control timeline
 
