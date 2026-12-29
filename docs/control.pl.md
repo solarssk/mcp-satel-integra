@@ -133,3 +133,30 @@ EF FF na 86, ale podczas weryfikacji bit nie zmienił się. Program zwrócił
 `unknown` i obserwację `unconfirmed`. Sam wynik nie wskazuje przyczyny.
 Sprawdź stan wejścia i uprawnienia przed dalszym działaniem. Nie ponawiaj
 polecenia na podstawie samego FF.
+
+## Ostatnie zdarzenia i odmowy
+
+Polecenie `python control.py events 8` odczytuje do ośmiu ostatnich wpisów
+ze standardowego dziennika, od najnowszego. Liczba określa limit (1–16).
+Obowiązują te same zasady połączenia. Program nie pyta o kod użytkownika.
+Odczytuje tylko 8C i pomija źródła, tekst z centrali oraz surowe ramki.
+Opisy pochodzą z lokalnego katalogu. Dziesiętny kod zdarzenia interpretuj
+łącznie z flagą `restore`. Rok podano modulo cztery. Przy `end=False`
+program nie napotkał znacznika końca w ramach limitu. Kolejne strony
+można odczytać przez MCP.
+
+Wskazówki wyróżniają odmowę dostępu (421), nieudane lub przerwane załączanie
+czuwania (454, 988, 1003) i zdarzenia dotyczące błędnych haseł (83, 461).
+Pozostałe wpisy mogą nie mieć wskazówki. Dziennik obejmuje całą centralę.
+Zbieżność czasu nie pozwala przypisać zdarzenia do polecenia. Po wysłaniu
+komendy program nie pobiera automatycznie zdarzeń.
+
+| Wynik lub etap diagnostyki | Znaczenie |
+|---|---|
+| `local` | Program nie wysłał komendy. Sprawdź wskaźniki i konfigurację celu. |
+| `panel` | EF 01 oznacza nierozpoznane hasło, 02 brak dostępu. Przy załączaniu czuwania także 11 i 12 oznaczają odmowę. Program nie wymusza czuwania. |
+| `verification` | Wynik niepewny. Przed kolejną operacją sprawdź stan. Nawet zgodny odczyt nie rozstrzyga, czy centrala przyjęła polecenie po utracie odpowiedzi. |
+| `read_failed` | Odpowiedź EF przerwała odczyt. Kod zakończenia 2. Nie przesądza to o odmowie wykonania komendy. |
+
+Kody EF są szesnastkowe. Wskazówka dotycząca uprawnienia podpowiada, co
+sprawdzić. Program nie wnioskuje o braku prawa z samego wpisu ani z EF FF.

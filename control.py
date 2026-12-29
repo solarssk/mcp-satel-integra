@@ -9,6 +9,7 @@ import sys
 import time
 import warnings
 
+import catalog
 import insights
 import panel
 import reports
@@ -247,13 +248,72 @@ async def send_once(action, number, original, address, allow_plaintext, expires,
     return result
 
 
+# Only documented (code, restore) pairs get a hint. Events are panel-wide.
+EVENT_HINTS = {
+    (83, False): "invalid_codes", (461, False): "invalid_codes",
+    (421, False): "access_denied", (421, True): "access_denied",
+    (454, False): "arming_failed", (988, False): "arming_aborted",
+    (1003, False): "arming_aborted",
+}
+REFUSAL_HINTS = {
+    "01": "Verify the user code and prefix locally. Do not retry by guessing.",
+    "02": "Check the account rights and assigned resources.",
+    "11": "Review arming blockers at the keypad. The client never forces arming.",
+    "12": "Check partition readiness, affected zones and troubles at the keypad.",
+}
+LOCAL_HINTS = {
+    "active_indicators": "Review active indicators with the matching read-only check.",
+    "service_or_trouble": "Check service mode and current faults.",
+    "two_codes_required": "This client cannot complete a two-code operation.",
+    "state_changed_or_expired": "The approval expired or the target changed. Inspect the current state.",
+    "unsupported_function": "Check the device function against the supported types.",
+}
+
+
+async def recent_events(limit, allow_plaintext=False):
+    endpoint(allow_plaintext)
+    page = await reports.history(None, limit, limit, {}, False, False)
+    items = []
+    for row in page["items"]:
+        variant = row["code"], row["restore"]
+        items.append({
+            **{k: row[k] for k in ("year_mod_4", "month", "day", "code", "restore")},
+            "time": row["meaning"]["time"], "label": row["meaning"]["label"],
+            "hint": EVENT_HINTS.get(variant),
+        })
+    return {"sent": False, "result": "checked", "scope": "panel", "scanned": page["scanned"],
+            "end": page["end"], "items": items}
+
+
+def diagnose(action, result):
+    status = result["result"]
+    if status == "confirmed":
+        return result
+    if status == "refused":
+        ef = result["ef"]
+        detail = {"stage": "panel", "reason": catalog.RESULTS[int(ef, 16)], "hint": REFUSAL_HINTS[ef]}
+        if ef == "02" and action in RESOURCES:
+            detail["right_to_check"] = RESOURCE_RIGHTS[RESOURCES[action][1]]
+    elif status == "unknown":
+        detail = {"stage": "verification",
+                  "hint": "Check actual state at the keypad. Do not repeat the command automatically."}
+        if result.get("ef") == "FF" and result.get("observation") == "unconfirmed":
+            detail["hint"] = "Receipt only. Check actual state and permissions. The cause is unknown."
+    else:
+        detail = {"stage": "local", "hint": LOCAL_HINTS.get(status, "Check the current target state.")}
+    return {**result, "diagnosis": detail}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "check_zone", "check_output", *COMMANDS, *RESOURCES])
-    parser.add_argument("number", type=int, help="Partition, zone or output number for this action")
+    parser.add_argument("action", choices=["events", "check", "check_zone", "check_output", *COMMANDS, *RESOURCES])
+    parser.add_argument("number", type=int, help="Target number, or number of recent events (1–16)")
     parser.add_argument("--accept-cleartext", action="store_true", help="Code travels unencrypted")
     args = parser.parse_args()
     try:
+        if args.action == "events":
+            print(asyncio.run(recent_events(args.number, args.accept_cleartext)))
+            return 0
         if args.action.startswith("check_"):
             print(asyncio.run(check_resource(args.action[6:], args.number, args.accept_cleartext)))
             return 0
@@ -261,10 +321,15 @@ def main():
             print(asyncio.run(check_partition(args.number, args.accept_cleartext)))
             return 0
         result = asyncio.run(execute(args.action, args.number, args.accept_cleartext))
+    except panel.PanelResultError as reply:
+        # A write reply is consumed inside send_once. This EF interrupted a read.
+        print({"result": "read_failed", "ef": f"{reply.code:02X}",
+               "reason": catalog.RESULTS.get(reply.code)})
+        return 2
     except (Exception, KeyboardInterrupt):
         print("Stopped. Check the keypad before any further action. No automatic retry.")
         return 2
-    print(result)
+    print(diagnose(args.action, result))
     return 0 if result["result"] == "confirmed" else 1
 
 
