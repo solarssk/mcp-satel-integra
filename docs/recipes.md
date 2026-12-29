@@ -63,7 +63,7 @@ For inventory, select either explicit `numbers` or a starting `start`. Default p
 
 > Show up to four entries for user arming. Scan at most 12 records and tell me how many you checked. Omit source identities.
 
-Use `get_event_history` with `{"code":401,"restore":true,"limit":4,"scan_limit":12}`. Compare `matched` and `scanned`. A page with no matches can still have a continuation. A call scans up to 32 entries and returns up to 16. Keep filters and pass `next_cursor` unchanged as `cursor`. Stop on null, a repeated cursor, an error or eight pages. `truncated` signals a page limit. `oldest_first` reverses just the current page.
+Use `get_event_history` with `{"code":401,"restore":true,"limit":4,"scan_limit":12}`. Compare `matched` and `scanned`. A page with no matches can still have a continuation. A call scans up to 32 entries and returns up to 16. Keep filters and pass `next_cursor` unchanged as `cursor`. Stop on null, a repeated cursor, an error or 64 pages. `truncated` signals a page limit. `oldest_first` reverses just the current page.
 
 > Find records attributed to zone 3 on May 12 between 08:00 and 08:59 local time.
 
@@ -99,6 +99,6 @@ Skip temperature calls on installations without temperature sensors. Discovery l
 
 > Read only the known power meter on output 3. If its value is unknown, say so.
 
-Use `get_output_power` with `{"number":3}` or `get_measurements` with `{"outputs":[3]}`. A compatible output can report 0 W. A `null` value indicates an undetermined measurement. A timeout means no valid reply arrived in time. It cannot establish sensor presence. The batch tool accepts up to four known points in total. A failed read aborts the batch.
+Use `get_output_power` with `{"number":3}` or `get_measurements` with `{"outputs":[3]}`. A compatible output can report 0 W. A `null` value indicates an undetermined measurement. A timeout means no valid reply arrived in time. It cannot establish sensor presence. The batch tool accepts up to four known points in total. By default a failed read stops the batch. Pass `separate=true` to distinguish silence per point from zero and null. After a partial or rejected reply, the deadline stops the report unless a valid replacement arrives in time.
 
 [Connection errors and recovery](setup.md#troubleshooting) · [Wire format and bounds](../PROTOCOL.md#bounded-reports)

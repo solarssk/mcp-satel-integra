@@ -53,7 +53,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
 | `get_device` | `{"kind":"zone", "number":1, "details":true, "explain":true}` | Reads a label, function and, with details, an assignment or output duration. Treat labels as private data. |
-| `get_inventory` | `{"kind":"zone", "start":1, "limit":1, "details":true}` | Select up to eight slots. Follow `next_start`. Names are hidden by default. |
+| `get_inventory` | `{"kind":"zone", "start":1, "limit":1, "details":true}` | Select up to eight slots. Check `partial` and `errors` before following `next_start`. Names are hidden by default. |
 | `get_partition_settings` | `{"number":2, "dependencies":true}` | Read options, deferral and optional timer or partition bits. Their shared field needs installation context. |
 | `get_zone_map` | `{"numbers":[3, 7]}` | Trace selected zones to partitions and objects. Shared partitions are read once. |
 | `get_resource_report` | `{"kind":"output", "numbers":[3], "details":true}` | Combine assignments, functions and current and stored indications for selected IDs. |
@@ -63,7 +63,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 
 | Tool | Example arguments | How to use the result |
 | --- | --- | --- |
-| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest record once. For multiple entries use `get_event_history` with a limit. The year is modulo four. |
+| `get_event` | `{"cursor":"ffffff", "explain":true}` | Read the latest record once. For multiple entries use `get_event_history` with a limit. The year is modulo four. Use `describe=true` with `text_format="short"` for short panel text. |
 | `get_event_history` | `{"code":401, "restore":true, "limit":4, "scan_limit":12}` | Filter standard log entries. Preserve filters and pass `next_cursor` unchanged. |
 | `get_resource_history` | `{"kind":"zone", "number":3, "from_minute":480, "through_minute":539}` | Read records explicitly attributed to zone 3 from 08:00 through 08:59 on each date. Ambiguous sources are excluded. |
 
@@ -73,7 +73,7 @@ A zone is an input. A partition groups zones and belongs to an object. Access-co
 | --- | --- | --- |
 | `get_temperature` | `{"number":1}` | Read °C for one known, supported zone. Never scan for sensors. |
 | `get_output_power` | `{"number":1}` | Read watts for one supported output. Zero is a value. `null` means undetermined. |
-| `get_measurements` | `{"zones":[1], "outputs":[1]}` | Read up to four known measurement points in total. A failed request aborts the batch. |
+| `get_measurements` | `{"zones":[1], "outputs":[1]}` | Read up to four known measurement points in total. By default a failed read stops the batch. Pass `separate=true` to distinguish timeouts per point from zero and null. |
 
 Skip measurements without compatible hardware. Discovery alone cannot confirm a sensor. See [zero, unknown and failed measurements](recipes.md#measurements).
 

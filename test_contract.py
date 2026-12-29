@@ -234,6 +234,7 @@ class WireTests(unittest.IsolatedAsyncioTestCase):
                 report = await server.get_system_status()
                 self.assertEqual(report, {
                     "local_time": time, "clock_valid": time is not None,
+                    "weekday_monday_zero": 0, "panel_type_nibble": 0,
                     "service_mode": flags, "troubles": flags,
                     "acu_100_present": flags, "int_rx_present": flags,
                     "troubles_memory": flags, "grade_2_or_3": flags,
@@ -566,3 +567,42 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             data = bytes([first]) + bytes(10) + b"\xff\xff\xff"
             with mock_query(AsyncMock(return_value=data)):
                 self.assertEqual((await server.get_event())["year_mod_4"], year)
+
+
+class MeasurementDeadlineTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_silence_allows_the_next_point(self):
+        valid = panel.frame(b"\x7d\x01\x00\x6e")
+        corrupt = valid[:-4] + bytes([valid[-4] ^ 1]) + valid[-3:]
+        cases = (
+            (corrupt, "invalid"),
+            (panel.frame(b"\x7b\x01\x00\x6e"), "invalid"),
+            (panel.frame(b"\x7d\x01"), "invalid"),
+            (valid[:3], "invalid"),
+            (corrupt + valid, "measured"),
+            (b"", "timeout"),
+        )
+        timeout = asyncio.timeout
+        for payload, outcome in cases:
+            streams = []
+            for wire in (panel.frame(b"\x7e\x03" + bytes(13)), payload,
+                         panel.frame(b"\x7d\x02\x00\x70")):
+                reader = asyncio.StreamReader()
+                reader.feed_data(wire)  # Keep open after the last byte.
+                streams.append((reader, Mock(drain=AsyncMock(), wait_closed=AsyncMock())))
+            with (
+                self.subTest(outcome=outcome, length=len(payload)),
+                patch.dict(os.environ, SATEL_MODE="isolated-plaintext", SATEL_KEY_FILE="",
+                           SATEL_HOST="panel.invalid", SATEL_PORT="7094"),
+                patch.object(asyncio, "timeout", side_effect=lambda _: timeout(0.05)),
+                patch.object(asyncio, "open_connection", side_effect=streams) as connect,
+            ):
+                if outcome == "invalid":
+                    with self.assertRaisesRegex(ValueError, "^No valid matching response before deadline$"):
+                        await server.get_measurements([1, 2], separate=True)
+                    self.assertEqual(connect.await_count, 2)
+                    streams[2][1].write.assert_not_called()
+                else:
+                    result = await server.get_measurements([1, 2], separate=True)
+                    self.assertEqual([p["status"] for p in result["temperatures"]], [outcome, "measured"])
+                    self.assertEqual(connect.await_count, 3)
+                streams[1][1].close.assert_called_once()

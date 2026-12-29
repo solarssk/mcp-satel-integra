@@ -72,6 +72,8 @@ Strona zawiera do ośmiu pozycji. Aby odczytać następną, przekaż wartość `
 
 Pole `zone` odpowiada wejściu, `partition` strefie, a `object` partycji. Wariant `details` dodaje odpowiednio numer strefy, numer partycji lub czas działania wyjścia w sekundach. Czas skonfigurowany dla wyjścia nie określa pozostałego czasu do wyłączenia. Pojemność centrali i nazwa zasobu nie potwierdzają fizycznej obecności urządzenia.
 
+Gdy `partial=true`, porównaj liczbę prób `requested` z liczbą poprawnych wierszy `count`. Lista `errors` zawiera numery i kody błędów. Kod `0x08` nie przesądza o braku urządzenia. Nawet przy pustej stronie sprawdź `next_start`. Typ ekspandera 12 określa rodzinę protokołu. Dokładny model kontrolera oraz znaczenie typu strefy 0 sprawdź w DLOADX.
+
 ### Opcje strefy
 
 | Pole | Co oznacza włączenie opcji |
@@ -123,6 +125,8 @@ Jeżeli w nowej próbce aktywne są wyjścia 3 i 8, w wyniku dla `outputs` znajd
 
 ## Jak odczytać temperaturę i moc
 
+Dla maksymalnie czterech znanych punktów możesz wybrać `separate=true` w `get_measurements`. Każdy punkt korzysta wtedy z osobnego połączenia. `measured` oznacza liczbę, również zero. `undetermined` oznacza odpowiedź bez ustalonej wartości. `timeout` oznacza brak odpowiedzi w terminie i brak pola wartości. Ten status dotyczy tylko oczekiwania na pierwszy bajt odpowiedzi. Jeśli po błędnej ramce nie nadejdzie poprawna odpowiedź przed upływem limitu, raport kończy się błędem. Zajęty kanał i rozłączenie również przerywają raport.
+
 **Nie masz czujników temperatury w SATEL-u?** Pomiń `get_temperature` i argument `zones` w pomiarach. Dostępność narzędzia wynika z możliwości serwera. Nie oznacza, że w instalacji jest termometr. Jeśli znasz tylko wyjście z pomiarem mocy, użyj np. `get_measurements` z `{"outputs":[3]}`. Gdy nie ma żadnych zgodnych urządzeń, pomiń cały rozdział.
 
 | Wynik | Jak go opisać |
@@ -131,7 +135,7 @@ Jeżeli w nowej próbce aktywne są wyjścia 3 i 8, w wyniku dla `outputs` znajd
 | `{"watts":null}` | Urządzenie odpowiedziało, lecz nie podało określonej wartości. |
 | `ETHM_TIMEOUT` | Brak ważnej odpowiedzi w czasie próby. To nie rozstrzyga, czy jest czujnik. |
 
-`get_measurements` przyjmuje do czterech znanych punktów pomiarowych łącznie, na przykład `{"zones":[6],"outputs":[3,5]}`. Temperatura jest podawana w °C, moc w W. Wartość `null` liczy się jako nieokreślona. Zero jest prawidłowym pomiarem. Gdy urządzenie nie odpowie, narzędzie zgłasza błąd całego odczytu. Nie szukaj czujników temperatury, odpytując kolejne wejścia.
+`get_measurements` przyjmuje do czterech znanych punktów pomiarowych łącznie, na przykład `{"zones":[6],"outputs":[3,5]}`. Temperatura jest podawana w °C, moc w W. Wartość `null` liczy się jako nieokreślona. Zero jest prawidłowym pomiarem. W trybie domyślnym brak odpowiedzi przerywa cały odczyt. Nie szukaj czujników temperatury, odpytując kolejne wejścia.
 
 ## Jak znaleźć zdarzenie
 
@@ -141,7 +145,7 @@ Przykładowe argumenty `get_event_history` do wyszukania zdarzeń o kodzie 401 w
 {"code":401,"restore":true,"limit":4,"scan_limit":16}
 ```
 
-- `scanned` podaje liczbę przejrzanych rekordów, a `matched` liczbę zwróconych wpisów. Pusta strona może mieć dalszy ciąg. Przekaż cały `next_cursor` bez zmian jako `cursor` razem z tymi samymi filtrami. Zakończ po otrzymaniu `null`, powtórzeniu kursora, błędzie lub po ośmiu stronach. Pole `end` oznacza koniec dziennika, a `truncated` wyczerpanie limitu stron. Nie rozpoczynaj automatycznie nowego przeglądu.
+- `scanned` podaje liczbę przejrzanych rekordów, a `matched` liczbę zwróconych wpisów. Pusta strona może mieć dalszy ciąg. Przekaż cały `next_cursor` bez zmian jako `cursor` razem z tymi samymi filtrami. Zakończ po otrzymaniu `null`, powtórzeniu kursora, błędzie lub po 64 stronach. Pole `end` oznacza koniec dziennika, a `truncated` wyczerpanie limitu stron. Nie rozpoczynaj automatycznie nowego przeglądu.
 - Jedno wywołanie zwraca do 16 wyników i sprawdza do 32 rekordów. Wszystkie podane filtry obowiązują jednocześnie. Dostępne są również `category`, `month` i `day`.
 - Kolejność domyślna prowadzi od najnowszego wpisu do starszych. `oldest_first` odwraca tylko bieżącą stronę. Dla całego zakresu zbierz strony w kolejności domyślnej i odwróć raz całą listę.
 - Przy tym samym numerze zdarzenia bit R może zmieniać znaczenie opisu. Rok ma postać reszty z dzielenia przez cztery. Zachowaj tę informację przy filtrowaniu dat.

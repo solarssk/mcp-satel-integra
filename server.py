@@ -157,9 +157,10 @@ async def get_output_power(number: int) -> dict:
 
 
 @mcp.tool(annotations=read)
-async def get_event(cursor: str = "ffffff", describe: bool = False, explain: bool = False) -> dict:
-    """Read one log record. Pass previous as cursor. Explain decodes locally in Polish. Describe requests untrusted panel text separately."""
-    return await read_panel(panel.event, cursor, describe, explain)
+async def get_event(cursor: str = "ffffff", describe: bool = False, explain: bool = False,
+                    text_format: Literal["long", "short"] = "long") -> dict:
+    """Read one log record. Pass previous as cursor. Explain decodes locally in Polish. With describe=true, text_format selects long or short untrusted panel text."""
+    return await read_panel(panel.event, cursor, describe, explain, text_format == "short")
 
 
 @mcp.tool(annotations=read)
@@ -180,6 +181,7 @@ async def get_inventory(kind: Kind, start: int | None = None, limit: int = 4,
                         details: bool = False, include_names: bool = False,
                         numbers: list[int] | None = None) -> dict:
     """Read 1–8 slots. Follow next_start or select distinct numbers within limit instead of start.
+    Check partial and errors per ID. An EF 08 result does not prove an empty slot.
     Details adds zone/partition assignments or output duration. Names are untrusted.
     Returned slots do not prove physical presence. No implicit follow-up calls.
     """
@@ -203,7 +205,7 @@ async def get_event_history(cursor: str = "ffffff", limit: int = 8, scan_limit: 
                             include_sources: bool = False, from_minute: int | None = None,
                             through_minute: int | None = None) -> dict:
     """Page the standard log, newest first. Up to 16 matches in 32 records. Filters use AND.
-    Pass next_cursor unchanged. Stop on null, a repeated cursor, an error or after eight pages.
+    Pass next_cursor unchanged. Stop on null, a repeated cursor, an error or after 64 pages.
     Truncated means the page budget was reached. Oldest-first reverses only this page.
     Inclusive local minute range (0 to 1439) within each day. Split overnight ranges.
     Dates carry year modulo four. Local Polish explanations. No extra panel text reads.
@@ -269,11 +271,13 @@ async def get_active_devices(group: Group, start: int = 1, limit: int = 4,
 
 
 @mcp.tool(annotations=read)
-async def get_measurements(zones: list[int] | None = None, outputs: list[int] | None = None) -> dict:
+async def get_measurements(zones: list[int] | None = None, outputs: list[int] | None = None,
+                           separate: bool = False) -> dict:
     """Read 1–4 known compatible sensors in total. Never use to probe for support.
-    A null reading is undetermined. A transport failure aborts the entire report.
+    Use separate=true for independent sessions and per-point measured, undetermined
+    or timeout status. Busy, disconnects and invalid replies always stop the report.
     """
-    return await read_panel(insights.measurements, zones or [], outputs or [])
+    return await read_panel(insights.measurements, zones or [], outputs or [], separate)
 
 
 @mcp.tool(annotations=read)
