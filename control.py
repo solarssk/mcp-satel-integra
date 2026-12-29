@@ -291,7 +291,8 @@ def control_timeline(items):
     return timeline
 
 
-async def recent_events(limit, allow_plaintext=False):
+async def recent_events(limit, allow_plaintext=False, *, codes=(), restore=None, diagnostics=False):
+    selected = {reports.bounded(code, 0, 1023) for code in codes}
     endpoint(allow_plaintext)
     reports.bounded(limit, 1, 2 * reports.HISTORY_SIZE)
     size = min(limit, reports.HISTORY_SIZE)
@@ -307,6 +308,12 @@ async def recent_events(limit, allow_plaintext=False):
     items = []
     for row in rows:
         variant = row["code"], row["restore"]
+        if selected and row["code"] not in selected:
+            continue
+        if restore is not None and row["restore"] != restore:
+            continue
+        if diagnostics and variant not in EVENT_HINTS:
+            continue
         items.append({
             **{k: row[k] for k in ("year_mod_4", "month", "day", "code", "restore")},
             "time": row["meaning"]["time"], "label": row["meaning"]["label"],
@@ -314,7 +321,7 @@ async def recent_events(limit, allow_plaintext=False):
         })
     timeline = control_timeline(items)
     return {"sent": False, "result": "checked", "scope": "panel", "scanned": len(rows),
-            "end": page["end"], "items": items,
+            "end": page["end"], "matched": len(items), "items": items,
             "control_timeline": timeline, "control_counts": dict(Counter(step["event"] for step in timeline))}
 
 
@@ -342,10 +349,17 @@ def main():
     parser.add_argument("action", choices=["events", "check", "check_zone", "check_output", *COMMANDS, *RESOURCES])
     parser.add_argument("number", type=int, help="Target number, or number of recent events (1–32)")
     parser.add_argument("--accept-cleartext", action="store_true", help="Code travels unencrypted")
+    parser.add_argument("--event-code", type=int, action="append", default=[], help="Events only: decimal 0–1023, repeatable")
+    parser.add_argument("--restore", type=int, choices=(0, 1), help="Events only: exact R flag")
+    parser.add_argument("--diagnostics-only", action="store_true", help="Events only: keep entries with diagnostic hints")
     args = parser.parse_args()
+    if args.action != "events" and (args.event_code or args.restore is not None or args.diagnostics_only):
+        parser.error("Event filters require the events action")
     try:
         if args.action == "events":
-            print(asyncio.run(recent_events(args.number, args.accept_cleartext)))
+            print(asyncio.run(recent_events(
+                args.number, args.accept_cleartext, codes=args.event_code,
+                restore=args.restore, diagnostics=args.diagnostics_only)))
             return 0
         if args.action.startswith("check_"):
             print(asyncio.run(check_resource(args.action[6:], args.number, args.accept_cleartext)))

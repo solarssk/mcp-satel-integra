@@ -149,7 +149,22 @@ Przy limicie 17–32 wpisów program otwiera drugą sesję tylko wtedy, gdy
 na pierwszej stronie nie napotkał końca dziennika. Wznawia odczyt za pomocą
 podpisanego kursora i buduje jedną oś czasu dla obu stron. Błąd kontynuacji
 przerywa polecenie bez wyświetlania niepełnej osi. Dziennik może się zmienić
-między odczytami. Łączenie stron w CLI sprawdzono na danych syntetycznych.
+między odczytami.
+
+Filtruj pobrane wpisy według kodu dziesiętnego (0–1023), flagi R lub
+obecności wskazówki diagnostycznej. Kilka opcji `--event-code` oznacza
+dowolny z podanych kodów. Pozostałe warunki muszą być spełnione łącznie.
+Dodaj opcje połączenia wymagane przez wybrany tryb transmisji.
+
+    python control.py events 32 --event-code 570 --restore 1
+    python control.py events 32 --event-code 454 --event-code 988 --event-code 1003
+    python control.py events 32 --diagnostics-only
+
+Pole `scanned` podaje liczbę sprawdzonych wpisów, a `matched` liczbę
+pasujących. Filtry nie powodują pobierania starszych stron w celu
+uzupełnienia limitu. Oś czasu i liczniki dotyczą przefiltrowanej listy.
+Brak wyników nie wyklucza zdarzeń na starszych stronach. Opcje te działają
+tylko z `events`. Filtry sprawdzono na danych syntetycznych.
 
 Wskazówki wyróżniają odmowę dostępu (421), nieudane lub przerwane załączanie
 czuwania (454, 988, 1003) i zdarzenia dotyczące błędnych haseł (83, 461).
@@ -179,8 +194,14 @@ spójność wyników. Po teście klient wznowił pracę.
 W próbce wystąpiły odliczanie czasu na wyjście, załączanie i wyłączanie
 czuwania oraz blokowanie i odblokowanie wejścia. Brak wskazówek o odmowie
 w próbce nie wyklucza odmowy. Dziennik nie rozstrzyga też, które polecenie
-wywołało zdarzenie. Próba objęła tylko standardowy dziennik. Poniższą oś
-czasu dodano później i sprawdzono na danych syntetycznych.
+wywołało zdarzenie. Próba objęła tylko standardowy dziennik.
+
+W kolejnej próbie sprzętowej wynik `events 32` był zgodny z drugim
+odczytem 8C na wszystkich 32 pozycjach. Sprawdzono unikalność kluczy
+i ich echo oraz niezależnie zdekodowano pola daty, czas, kod i flagę R.
+Kolejność, indeksy i liczniki osi czasu zgadzały się na obu stronach przy
+użyciu tego samego katalogu klasyfikacji. Program nie zwrócił kursora
+ani identyfikatorów źródeł.
 
 ### Jak czytać oś czasu
 
