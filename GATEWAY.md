@@ -120,3 +120,23 @@ or interruption.
 3. Record the revision, index digest, transport, firmware and outcomes
    privately. Keep credentials, hostnames, raw replies, alarm states and
    user identities out of public issues and logs.
+
+## 0.1.0 staging results after #96
+
+[CI run 52597741449](https://github.com/solarssk/mcp-satel-integra/actions/runs/52597741449)
+built the tested revision `d749c9d`. The external gateway and hardware checks
+used the linux/arm64 image from index
+`sha256:ef2ada7a05b901db83c6fea07f4982a610774cae7c0863217fd2684efc69d7c1`.
+
+| Check | Observed result |
+| --- | --- |
+| Direct HTTP | 28 tools, 32 status groups and both variants of event 401. Hardware access, writes and profile editing were disabled during the rotation rehearsal. |
+| Restricted portal | Only `capabilities` was exposed from the server. Standard MCP and Code Mode returned the same payload as direct HTTP. The excluded service identity received HTTP 401. |
+| Rotation and rollback | The old bearer returned HTTP 401. Access, denial and payload comparisons passed after rotation, on RC1 (27 tools) and on the restored candidate. |
+| Discovery | A sync response temporarily listed 26 tools. A fresh server query and repeat sync confirmed 28 and `ready`. Check the final inventory before proceeding. |
+| Hardware reads | After enabling only two additional methods, standard MCP matched direct HTTP for `panel_info` without module data and `get_status` for armed partitions. The excluded identity remained denied. |
+| Cleanup | Temporary access, routing and service resources were removed. The original integration recovered and passed two state comparisons. |
+
+Code Mode coverage was limited to `capabilities`. Independent keypad comparison
+remains open. These results apply only to the index above. Follow the
+[release checklist](RELEASE.md) for any replacement build.

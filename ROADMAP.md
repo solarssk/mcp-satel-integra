@@ -15,6 +15,8 @@ The first release targets one ETHM-1 Plus integration client on an isolated test
 
 ## Before publishing
 
+The [gateway acceptance record](GATEWAY.md#010-staging-results-after-96) covers the candidate after #96. Independent keypad comparison and the publication decision remain open.
+
 Use the **same multi-platform image digest** for the gateway and hardware checks. A new build requires a new acceptance record. Keep all installation details private.
 
 | Step | Evidence to collect | Tracking |
