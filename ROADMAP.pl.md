@@ -1,4 +1,4 @@
-<h1 align="center">Plan wydania · 0.1.0</h1>
+<h1 align="center">Plan wydania · 0.2.0</h1>
 
 <p align="center">
   🇬🇧 <a href="ROADMAP.md">English</a> &nbsp;·&nbsp; 🇵🇱 <strong>Polski</strong>
@@ -7,13 +7,17 @@
 <p align="center">
   <a href="README.pl.md"><strong>Start</strong></a> &nbsp;·&nbsp;
   <a href="RELEASE.md"><strong>Zgodność</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/solarssk/mcp-satel-integra/milestone/1"><strong>Wydanie 0.1.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/solarssk/mcp-satel-integra/milestone/2"><strong>Wydanie 0.2.0</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/solarssk/mcp-satel-integra/issues?q=is%3Aissue%20is%3Aopen"><strong>Otwarte zgłoszenia</strong></a>
 </p>
 
 Pierwsza wersja obejmuje 28 narzędzi do odczytu. Zakładamy jednego klienta ETHM-1 Plus na odizolowanym stanowisku z już działającą integracją bez szyfrowania. Zachowaj istniejące szyfrowanie. Sterowanie czuwaniem, zarządzanie użytkownikami i programowanie centrali pozostają poza zakresem wydania.
 
-## Przed publikacją
+## Plan na 0.2.0
+
+[Wydanie 0.1.0](https://github.com/solarssk/mcp-satel-integra/releases/tag/v0.1.0) jest dostępne. W [#82](https://github.com/solarssk/mcp-satel-integra/issues/82) potwierdzono czasową blokadę wejść i jej cofnięcie. Pozostają testy wyjść 88–89 i przywrócenia ich stanu. Przed rozszerzeniem deklarowanej zgodności szyfrowania porównamy dokumentację producenta w [#61](https://github.com/solarssk/mcp-satel-integra/issues/61). Pozostałe zadania opisano poniżej.
+
+## Lista kontrolna wydania
 
 Testy bramy i sprzętu muszą dotyczyć **tego samego obrazu wieloplatformowego**. Porównaj identyfikator `sha256`. Po zmianie obrazu powtórz odbiór. Dane instalacji zachowaj wyłącznie w prywatnym protokole.
 
@@ -32,7 +36,6 @@ Testy bramy i sprzętu muszą dotyczyć **tego samego obrazu wieloplatformowego*
 | --- | --- |
 | [#1](https://github.com/solarssk/mcp-satel-integra/issues/1) Szyfrowana integracja ETHM | Aktualna specyfikacja producenta i zgodność z fizycznym modułem. |
 | [#6](https://github.com/solarssk/mcp-satel-integra/issues/6) Wielu klientów | Równoległe połączenia i powrót po zajęciu kanału. W 0.1.0 zakładamy jednego klienta. |
-| [#38](https://github.com/solarssk/mcp-satel-integra/issues/38) Pomiary opcjonalne | Temperatura i moc wymagają zgodnego sprzętu. Brak takich czujników nie blokuje wydania. Odczyt zegara i stanu systemu pozostaje w zakresie. |
 
 ## Usługi zewnętrzne
 

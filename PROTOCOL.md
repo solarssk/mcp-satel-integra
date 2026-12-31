@@ -35,14 +35,7 @@ The existing group names retain their meanings. Discover the supported report na
 
 ## Explanation sources and limits
 
-The local catalog uses **INTEGRA 1.21** as a baseline, with separate domains and original
-Polish summaries. The reference revision is a decoding baseline, not a claim
-that every module implements every command. See the SATEL
-[integration specification (2023-02-22)](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf),
-[INTEGRA programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_p_pl_ab51eec3.pdf) and
-[INTEGRA Plus programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_plus_p_pl_a102ece7.pdf). The later
-[Plus 1.25 manual, 03/26, §5.3.5 and §6.2](https://www.satel.pl/api/download/manuals/12916)
-([reference copy](https://www.scribd.com/document/1100272049/INTEGRA-64-Plus-INTEGRA-128-Plus-INTEGRA-256-Plus-programming-PL-12916-pdf)) adds output 123.
+The local catalog uses **INTEGRA 1.21** as a baseline, with separate domains and original Polish summaries. The reference revision is a decoding baseline, not a claim that every module implements every command. See the SATEL [integration specification (2023-02-22)](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf), [INTEGRA programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_p_pl_ab51eec3.pdf) and [INTEGRA Plus programming (11/22)](https://alarmserwis.pl/instrukcje-satel/integra_plus_p_pl_a102ece7.pdf). The later [Plus 1.25 manual, 03/26, §5.3.5 and §6.2](https://www.satel.pl/api/download/manuals/12916) ([reference copy](https://www.scribd.com/document/1100272049/INTEGRA-64-Plus-INTEGRA-128-Plus-INTEGRA-256-Plus-programming-PL-12916-pdf)) adds output 123.
 
 | Domain | Source | Decoding rule |
 | --- | --- | --- |
@@ -56,49 +49,19 @@ that every module implements every command. See the SATEL
 | Result | EF, page 20 | Offline only. 0xFF acknowledges receipt. Only 0x00 reports success. 0x80–0x8F share the documented general error. |
 | Faults | Part 1, pages 7–10, commands 1B–24 | Use block, history selection and bit position together. Device-dependent flags list alternatives. |
 
-For partition and object requests, `get_device` and `get_inventory` first read
-7E in the same session. `panel_info.max_objects` reports subsystem capacity,
-distinct from `max_partitions`. INTEGRA 24 supports 1 object and 4 partitions,
-32 supports 4 and 16, and 64, 128 and 128-WRL support 8 and 32. Unknown models
-return null limits and cannot be used for these lookups. A partition's object
-must fit the detected capacity even when object names are omitted.
+For partition and object requests, `get_device` and `get_inventory` first read 7E in the same session. `panel_info.max_objects` reports subsystem capacity, distinct from `max_partitions`. INTEGRA 24 supports 1 object and 4 partitions, 32 supports 4 and 16, and 64, 128 and 128-WRL support 8 and 32. Unknown models return null limits and cannot be used for these lookups. A partition's object must fit the detected capacity even when object names are omitted.
 
-On `get_device`, `details=true` selects **one** alternate EE request. Type 5
-returns the zone's partition (1–32), type 16 the partition's object (1–8) and
-type 17 the output duration (big-endian tenths of a second, converted to seconds).
-Names remain exactly 16 wire bytes. A response with a mismatched echo, size or
-invalid assignment cannot produce a relationship. Firmware may reject optional
-types. No automatic fallback or label scan is performed.
+On `get_device`, `details=true` selects **one** alternate EE request. Type 5 returns the zone's partition (1–32), type 16 the partition's object (1–8) and type 17 the output duration (big-endian tenths of a second, converted to seconds). Names remain exactly 16 wire bytes. A response with a mismatched echo, size or invalid assignment cannot produce a relationship. Firmware may reject optional types. No automatic fallback or label scan is performed.
 
-With `describe=true`, `description_meta` contains the panel's `long_kind` and
-its Polish `long_label` (null if unknown). `catalog_match` compares that kind
-with the local (code, restore) pair, or is null for an unknown pair.
-`short_mask` is the big-endian Appendix 3 value. `short_fields` lists set
-bits from low to high. These are formatting hints. They do not identify
-people or reconstruct addresses. A mismatch leaves local explanations unchanged.
+With `describe=true`, `description_meta` contains the panel's `long_kind` and its Polish `long_label` (null if unknown). `catalog_match` compares that kind with the local (code, restore) pair, or is null for an unknown pair. `short_mask` is the big-endian Appendix 3 value. `short_fields` lists set bits from low to high. These are formatting hints. They do not identify people or reconstruct addresses. A mismatch leaves local explanations unchanged.
 
-On `get_event`, `explain` is local and independent of `describe` (8F).
-A valid record can retain a Polish explanation when the panel text times out.
-An unsupported pair has no inferred source. A source number can denote a user,
-a special actor, an interface or a resource. For a bank extension of 1, only
-`number_if_256_plus` is supplied until the caller verifies the model. The raw
-partition bits are context-dependent. IP records span two entries and the
-decoder does not assemble addresses. Time is local HH:MM and the full year
-cannot be recovered from a single entry. Monitoring reports the two status
-fields in the log, not a current guarantee of delivery.
+On `get_event`, `explain` is local and independent of `describe` (8F). A valid record can retain a Polish explanation when the panel text times out. An unsupported pair has no inferred source. A source number can denote a user, a special actor, an interface or a resource. For a bank extension of 1, only `number_if_256_plus` is supplied until the caller verifies the model. The raw partition bits are context-dependent. IP records span two entries and the decoder does not assemble addresses. Time is local HH:MM and the full year cannot be recovered from a single entry. Monitoring reports the two status fields in the log, not a current guarantee of delivery.
 
-On `get_troubles`, the compact fields (including `unmapped_bits`) remain
-unchanged for compatibility. Use `meaning.items` for interpretation. An index
-counts from one within its own field, not a physical bus address. Current part 3
-starts with 15 numeric jamming levels, returned separately as `jam_levels`.
-Historical part 3 uses a different header, with reserved bits left unnamed.
-Current part 5 concerns remotes, historical part 5 concerns zones. A single
-block cannot establish the health of the whole system.
+On `get_troubles`, the compact fields (including `unmapped_bits`) remain unchanged for compatibility. Use `meaning.items` for interpretation. An index counts from one within its own field, not a physical bus address. Current part 3 starts with 15 numeric jamming levels, returned separately as `jam_levels`. Historical part 3 uses a different header, with reserved bits left unnamed. Current part 5 concerns remotes, historical part 5 concerns zones. A single block cannot establish the health of the whole system.
 
 ## Bounded reports
 
-References are to part 1 of the [integration description dated 2023-02-22](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf).
-Each session has a nine-second budget including queue time. Reports use one serialized session by default. No automatic reconnect, fallback, polling or persisted cursor. A mandatory failure aborts the report. Keep individual reads available for devices that lack optional commands.
+References are to part 1 of the [integration description dated 2023-02-22](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf). Each session has a nine-second budget including queue time. Reports use one serialized session by default. No automatic reconnect, fallback, polling or persisted cursor. A mandatory failure aborts the report. Keep individual reads available for devices that lack optional commands.
 
 | Read | Commands | Bounds and interpretation |
 | --- | --- | --- |
@@ -109,67 +72,21 @@ Each session has a nine-second budget including queue time. Reports use one seri
 | Diagnostics | 7E, 1A, status groups, 1B–1F, optional 20–24 | Read all 32 status groups. Include only groups with active IDs. Read blocks 1–5 in each requested scope. The part 3 jamming measurements do not count as fault positions. Use get_troubles for the details. |
 | Changes | 7F, pp. 5–6 | Width 5 sends no arguments. Widths 6 and 7 send one or two zero bytes after a 7C capability check. Preserve unknown positions. No mode-setting variant is reachable. |
 
-For EE/18 and EE/19 the high two bits of the big-endian deferral word represent
-inactive (0), set (1), running (2), or an undocumented state (3). Return the lower
-14 bits as seconds. Only the running state denotes a countdown. EE/19 returns
-one additional 32-bit mask shared by timers and dependent partitions. Return
-one-based set positions without inferring the relationship. EE/19 requires
-compatible firmware. Choosing EE/18 deliberately omits the mask.
+For EE/18 and EE/19 the high two bits of the big-endian deferral word represent inactive (0), set (1), running (2), or an undocumented state (3). Return the lower 14 bits as seconds. Only the running state denotes a countdown. EE/19 returns one additional 32-bit mask shared by timers and dependent partitions. Return one-based set positions without inferring the relationship. EE/19 requires compatible firmware. Choosing EE/18 deliberately omits the mask.
 
-History applies exact code, restore, category, month and day filters together.
-Only the appropriate start marker may be supplied directly. For subsequent
-reads pass the complete server-issued `previous` or `next_cursor`. A process-local
-HMAC binds the entire continuation to single-record reads, standard history
-(including resource history) or Grade history. Raw indices and unsigned page
-chains are rejected before panel access. Restart the walk after a server
-restart or worker change. These tokens verify provenance without encrypting
-the cursor or authenticating the caller.
+History applies exact code, restore, category, month and day filters together. Only the appropriate start marker may be supplied directly. For subsequent reads pass the complete server-issued `previous` or `next_cursor`. A process-local HMAC binds the entire continuation to single-record reads, standard history (including resource history) or Grade history. Raw indices and unsigned page chains are rejected before panel access. Restart the walk after a server restart or worker change. These tokens verify provenance without encrypting the cursor or authenticating the caller.
 
-The cursor always moves towards older records, including after a page with no
-matches. The opaque continuation carries the bounded list of consumed keys,
-grouped by page, and the next wire key. Pass it unchanged. The server rejects
-repeated keys across pages without persisting installation data. Stop on a
-null or repeated cursor, error or 64 pages (at most 1,024 returned matches across a walk). At the budget boundary
-`truncated=true` with `end=false` distinguishes a cut-off from an observed
-end record. The order switch reverses matches within one page. Category counts
-cover returned matches only. Pages omit raw source and partition octets.
-Optional source decoding uses the local catalog. The year remains modulo four.
-Panel strings are never requested while paging.
+The cursor always moves towards older records, including after a page with no matches. The opaque continuation carries the bounded list of consumed keys, grouped by page, and the next wire key. Pass it unchanged. The server rejects repeated keys across pages without persisting installation data. Stop on a null or repeated cursor, error or 64 pages (at most 1,024 returned matches across a walk). At the budget boundary `truncated=true` with `end=false` distinguishes a cut-off from an observed end record. The order switch reverses matches within one page. Category counts cover returned matches only. Pages omit raw source and partition octets. Optional source decoding uses the local catalog. The year remains modulo four. Panel strings are never requested while paging.
 
 ### Correlating readings
 
-`get_resource_report` checks the panel model, reads each applicable group once,
-then reads only the selected EE slots in caller order. Choose one through eight
-distinct IDs of one kind. The memory list covers 04, 05, 15, 16 and 29. Other
-reports are kept separate. An empty list means no indication in the listed
-groups at the instants sampled. EE/5, EE/16 or EE/17 details remain opt-in.
+`get_resource_report` checks the panel model, reads each applicable group once, then reads only the selected EE slots in caller order. Choose one through eight distinct IDs of one kind. The memory list covers 04, 05, 15, 16 and 29. Other reports are kept separate. An empty list means no indication in the listed groups at the instants sampled. EE/5, EE/16 or EE/17 details remain opt-in.
 
-`get_active_devices` reads one selected status group, then resolves at most
-eight matching slots. Membership is recalculated per page. Continue from the
-absolute ID in `next_start` until null. Stop on errors. Access-control doors
-(18 and 19) have a separate numbering domain with no supported EE lookup.
-These return IDs only. Neither join implies physical presence or a simultaneous
-sample. Names remain opt-in and untrusted.
+`get_active_devices` reads one selected status group, then resolves at most eight matching slots. Membership is recalculated per page. Continue from the absolute ID in `next_start` until null. Stop on errors. Access-control doors (18 and 19) have a separate numbering domain with no supported EE lookup. These return IDs only. Neither join implies physical presence or a simultaneous sample. Names remain opt-in and untrusted.
 
-`get_status_report` includes a compact `baseline` of each requested group,
-including empty lists. Pass that mapping to `get_status_delta(previous=...)`
-on the same panel. It validates IDs, obtains fresh reports and returns sorted
-set differences by group, plus a replacement baseline. The caller owns the
-baseline. No timestamps, hardware identifiers or history are stored. Comparing
-two endpoints cannot detect intervening transitions.
+`get_status_report` includes a compact `baseline` of each requested group, including empty lists. Pass that mapping to `get_status_delta(previous=...)` on the same panel. It validates IDs, obtains fresh reports and returns sorted set differences by group, plus a replacement baseline. The caller owns the baseline. No timestamps, hardware identifiers or history are stored. Comparing two endpoints cannot detect intervening transitions.
 
-`get_measurements` uses only explicitly selected 7D and 7B reads (part 1,
-p. 4). At most four measurement points, unique per kind. IDs above 128 require
-a 256 Plus and extended masks. Null means the panel supplied FFFF. On a
-transport failure the default batch stops. With `separate=true`, a capacity
-check precedes up to four independent read sessions. Each point reports
-`measured`, `undetermined` or `timeout`. Only a timeout omits the value field.
-Only expiry while waiting for the first reply byte can produce a point timeout.
-The decoder can resynchronize after a bad frame. If the deadline expires after
-any bytes but before a valid reply, the report fails. Connection setup and
-write timeouts also stop the report. No point is retried. Busy, disconnection
-and invalid responses stop the report.
-Allow up to five session budgets including validation.
+`get_measurements` uses only explicitly selected 7D and 7B reads (part 1, p. 4). At most four measurement points, unique per kind. IDs above 128 require a 256 Plus and extended masks. Null means the panel supplied FFFF. On a transport failure the default batch stops. With `separate=true`, a capacity check precedes up to four independent read sessions. Each point reports `measured`, `undetermined` or `timeout`. Only a timeout omits the value field. Only expiry while waiting for the first reply byte can produce a point timeout. The decoder can resynchronize after a bad frame. If the deadline expires after any bytes but before a valid reply, the report fails. Connection setup and write timeouts also stop the report. No point is retried. Busy, disconnection and invalid responses stop the report. Allow up to five session budgets including validation.
 
 ### Optional fault blocks
 
@@ -181,22 +98,11 @@ See 0x7C and 0x2C–0x31, pp. 3–4 and 8–10. These are explicit reads outside
 | 7 | 2D, 47 bytes / 2F, 48 bytes | Current report contains live and remembered technical-zone flags for zones 129–256 followed by 15 numeric jamming levels. Stored report covers long violations, missing violations and tamper. |
 | 8 | 30 / 31, 64 bytes each | Eight INT-GSM address records. Preserve address and original flag positions. Decode the two BCD SIM errors per address separately. Invalid BCD yields null. Reserved flags have no label. |
 
-For 6 and 7 require model 256 Plus and extended masks. For 8 require bit 1
-of the module feature byte, independent of extended masks. A capability check
-only authorizes the attempt. A negative flag or an interrupted read cannot
-produce an empty success. The pending-data map is shared by clients. Reading
-the corresponding command can consume its indication. No change bit establishes
-an alarm, its time, or the absence of an alarm.
+For 6 and 7 require model 256 Plus and extended masks. For 8 require bit 1 of the module feature byte, independent of extended masks. A capability check only authorizes the attempt. A negative flag or an interrupted read cannot produce an empty success. The pending-data map is shared by clients. Reading the corresponding command can consume its indication. No change bit establishes an alarm, its time, or the absence of an alarm.
 
 ## Optional module information
 
-Each panel-backed MCP tool holds one serialized TCP connection, one encryption
-handler when encrypted, and a nine-second overall request budget including queue
-time. Compound reads send commands sequentially on that connection; if it closes,
-the operation does not reconnect or retry. Socket cleanup is also bounded.
-The public SATEL command reference marks module-version queries as firmware-dependent.
-A successful panel inventory is not proof that the module supports the optional query.
-With `include_module=true`, `panel_info` returns the inventory together with:
+Each panel-backed MCP tool holds one serialized TCP connection, one encryption handler when encrypted, and a nine-second overall request budget including queue time. Compound reads send commands sequentially on that connection; if it closes, the operation does not reconnect or retry. Socket cleanup is also bounded. The public SATEL command reference marks module-version queries as firmware-dependent. A successful panel inventory is not proof that the module supports the optional query. With `include_module=true`, `panel_info` returns the inventory together with:
 
 | module_status | module |
 | --- | --- |
@@ -206,74 +112,29 @@ With `include_module=true`, `panel_info` returns the inventory together with:
 | unavailable | null; connection failed or reply was interrupted |
 | invalid_response | null; invalid or rejected protocol response |
 
-These are outcomes of the optional request, not health or capability values.
-A mandatory inventory failure still returns an MCP tool error. A missing module
-reply never grants extended access; the extended operations still require a
-successful positive capability check. Neither explicit Busy nor connection
-interruption triggers an automatic retry. An interrupted connection alone does
-not prove a competing session.
+These are outcomes of the optional request, not health or capability values. A mandatory inventory failure still returns an MCP tool error. A missing module reply never grants extended access; the extended operations still require a successful positive capability check. Neither explicit Busy nor connection interruption triggers an automatic retry. An interrupted connection alone does not prove a competing session.
 
 ## Mandatory read diagnostics
 
-Expected transport failures return an MCP tool error (`isError: true`) with a
-fixed diagnostic code: `ETHM_BUSY` for an explicit busy response, `ETHM_TIMEOUT`
-when the request budget expires, or `ETHM_UNAVAILABLE` for a failed or
-interrupted connection. The codes do not prove which client owns the channel
-or whether a sensor exists. Unexpected and invalid-protocol errors retain the
-SDK's generic message. No raw exception, host, port, response or key is copied
-into these diagnostics. Do not retry failed reads automatically.
+Expected transport failures return an MCP tool error (`isError: true`) with a fixed diagnostic code: `ETHM_BUSY` for an explicit busy response, `ETHM_TIMEOUT` when the request budget expires, or `ETHM_UNAVAILABLE` for a failed or interrupted connection. The codes do not prove which client owns the channel or whether a sensor exists. Unexpected and invalid-protocol errors retain the SDK's generic message. No raw exception, host, port, response or key is copied into these diagnostics. Do not retry failed reads automatically.
 
 ## RTC and telemetry reads
 
-The clock is reported as an ISO local wall-clock timestamp with no inferred time
-zone or UTC offset. An invalid BCD date/time has `clock_valid: false` and
-`local_time: null`; the remaining flags are decoded independently. Failure of
-the mandatory protocol request still produces a tool error.
+The clock is reported as an ISO local wall-clock timestamp with no inferred time zone or UTC offset. An invalid BCD date/time has `clock_valid: false` and `local_time: null`; the remaining flags are decoded independently. Failure of the mandatory protocol request still produces a tool error.
 
-Measurement calls validate the returned resource ID and permit 1–256, with
-extended-resource checks above 128. The temperature encoding is in half-degree
-increments starting at −55 °C; output power is in tenths of a watt.
-For single-point tools an explicit undetermined value is null, whereas a timeout, competing session,
-unsupported command or malformed response is a tool error. A non-temperature
-zone may not reply at all; do not infer a missing sensor solely from a timeout.
-Firmware and attached-device support must be verified on an isolated bench.
-The advertised tools describe implementation support, not hardware capability.
+Measurement calls validate the returned resource ID and permit 1–256, with extended-resource checks above 128. The temperature encoding is in half-degree increments starting at −55 °C; output power is in tenths of a watt. For single-point tools an explicit undetermined value is null, whereas a timeout, competing session, unsupported command or malformed response is a tool error. A non-temperature zone may not reply at all; do not infer a missing sensor solely from a timeout. Firmware and attached-device support must be verified on an isolated bench. The advertised tools describe implementation support, not hardware capability.
 
 ## Profile storage
 
-With SATEL_EDIT_PROFILES unset or set to 0, the server opens the SQLite database
-in read-only mode. A missing file returns an empty profile list without creating
-anything. Set SATEL_EDIT_PROFILES=1 on a trusted instance to create profiles.
-After saving, restart without that setting to remove the editing tool.
-Resource selections are filters. They never restrict access to get_status.
+With SATEL_EDIT_PROFILES unset or set to 0, the server opens the SQLite database in read-only mode. A missing file returns an empty profile list without creating anything. Set SATEL_EDIT_PROFILES=1 on a trusted instance to create profiles. After saving, restart without that setting to remove the editing tool. Resource selections are filters. They never restrict access to get_status.
 
 ## Restricted account reads
 
-Encrypted ETHM is an application requirement for `get_account`. The
-[SATEL module manual](https://www.satel.eu/en/download/instrukcje/ethm1_plus_en_76066256.pdf#page=16)
-describes integration encryption as a module option. The
-[2023 integration protocol](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf#page=14)
-specifies a code for E0–E3 and GUARDX permission for E0. Pages 14–15 do
-not specify a separate encryption prerequisite for those four requests.
+Encrypted ETHM is an application requirement for `get_account`. The [SATEL module manual](https://www.satel.eu/en/download/instrukcje/ethm1_plus_en_76066256.pdf#page=16) describes integration encryption as a module option. The [2023 integration protocol](https://www.fonex.pl/media/products/files/opis-protokolu-ethm-1-plus-satel.pdf#page=14) specifies a code for E0–E3 and GUARDX permission for E0. Pages 14–15 do not specify a separate encryption prerequisite for those four requests.
 
-The loopback test exercises the four frames with synthetic data below the
-MCP layer. It cannot establish acceptance by any particular firmware.
-Without encryption, the packed decimal code is readable on the network
-and E0 can also expose telephone code bytes before local redaction.
-Never disable existing encryption for a test.
+The loopback test exercises the four frames with synthetic data below the MCP layer. It cannot establish acceptance by any particular firmware. Without encryption, the packed decimal code is readable on the network and E0 can also expose telephone code bytes before local redaction. Never disable existing encryption for a test.
 
-Use one dedicated instance per authorized operator. All holders of its MCP token
-share the same panel identity and selectors. See [setup and examples](docs/tools.md#account-reads).
-The server checks selectors before loading credentials or contacting the panel.
-EE label reads return only the selected number and untrusted text. EE type 2
-accepts slots 1–255 and discards the serial byte. Type 7 accepts 1–16.
-E0–E3 use the eight-byte packed decimal credential with trailing F padding.
-The optional prefix precedes the code. E0 requires GUARDX access. E1–E3
-verify the requested ID (1–248) against the response. No automatic retries.
-A verified EF 01 or 05 stops all E0–E3 reads in that process before the next
-queued call can send a code. EE labels remain independent. Only a fresh
-process clears the guard. Use one process per operator and disable automatic
-restarts. Check the code, prefix and GUARDX permissions before restarting.
+Use one dedicated instance per authorized operator. All holders of its MCP token share the same panel identity and selectors. See [setup and examples](docs/tools.md#account-reads). The server checks selectors before loading credentials or contacting the panel. EE label reads return only the selected number and untrusted text. EE type 2 accepts slots 1–255 and discards the serial byte. Type 7 accepts 1–16. E0–E3 use the eight-byte packed decimal credential with trailing F padding. The optional prefix precedes the code. E0 requires GUARDX access. E1–E3 verify the requested ID (1–248) against the response. No automatic retries. A verified EF 01 or 05 stops all E0–E3 reads in that process before the next queued call can send a code. EE labels remain independent. Only a fresh process clears the guard. Use one process per operator and disable automatic restarts. Check the code, prefix and GUARDX permissions before restarting.
 
 | View | Payload after command | Returned data |
 |---|---|---|
@@ -282,47 +143,21 @@ restarts. Check the code, prefix and GUARDX permissions before restarting.
 | users (E2) | 61 bytes | Two 240-bit sets for existing and editable ordinary users |
 | locks (E3) | 9 bytes | Set positions 1–64. Device mapping is unverified |
 
-Profiles expose partitions, type, raw time, name, 24 rights and the isolation,
-simple-user and master flags. Object indices 0–7 are reported as 1–8.
-A service profile has no object. A reported right does not enable a write tool.
+Profiles expose partitions, type, raw time, name, 24 rights and the isolation, simple-user and master flags. Object indices 0–7 are reported as 1–8. A service profile has no object. A reported right does not enable a write tool.
 
 ### Account hardware observations
 
-A direct plaintext ETHM protocol check returned EF 01 for E0 before GUARDX
-permission was granted. E0 succeeded with that permission. E2 and E3 each
-succeeded on separate connections before E0 in the same test sequence.
-This does not establish whether either command requires GUARDX.
+A direct plaintext ETHM protocol check returned EF 01 for E0 before GUARDX permission was granted. E0 succeeded with that permission. E2 and E3 each succeeded on separate connections before E0 in the same test sequence. This does not establish whether either command requires GUARDX.
 
-E1 returned EF 02 (access denied) for the requesting account both before and
-after granting Users editing. E0 confirmed the changed permission. E1 access
-to a subordinate account remains unverified. Do not infer a general access
-rule from the E2 editable set. These checks do not qualify encrypted hardware,
-the MCP account tool or any specific release image.
+E1 returned EF 02 (access denied) for the requesting account both before and after granting Users editing. E0 confirmed the changed permission. E1 access to a subordinate account remains unverified. Do not infer a general access rule from the E2 editable set. These checks do not qualify encrypted hardware, the MCP account tool or any specific release image.
 
 ## Partition control preview
 
-`preview_partition_control` takes explicit, unique partition IDs. It checks
-model capacity with 7E, then reads 0A, 2A, 0B–14 and 25 in one session.
-The result lists active indicators only for the requested partitions.
-`armed_bit_differs` compares 0A with the requested armed state. It cannot
-detect a requested mode change on an already armed partition. A valid slot
-may be unused. Sequential readings do not establish readiness, permission
-or a guaranteed outcome. No code, approval token or write frame is produced.
+`preview_partition_control` takes explicit, unique partition IDs. It checks model capacity with 7E, then reads 0A, 2A, 0B–14 and 25 in one session. The result lists active indicators only for the requested partitions. `armed_bit_differs` compares 0A with the requested armed state. It cannot detect a requested mode change on an already armed partition. A valid slot may be unused. Sequential readings do not establish readiness, permission or a guaranteed outcome. No code, approval token or write frame is produced.
 
-The [source-only operator client](docs/control.md) implements normal 80–84
-operations outside the MCP process and Docker image. It uses EE/19, 1A,
-the preview masks, 27 and 2B before approval, immediately before sending and
-for readback. The target uses one bit in a four-byte little-endian mask.
-No force or exit-delay override is available.
+The [source-only operator client](docs/control.md) implements normal 80–84 operations outside the MCP process and Docker image. It uses EE/19, 1A, the preview masks, 27 and 2B before approval, immediately before sending and for readback. The target uses one bit in a four-byte little-endian mask. No force or exit-delay override is available.
 
-The operator CLI also supports 86–89 for one zone or output. The eight-byte
-code precedes one little-endian bit mask (16 bytes, or 32 for a 256-zone
-panel with extended mask support). EE types 5 and 17 identify the target.
-Readback uses 06 and 26 for temporary bypass and 17 for output state.
-Hardware checks for 86 and 87 verified the selected bit in 06 and an unchanged
-26 mask. An earlier 86 also returned EF FF without changing 06. An unchanged
-readback leaves the result unknown. See the [operator results](docs/control.md#hardware-results-for-8687).
-Only synthetic tests cover 88 and 89. Neither 90 nor 91 is exposed.
+The operator CLI also supports 86–89 for one zone or output. The eight-byte code precedes one little-endian bit mask (16 bytes, or 32 for a 256-zone panel with extended mask support). EE types 5 and 17 identify the target. Readback uses 06 and 26 for temporary bypass and 17 for output state. Hardware checks for 86 and 87 verified the selected bit in 06 and an unchanged 26 mask. An earlier 86 also returned EF FF without changing 06. An unchanged readback leaves the result unknown. See the [operator results](docs/control.md#hardware-results-for-8687). Only synthetic tests cover 88 and 89. Neither 90 nor 91 is exposed.
 
 ## Configuration roadmap
 
@@ -352,27 +187,10 @@ Use an isolated test installation. Verify the selected existing plaintext integr
 
 ### Related resources and event selection
 
-- `get_zone_map` checks the model (7E), module mask support when needed (7C),
-  then reads EE/5 for each selected zone and EE/16 once per distinct assigned
-  partition. It checks each partition against this model before following it.
-  With names enabled, it also reads EE/15 once per distinct object. A bad echo,
-  impossible assignment or interrupted read aborts the whole operation.
-- `get_alarm_report` reads 02, 03, 13, 14, 27 and 2B. The optional memory
-  selection adds 04, 05, 15 and 16. The same number in two domains has no
-  implied relationship. All multi-group reports reject set bits above model
-  limits before returning their results.
-- `get_resource_history` checks model limits (7E) and shares the standard 8C
-  pagination and cycle checks. Use only explicit zone contexts 1/4 and output
-  contexts 12/13 from Appendices 1–3. Accept source IDs 1–128 with extension zero
-  or, on a confirmed 256 Plus, extension one for the upper bank. Exclude ambiguous
-  ABAX entries, bus devices, user IDs and other extensions. Match historical
-  slot numbers independently of current labels. The minute interval is inclusive
-  and applies within each day. Invalid times cannot match a specified interval.
-  Counts by code and R cover the returned page only.
-- `get_fault_report` reads selected basic blocks in order (1B–1F), optionally
-  followed by their historical counterparts (20–24). Group labels within one
-  block and one scope only. Preserve each bit position including unknowns.
-  Numeric jamming levels and SIM codes are never counted as flag positions.
+- `get_zone_map` checks the model (7E), module mask support when needed (7C), then reads EE/5 for each selected zone and EE/16 once per distinct assigned partition. It checks each partition against this model before following it. With names enabled, it also reads EE/15 once per distinct object. A bad echo, impossible assignment or interrupted read aborts the whole operation.
+- `get_alarm_report` reads 02, 03, 13, 14, 27 and 2B. The optional memory selection adds 04, 05, 15 and 16. The same number in two domains has no implied relationship. All multi-group reports reject set bits above model limits before returning their results.
+- `get_resource_history` checks model limits (7E) and shares the standard 8C pagination and cycle checks. Use only explicit zone contexts 1/4 and output contexts 12/13 from Appendices 1–3. Accept source IDs 1–128 with extension zero or, on a confirmed 256 Plus, extension one for the upper bank. Exclude ambiguous ABAX entries, bus devices, user IDs and other extensions. Match historical slot numbers independently of current labels. The minute interval is inclusive and applies within each day. Invalid times cannot match a specified interval. Counts by code and R cover the returned page only.
+- `get_fault_report` reads selected basic blocks in order (1B–1F), optionally followed by their historical counterparts (20–24). Group labels within one block and one scope only. Preserve each bit position including unknowns. Numeric jamming levels and SIM codes are never counted as flag positions.
 
 ## Read coverage audit
 

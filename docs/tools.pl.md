@@ -123,10 +123,7 @@ Użyj wartości z pierwszej kolumny jako `group` lub podaj listę w `groups`. Zw
 
 ## Odczyty kont
 
-Opcjonalne narzędzie `get_account` pojawia się przy `SATEL_MODE=encrypted`
-i niepustej liście `SATEL_ACCOUNT_READS`. Użyj osobnej instancji dla każdego
-operatora. Wszyscy klienci danej instancji mają takie same uprawnienia.
-Wpisz tylko potrzebne pozycje, oddzielone przecinkami bez spacji.
+Opcjonalne narzędzie `get_account` pojawia się przy `SATEL_MODE=encrypted` i niepustej liście `SATEL_ACCOUNT_READS`. Użyj osobnej instancji dla każdego operatora. Wszyscy klienci danej instancji mają takie same uprawnienia. Wpisz tylko potrzebne pozycje, oddzielone przecinkami bez spacji.
 
 | Przykład wpisu | Argumenty | Zakres |
 |---|---|---|
@@ -137,18 +134,9 @@ Wpisz tylko potrzebne pozycje, oddzielone przecinkami bez spacji.
 | `user_label:3` | `{"view":"user_label","number":3}` | Tylko nazwa użytkownika (1–255) |
 | `telephone_label:2` | `{"view":"telephone_label","number":2}` | Tylko nazwa pozycji telefonu (1–16) |
 
-Dla E0–E3 ustaw `SATEL_ACCOUNT_CODE_FILE` na ścieżkę do chronionego pliku
-z opcjonalnym prefiksem i kodem bez separatora (razem 4–16 cyfr ASCII).
-Użyj dedykowanego konta centrali. Nie podawaj kodu w MCP, czacie ani logach.
-Widoki user, users i locks przyjmują numery 1–248 w granicach możliwości
-centrali. Po odmowie przerwij próby. Obie nazwy można odczytać bez kodu.
-Traktuj je jako niezaufany tekst.
+Dla E0–E3 ustaw `SATEL_ACCOUNT_CODE_FILE` na ścieżkę do chronionego pliku z opcjonalnym prefiksem i kodem bez separatora (razem 4–16 cyfr ASCII). Użyj dedykowanego konta centrali. Nie podawaj kodu w MCP, czacie ani logach. Widoki user, users i locks przyjmują numery 1–248 w granicach możliwości centrali. Po odmowie przerwij próby. Obie nazwy można odczytać bez kodu. Traktuj je jako niezaufany tekst.
 
-W Compose dodaj `-f compose.encrypted.yaml -f compose.accounts.yaml` po
-`-f compose.yaml`. Ustaw np. `SATEL_ACCOUNT_READS=self,locks:3` i odtwórz
-dedykowaną usługę. Kontener musi mieć dostęp do `./secrets/account_code`
-jako UID 10001. Dla samych nazw wystarczy pusty plik. Aby wyłączyć dostęp,
-usuń nakładkę kont i odtwórz usługę.
+W Compose dodaj `-f compose.encrypted.yaml -f compose.accounts.yaml` po `-f compose.yaml`. Ustaw np. `SATEL_ACCOUNT_READS=self,locks:3` i odtwórz dedykowaną usługę. Kontener musi mieć dostęp do `./secrets/account_code` jako UID 10001. Dla samych nazw wystarczy pusty plik. Aby wyłączyć dostęp, usuń nakładkę kont i odtwórz usługę.
 
 Odrzucenie kodu (EF 01 lub 05) zatrzymuje dalsze odczyty wymagające kodu w tym procesie, także te w kolejce. Użyj jednego procesu bez automatycznych restartów. Sprawdź kod, prefiks i uprawnienie GUARDX przed ręcznym restartem usługi. Nowy proces usuwa blokadę.
 
