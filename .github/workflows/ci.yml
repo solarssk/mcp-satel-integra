@@ -124,10 +124,6 @@ jobs:
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker pull --platform "linux/$ARCH" "$image"
           docker tag "$image" mcp-satel-integra:ci
-          docker image inspect --platform "linux/$ARCH" mcp-satel-integra:ci |
-            jq -e --arg arch "$ARCH" --arg rev "$GITHUB_SHA" '
-              .[0] | .Architecture == $arch and .Os == "linux" and
-              .Config.Labels["org.opencontainers.image.revision"] == $rev'
       - name: Build candidate
         if: ${{ !(github.repository == 'solarssk/mcp-satel-integra' && github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main') }}
         run: |
@@ -135,6 +131,16 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t mcp-satel-integra:ci .
+      - name: Verify native image architecture and source revision
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          # Each native runner has one image. Older Docker CLIs lack inspect --platform.
+          docker image inspect mcp-satel-integra:ci |
+            jq -e --arg arch "$ARCH" --arg rev "$GITHUB_SHA" '
+              .[0] | .Architecture == $arch and .Os == "linux" and
+              .Config.Labels["org.opencontainers.image.revision"] == $rev'
       - run: timeout 120 python3 scripts/smoke.py
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
