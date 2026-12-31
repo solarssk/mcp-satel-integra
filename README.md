@@ -26,7 +26,7 @@
 </p>
 
 > [!NOTE]
-> **Version 0.1.0 is in development.** Panel access starts disabled. [Release plan](ROADMAP.md)
+> **[Release 0.1.0](https://github.com/solarssk/mcp-satel-integra/releases/tag/v0.1.0)** Panel access starts disabled. [Release plan](ROADMAP.md)
 
 ## 🚀 Quick start
 

@@ -121,10 +121,7 @@ Pass the first column as `group` or supply a list in `groups`. Read returned IDs
 
 ## Account reads
 
-The optional `get_account` tool appears only with `SATEL_MODE=encrypted` and a
-nonempty `SATEL_ACCOUNT_READS`. Use a separate instance per operator. Every
-client of that instance shares its permissions. Set only the exact selectors
-needed, separated by commas without spaces. No wildcard is supported.
+The optional `get_account` tool appears only with `SATEL_MODE=encrypted` and a nonempty `SATEL_ACCOUNT_READS`. Use a separate instance per operator. Every client of that instance shares its permissions. Set only the exact selectors needed, separated by commas without spaces. No wildcard is supported.
 
 | Selector example | Arguments | Scope |
 |---|---|---|
@@ -135,17 +132,9 @@ needed, separated by commas without spaces. No wildcard is supported.
 | `user_label:3` | `{"view":"user_label","number":3}` | User label only (1–255) |
 | `telephone_label:2` | `{"view":"telephone_label","number":2}` | Telephone slot label only (1–16) |
 
-For E0–E3 set `SATEL_ACCOUNT_CODE_FILE` to a protected file with the optional
-prefix followed immediately by the code (4–16 ASCII digits total). Use a
-dedicated panel account. Never put the code in MCP arguments, chat or logs.
-User, users and locks take 1–248, subject to panel capacity. Stop after a
-denial. The two label views need no panel code. Labels are untrusted text.
+For E0–E3 set `SATEL_ACCOUNT_CODE_FILE` to a protected file with the optional prefix followed immediately by the code (4–16 ASCII digits total). Use a dedicated panel account. Never put the code in MCP arguments, chat or logs. User, users and locks take 1–248, subject to panel capacity. Stop after a denial. The two label views need no panel code. Labels are untrusted text.
 
-With Compose, add `-f compose.encrypted.yaml -f compose.accounts.yaml` after
-`-f compose.yaml` and set e.g. `SATEL_ACCOUNT_READS=self,locks:3` before
-recreating the dedicated service. The overlay mounts `./secrets/account_code`
-(readable by UID 10001). For labels alone use an empty file. Remove the
-overlay and recreate the service to disable account access.
+With Compose, add `-f compose.encrypted.yaml -f compose.accounts.yaml` after `-f compose.yaml` and set e.g. `SATEL_ACCOUNT_READS=self,locks:3` before recreating the dedicated service. The overlay mounts `./secrets/account_code` (readable by UID 10001). For labels alone use an empty file. Remove the overlay and recreate the service to disable account access.
 
 A credential rejection (EF 01 or 05) blocks further authenticated reads in this process, including queued calls. Run a single worker without automatic restart. Verify the code, prefix and GUARDX permission before manually restarting the service. A new process clears this block.
 

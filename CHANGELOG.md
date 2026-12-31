@@ -28,29 +28,19 @@ Use one ETHM-1 Plus client on an isolated network with existing plaintext integr
 ### 🛠️ Fixed
 
 - Distinguish a busy channel, an unavailable connection and a timeout without disclosing the endpoint.
-- Preserve valid responses and busy errors during socket cleanup. Normalize
-  network errors and keep event cursors available when optional text fails.
+- Preserve valid responses and busy errors during socket cleanup. Normalize network errors and keep event cursors available when optional text fails.
 - Reject conflicting plaintext and encryption settings, including in Compose.
-- Preserve successful panel inventory when optional module information is
-  unavailable and report a separate diagnostic outcome. Extended operations
-  continue to require confirmed module capabilities.
-- Keep compound read-only operations within one bounded TCP session and reuse the
-  encrypted session handler; close after the tool call without reconnecting.
+- Preserve successful panel inventory when optional module information is unavailable and report a separate diagnostic outcome. Extended operations continue to require confirmed module capabilities.
+- Keep compound read-only operations within one bounded TCP session and reuse the encrypted session handler; close after the tool call without reconnecting.
 
 ### 🔒 Security
 
-- Disable panel access by default. Keep panel writes, alarm codes and installer
-  programming outside the supported tool set.
-- Run the container without root or published host ports, and require a bearer
-  token on the HTTP endpoint. Reject untrusted hosts and browser origins.
+- Disable panel access by default. Keep panel writes, alarm codes and installer programming outside the supported tool set.
+- Run the container without root or published host ports, and require a bearer token on the HTTP endpoint. Reject untrusted hosts and browser origins.
 - Keep credentials in files and require independent authentication at the gateway.
 - Pin the Python base image by digest and track updates with Dependabot.
 
 ### 📋 Adopter action
 
-- Consult the [compatibility and staging checklist](RELEASE.md) before enabling
-  panel access. Verify plaintext responses, supported firmware and connectivity on an
-  isolated bench using the existing integration settings. Never disable encryption
-  to use this server. Keep the existing ETHM client's access available.
-- Use the published image digest and the private gateway configuration. See
-  [HTTP guide](docs/http.md) for setup and credential rotation and [Contributing](CONTRIBUTING.md) for rollback.
+- Consult the [compatibility and staging checklist](RELEASE.md) before enabling panel access. Verify plaintext responses, supported firmware and connectivity on an isolated bench using the existing integration settings. Never disable encryption to use this server. Keep the existing ETHM client's access available.
+- Use the published image digest and the private gateway configuration. See [HTTP guide](docs/http.md) for setup and credential rotation and [Contributing](CONTRIBUTING.md) for rollback.

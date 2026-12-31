@@ -1,4 +1,4 @@
-<h1 align="center">Release plan · 0.1.0</h1>
+<h1 align="center">Release plan · 0.2.0</h1>
 
 <p align="center">
   🇬🇧 <strong>English</strong> &nbsp;·&nbsp; 🇵🇱 <a href="ROADMAP.pl.md">Polski</a>
@@ -7,15 +7,17 @@
 <p align="center">
   <a href="README.md"><strong>Home</strong></a> &nbsp;·&nbsp;
   <a href="RELEASE.md"><strong>Compatibility</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/solarssk/mcp-satel-integra/milestone/1"><strong>Milestone</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/solarssk/mcp-satel-integra/milestone/2"><strong>Milestone</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/solarssk/mcp-satel-integra/issues?q=is%3Aissue%20is%3Aopen"><strong>Open issues</strong></a>
 </p>
 
 The first release targets one ETHM-1 Plus integration client on an isolated test network with existing plaintext integration. Keep encryption enabled wherever it is already in use. The server exposes 28 read-only tools by default. A separate encrypted instance can opt into account reads. Arming, disarming, user management and installer programming are outside this release.
 
-## Before publishing
+## Plan for 0.2.0
 
-The [gateway acceptance record](GATEWAY.md#010-staging-results-after-96) covers the candidate after #96. Independent keypad comparison and the publication decision remain open.
+[Version 0.1.0](https://github.com/solarssk/mcp-satel-integra/releases/tag/v0.1.0) is available. [#82](https://github.com/solarssk/mcp-satel-integra/issues/82) confirmed temporary zone bypass and restoration. Output commands 88–89 and restoration still need hardware checks. Compare the vendor reference in [#61](https://github.com/solarssk/mcp-satel-integra/issues/61) before expanding encrypted compatibility claims. See the remaining tasks below.
+
+## Release checklist
 
 Use the **same multi-platform image digest** for the gateway and hardware checks. A new build requires a new acceptance record. Keep all installation details private.
 
@@ -34,7 +36,6 @@ Use the **same multi-platform image digest** for the gateway and hardware checks
 | --- | --- |
 | [#1](https://github.com/solarssk/mcp-satel-integra/issues/1) Encrypted ETHM | Current manufacturer details and interoperability on physical hardware. |
 | [#6](https://github.com/solarssk/mcp-satel-integra/issues/6) Simultaneous clients | Two independent clients and recovery on the same module. Use a single owner. |
-| [#38](https://github.com/solarssk/mcp-satel-integra/issues/38) Optional measurements | Temperature and power require compatible sensors. The basic clock and status check remains in scope. |
 
 ## External services
 

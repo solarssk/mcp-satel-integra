@@ -118,7 +118,7 @@ fi
 {
   printf '\n## Container images\n\n'
   # shellcheck disable=SC2016 # Literal Markdown code spans.
-  printf 'Pull `%s:%s` or pin the verified index digest `%s@%s`.\n' "$image" "$tag" "$image" "$index"
+  printf 'Pull `%s:%s` or pin the verified index digest `%s@%s`. ' "$image" "$tag" "$image" "$index"
   printf 'Per-platform digests, SBOMs and checksums are attached.\n'
 } >> "$out/notes.md"
 
