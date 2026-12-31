@@ -141,6 +141,11 @@ The digest must identify the current main revision; if main changes, stage
 and accept the new candidate before publishing. Main pushes can publish only
 staging candidates; PRs, forks and scheduled checks never publish packages.
 
+The native jobs check the local image architecture, OS and source revision
+after both builds and pulls. The runtime requires Alpine `sqlite-libs` 3.54.1-r2
+or newer. If a new vulnerability blocks promotion, build and accept a new
+candidate before retrying. Keep the scan threshold unchanged.
+
 The explicit publishing run pulls that exact accepted index for both native
 platforms instead of rebuilding. It repeats Required CI, including native
 smoke tests and a fresh Trivy vulnerability gate, checks the image archives,

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 # Installation tooling is unnecessary in the read-only runtime.
 RUN apk upgrade --no-cache \
+    && apk add --no-cache 'sqlite-libs>=3.54.1-r2' \
     && python -m pip install --only-binary=:all: --no-cache-dir -r requirements.txt \
     && python -m pip check \
     && python -m pip uninstall -y pip \
